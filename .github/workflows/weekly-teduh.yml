@@ -30,10 +30,16 @@ on:
   # data/prelaunch_images_removed/ -- her "Wrong picture? Remove" on a
   # pre-launch card -- so the picture goes at once. Neither changes a code,
   # so the decide step below only rebuilds.
+  # Since 29 Nov 2026 (her call) a push that adds pre-launch finds or pages
+  # also rebuilds -- the laptop run's send_run.py, or "send held" -- so its
+  # finds are on the site minutes after sending, not the next morning. It
+  # never touches projects.csv, so it only rebuilds. The launch watch writes
+  # these files too, but with GITHUB_TOKEN, which never fires this.
   push:
     branches: [main]
     paths: ["projects.csv", "data/teduh_watch_resolved/**", "data/prelaunch_resolved/**",
-            "data/prelaunch_images_removed/**"]
+            "data/prelaunch_images_removed/**",
+            "data/prelaunch_finds.csv", "data/prelaunch_pages.csv"]
   workflow_dispatch:        # the Cloudflare Worker, or you from the Actions tab
     inputs:
       # "Rebuild the site only" skips everything that talks to TEDUH (the

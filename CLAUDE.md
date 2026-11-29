@@ -108,6 +108,12 @@ in a few minutes: no scrape, no APDL fill, and no weekly files unless it is
 Friday. The Worker's dispatches send no value, so they keep the default and
 still scrape.
 
+Since 29 Nov 2026 a push to main that changes `data/prelaunch_finds.csv` or
+`data/prelaunch_pages.csv` (the laptop run's `send_run.py --send`, or
+"send held") starts the same rebuild-only run by itself, so laptop finds are
+on the site minutes after sending. The launch watch's own commits to those
+files use GITHUB_TOKEN and never start it.
+
 A second refresh at 16:00 MYT (`0 8 * * *`) ran until **9 Oct 2026** and was
 removed on her call, to keep Actions minutes down for a private repo.
 It was deleted as a Cron Trigger in the Cloudflare dashboard (Worker ->
