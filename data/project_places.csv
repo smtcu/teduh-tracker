@@ -274,6 +274,8 @@ code,state,source
 14638-4,Penang,register
 14638-5,Penang,register
 14641-2,Johor,register
+14724-2,Selangor,register
+14724-3,Selangor,register
 18-4,Selangor,teduh
 18-5,Selangor,teduh
 19088-3,Kuala Lumpur,register
@@ -297,6 +299,8 @@ code,state,source
 19152-9,Penang,register
 19183-11,Selangor,register
 19183-13,Selangor,register
+19243-2,Selangor,register
+19243-3,Selangor,register
 19301-1,Kuala Lumpur,register
 19314-1,Melaka,register
 19346-4,Negeri Sembilan,register
@@ -509,8 +513,10 @@ code,state,source
 30632-1,Kuala Lumpur,register
 30635-1,Johor,register
 30635-2,Johor,register
+30636-1,Selangor,register
 30641-1,Kuala Lumpur,register
 30641-2,Selangor,teduh
+30645-1,Selangor,teduh
 30667-1,Kuala Lumpur,register
 30688-1,Johor,register
 30688-2,Johor,teduh
