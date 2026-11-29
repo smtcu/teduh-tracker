@@ -65,7 +65,11 @@ GENERIC = {"taman", "residensi", "residence", "residences", "the", "at", "apartm
            "hill", "hills", "park", "city", "one", "new", "phase", "fasa",
            # road and description words in placeholder names (Chin Hin's
            # "Mixed use development in Jln Sultan Ismail", 27 Nov 2026)
-           "mixed", "development", "sultan", "ismail"}
+           "mixed", "development", "sultan", "ismail",
+           # place and building words in HCK's placeholder names (29 Nov 2026):
+           # "Cheras Gardens", "U9 Heights", "Perdana Peak Suites" would each
+           # pull a page of unrelated Cheras/Heights/Perdana projects
+           "heights", "suites", "gardens", "garden", "cheras", "perdana", "sentral"}
 
 
 def words_of(name):
