@@ -67,6 +67,7 @@ code,state,source
 11606-3,Kuala Lumpur,teduh
 11611-1,Kuala Lumpur,register
 11611-2,Kuala Lumpur,register
+11617-2,Kuala Lumpur,teduh
 11786-1,Johor,register
 11786-2,Johor,register
 11807-2,Selangor,register
@@ -547,6 +548,7 @@ code,state,source
 30874-1,Kuala Lumpur,register
 30876-1,Selangor,register
 30884-1,Johor,register
+30884-10,Johor,teduh
 30884-2,Johor,register
 30884-3,Johor,register
 30884-4,Johor,register

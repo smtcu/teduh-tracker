@@ -143034,6 +143034,8 @@ week,tracker,code,group_idx,unit_type,units,sold
 2026-12-01,avaland,31356-1,0,Pangsapuri Servis,258,16
 2026-12-01,avaland,20017-1,0,Rumah Pangsa/Kondo,149,144
 2026-12-01,avaland,20017-1,1,Rumah Pangsa/Kondo,77,77
+2026-12-01,avaland,11617-2,0,Rumah Pangsa/Kondo,108,0
+2026-12-01,avaland,11617-2,1,Rumah Pangsa/Kondo,109,0
 2026-12-01,binastra,31332-1,0,Pangsapuri Servis,415,319
 2026-12-01,binastra,31332-1,1,Pangsapuri Servis,415,255
 2026-12-01,chinhin,13531-2,0,Pangsapuri Servis,824,762
@@ -144668,3 +144670,5 @@ week,tracker,code,group_idx,unit_type,units,sold
 2026-12-01,hck,14724-2,2,Pangsapuri Suite,433,431
 2026-12-01,hck,19243-1,0,Pangsapuri Servis,176,175
 2026-12-01,hck,19243-1,1,Pangsapuri Servis,176,172
+2026-12-01,scientex,30884-10,0,Rumah Pangsa/Kondo,202,0
+2026-12-01,scientex,30884-10,1,Rumah Pangsa/Kondo,193,0
