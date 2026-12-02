@@ -275,7 +275,9 @@ def prelaunch(projects):
     finds stay in the files as the record.
 
     Finds with a blank project are new projects in one of her areas, not yet
-    on any tracker -- a question for her, so they come back separately."""
+    on any tracker. Her call, 2 Dec 2026: only those for a developer tracker
+    come back, separately, as a question for her; the area ones stay in the
+    file and go no further."""
     finds = [f for f in read("data/prelaunch_finds.csv")
              if (f.get("status") or "").strip() != "dismissed"]
     pages = read("data/prelaunch_pages.csv")
@@ -328,7 +330,9 @@ def prelaunch(projects):
     new_in_area = []
     for f in finds:
         if not (f.get("project") or "").strip():
-            new_in_area.append(find_of(f))
+            tk = (f.get("tracker") or "").strip()
+            if tk and tk not in AREA_TRACKERS:
+                new_in_area.append(find_of(f))
             continue
         r = owner.get(key(f.get("tracker"), f.get("project")))
         if r is not None:
@@ -343,11 +347,11 @@ def prelaunch(projects):
     def blankish(v):
         return not v or v.lower().startswith(("not shown", "not stated"))
 
-    for r in rows:
-        r["finds"].sort(key=lambda f: f["seen"], reverse=True)
-        staged = [f for f in r["finds"] if f["stage"].lower() in stage_rank]
+    def pool(fs):
+        """The one line a card shows, from finds newest first: (top, best)."""
+        staged = [f for f in fs if f["stage"].lower() in stage_rank]
         best = max(staged, key=lambda f: (stage_rank[f["stage"].lower()], f["seen"]), default=None)
-        top = best or (r["finds"][0] if r["finds"] else None)
+        top = best or (fs[0] if fs else None)
         # The row shows one line, but finds add up: a screenshot gives the
         # launch date, a later ad gives the price. Stage and event date come
         # from the furthest stage; every other column takes the newest find
@@ -355,24 +359,48 @@ def prelaunch(projects):
         if top:
             top = dict(top)
             if not top["event"]:
-                top["event"] = next((f["event"] for f in r["finds"]
+                top["event"] = next((f["event"] for f in fs
                                      if f["stage"] == top["stage"] and f["event"]), "")
             for k in ("adSince", "permit", "by", "ads", "price"):
                 if blankish(top[k]):
-                    top[k] = next((f[k] for f in r["finds"] if not blankish(f[k])), top[k])
+                    top[k] = next((f[k] for f in fs if not blankish(f[k])), top[k])
             # A news find's headline is one fact; three outlets carrying the
             # same story would repeat it, so only the top find's headline is
             # pooled. The watch's working notes (article date, ticks) belong
             # on the Source line, not among the facts.
             facts = []
-            for f in [top] + [f for f in r["finds"] if f["kind"] != "news"]:
+            for f in [top] + [f for f in fs if f["kind"] != "news"]:
                 for x in f["note"].split(";"):
                     x = x.strip()
                     if x and x not in facts and not x.startswith(("Ticks:", "dated ")):
                         facts.append(x)
             top["note"] = "; ".join(facts)
+        return top, best
+
+    for r in rows:
+        r["finds"].sort(key=lambda f: f["seen"], reverse=True)
+        top, best = pool(r["finds"])
         r["latest"] = top
         r["stageRank"] = stage_rank.get(best["stage"].lower(), -1) if best else -1
+        # When each part of the card first showed, so the page can mark what
+        # is new for two days (her ask, 2 Dec 2026): the card itself by its
+        # first find or page; on an older card, each figure and fact by the
+        # day the finds first gave it its current value.
+        r["first"] = min([f["seen"][:10] for f in r["finds"] if f["seen"]]
+                         + [p["seen"][:10] for p in r["pages"] if p["seen"]], default="")
+        since, fact_since, prev = {}, {}, {}
+        for d in sorted({f["seen"][:10] for f in r["finds"] if f["seen"]}):
+            t, _ = pool([f for f in r["finds"] if f["seen"][:10] <= d])
+            for k in ("stage", "event", "price", "ads", "adSince", "permit", "by"):
+                if t[k] and not blankish(t[k]) and t[k] != prev.get(k):
+                    since[k] = d
+            for x in t["note"].split(";"):
+                if x.strip():
+                    fact_since.setdefault(x.strip(), d)
+            prev = t
+        facts_now = {x.strip() for x in (top["note"] if top else "").split(";")}
+        r["since"] = {k: d for k, d in since.items() if top and top[k] == prev.get(k)}
+        r["factSince"] = {x: d for x, d in fact_since.items() if x in facts_now}
         # One building picture, linked to the source site, never copied
         # (scripts/prelaunch_images.py; her rules, 5 Nov 2026). The file is in
         # best-first order; one she removed is skipped here too, so the next
@@ -774,6 +802,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   --gold:#c19044;  /* the yellow in the CPI Land logo */
   --goldsoft:#f6ead4;  /* a light tint of it, for fills */
   --hl:rgba(42,120,214,.09); --pinbg:#eaf2fd;
+  --newbg:rgba(235,104,52,.11);  /* a tint of --orange: new on Pre-launch */
   --shadow:0 1px 2px rgba(11,11,11,.05),0 6px 20px rgba(11,11,11,.06);
 }
 html[data-theme="dark"]{
@@ -786,6 +815,7 @@ html[data-theme="dark"]{
   --gold:#c19044;
   --goldsoft:#3d3020;
   --hl:rgba(57,135,229,.16); --pinbg:#16304f;
+  --newbg:rgba(217,89,38,.2);
   --shadow:none;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1358,6 +1388,21 @@ table.pct tr.live td.l{color:var(--orange)}
 #pldlg::backdrop{background:rgba(11,11,11,.5)}
 #pldlg .plcard{border:none;box-shadow:none;border-radius:0;padding:24px 24px 22px;gap:11px}
 #pldlg .plhead{padding-right:30px}
+/* New in the last two days (her ask, 2 Dec 2026), in the orange the trackers
+   already use for "added": a new card is ringed and tagged New; on an older
+   card, the figures, facts, pages and sources just added are tinted. */
+.plcard.plisnew{border-color:var(--orange);box-shadow:0 0 0 1.5px var(--orange),var(--shadow)}
+.plcard.plisupd{border-color:var(--orange)}
+.plnewtag{display:inline-block;margin-left:8px;vertical-align:2px;background:var(--orange);color:#fff;border-radius:999px;
+  font-size:10.5px;font-weight:750;letter-spacing:.02em;padding:1px 8px;white-space:nowrap}
+.plstat.plnewv{background:var(--newbg);box-shadow:inset 0 0 0 1.5px var(--orange)}
+.plfacts li.plnewv{background:var(--newbg);border-radius:5px;padding:0 5px;margin-left:-5px}
+.plfacts li.plnewv::marker{color:var(--orange)}
+.plcard>.stg{align-self:flex-start}
+.stg.plnewv{box-shadow:0 0 0 2px var(--orange)}
+.plwhen.plnewv::after,.plsrc a.plnewv::after{content:"New";display:inline-block;margin-left:7px;vertical-align:2px;
+  background:var(--orange);color:#fff;border-radius:999px;font-size:10px;font-weight:750;padding:0 7px}
+.plpages a.plnewv{background:var(--newbg);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--orange)}
 #pldlg .plhead h3{font-size:21px}
 #pldlg .plwhen{font-size:18px}
 #pldlg .stg{align-self:flex-start;font-size:12.5px;padding:3px 12px}
@@ -1484,7 +1529,7 @@ table.pct tr.live td.l{color:var(--orange)}
   <h2>Pre-launch</h2>
   <p class="note">Every tracker row with no TEDUH code yet, and what has been seen of it: ads, agent sites,
     news. Closest to launch first. A row leaves this list the day it gets a code. Nothing here is ever added
-    to a tracker by itself.</p>
+    to a tracker by itself. Orange marks a card, or a detail on one, added in the last 2 days.</p>
   <div class="plruns" id="plruns"></div>
   <div class="watchnote" id="plnew" hidden></div>
   <div class="ladder" id="plladder"></div>
@@ -3030,6 +3075,29 @@ let plFilter = 'all';
 let plNewAll = false;  // all the purple Check banners, or only the first few
 let plFocus = '';     // a row a "Seen:" link asked for, outlined and scrolled to once
 const plSeen = key => PL.rows.filter(r => r.trackers.includes(key) && r.latest);
+/* What is new (her ask, 2 Dec 2026): a card whose first find or page came in
+   the last two days, and on an older card each figure, fact, page and source
+   added in that time. Calendar days on her own clock, so something first seen
+   on 1 Dec is marked on 1 and 2 Dec and not after. */
+const PL_NEW_DAYS = 2;
+const plToday = (() => { const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+const plIsNew = s => !!s && Date.parse(plToday) - Date.parse(s.slice(0, 10)) < PL_NEW_DAYS * 864e5;
+const plCardNew = r => plIsNew(r.first);
+function plNewBits(r) {
+  if (plCardNew(r)) return null;      // the whole card is new: no need to pick out parts
+  const since = r.since || {}, fs = r.factSince || {}, firstSeen = {};
+  r.finds.forEach(f => { if (f.url && (!firstSeen[f.url] || f.seen < firstSeen[f.url])) firstSeen[f.url] = f.seen; });
+  const b = {
+    fields: new Set(Object.keys(since).filter(k => plIsNew(since[k]))),
+    facts: new Set(Object.keys(fs).filter(x => plIsNew(fs[x]))),
+    pages: new Set(r.pages.filter(p => plIsNew(p.seen)).map(p => p.url)),
+    srcs: new Set(Object.keys(firstSeen).filter(u => plIsNew(firstSeen[u])))
+  };
+  b.any = b.fields.size + b.facts.size + b.pages.size + b.srcs.size > 0;
+  return b;
+}
+const plUpdated = r => { const b = plNewBits(r); return !!(b && b.any); };
 function stagePill(stage) {
   const i = PL.stages.indexOf(stage);
   return el('span', 'stg' + (i >= 0 ? ' s' + i : ''), stage);
@@ -3182,7 +3250,9 @@ function prelaunchView() {
     if (!rows.length) return;
     const h = el('div', 'plsech');
     if (PL.stages.includes(st)) h.appendChild(stagePill(st)); else h.appendChild(el('span', '', st));
-    h.appendChild(el('span', 'plcount', rows.length + (rows.length === 1 ? ' project' : ' projects')));
+    const nNew = rows.filter(r => plCardNew(r) || plUpdated(r)).length;
+    h.appendChild(el('span', 'plcount', rows.length + (rows.length === 1 ? ' project' : ' projects')
+      + (nNew ? ' · ' + nNew + ' new or updated' : '')));
     host.appendChild(h);
     const grid = el('div', 'plgrid');
     rows.forEach(r => grid.appendChild(plCard(r, false)));
@@ -3216,7 +3286,10 @@ function prelaunchView() {
    Only what was recorded is shown; a blank field is left out. */
 function plCard(r, full) {
   const f = r.latest || {};
-  const c = el('article', 'plcard' + (full ? ' plfull' : ' pltap') + (!full && r.name === plFocus ? ' plfocus' : ''));
+  const isNew = plCardNew(r), nb = plNewBits(r), upd = !!(nb && nb.any);
+  const nv = (kind, k) => nb && nb[kind].has(k) ? ' plnewv' : '';
+  const c = el('article', 'plcard' + (full ? ' plfull' : ' pltap') + (!full && r.name === plFocus ? ' plfocus' : '')
+    + (isNew ? ' plisnew' : upd ? ' plisupd' : ''));
   /* The building picture: linked from the developer's site or the news story,
      loaded only when the card scrolls into view. A picture the source has
      since removed simply leaves the card without one. */
@@ -3229,25 +3302,35 @@ function plCard(r, full) {
     c.appendChild(im);
   }
   const hd = el('div', 'plhead');
-  hd.appendChild(el('h3', '', r.name));
+  const h3 = el('h3', '', r.name);
+  if (isNew || upd) {
+    const tag = el('span', 'plnewtag', isNew ? 'New' : 'New info');
+    tag.title = isNew ? 'First seen ' + fdate(r.first) : 'Something was added in the last ' + PL_NEW_DAYS + ' days — marked in orange';
+    h3.appendChild(tag);
+  }
+  hd.appendChild(h3);
   hd.appendChild(el('span', 'pltrk', r.trackerLabels.join(' · ')));
   c.appendChild(hd);
   if (r.units) c.appendChild(el('div', 'plunits', nf(r.units) + ' units · your total'));
-  if (full && f.stage) c.appendChild(stagePill(f.stage));
-  if (f.event) c.appendChild(el('div', 'plwhen', fdate(f.event)));
-  const stats = [['Price from', f.price], ['Ads', f.ads], ['Ad since', f.adSince ? fdate(f.adSince) : ''],
-                 ['Permit', f.permit], ['By', f.by]].filter(([, v]) => v);
-  const shownStats = full ? stats : stats.filter(([, v]) => !/^not (shown|stated)/i.test(v)).slice(0, 3);
+  // The grid card leaves the stage to its group heading, unless it just moved.
+  if (f.stage && (full || nv('fields', 'stage'))) { const p = stagePill(f.stage); p.className += nv('fields', 'stage'); c.appendChild(p); }
+  if (f.event) c.appendChild(el('div', 'plwhen' + nv('fields', 'event'), fdate(f.event)));
+  const stats = [['Price from', f.price, 'price'], ['Ads', f.ads, 'ads'], ['Ad since', f.adSince ? fdate(f.adSince) : '', 'adSince'],
+                 ['Permit', f.permit, 'permit'], ['By', f.by, 'by']].filter(([, v]) => v);
+  /* The grid card has room for three figures and two facts: what is new goes first. */
+  const newFirst = (list, test) => list.filter(test).concat(list.filter(x => !test(x)));
+  const shownStats = full ? stats : newFirst(stats.filter(([, v]) => !/^not (shown|stated)/i.test(v)),
+                                              ([, , k]) => nv('fields', k)).slice(0, 3);
   if (shownStats.length) {
     const g = el('div', 'plstats');
-    shownStats.forEach(([k, v]) => { const s = el('div', 'plstat'); s.appendChild(el('span', '', k)); s.appendChild(el('b', '', v)); g.appendChild(s); });
+    shownStats.forEach(([k, v, key]) => { const s = el('div', 'plstat' + nv('fields', key)); s.appendChild(el('span', '', k)); s.appendChild(el('b', '', v)); g.appendChild(s); });
     c.appendChild(g);
   }
   const facts = (f.note || '').split(';').map(x => x.trim()).filter(Boolean);
-  const shownFacts = full ? facts : facts.slice(0, 2);
+  const shownFacts = full ? facts : newFirst(facts, x => nv('facts', x)).slice(0, 2);
   if (shownFacts.length) {
     const ul = el('ul', 'plfacts');
-    shownFacts.forEach(x => ul.appendChild(el('li', '', x)));
+    shownFacts.forEach(x => ul.appendChild(el('li', nv('facts', x).trim(), x)));
     c.appendChild(ul);
   }
   const srcN = new Set(r.finds.map(x => x.url).filter(Boolean)).size;
@@ -3284,7 +3367,8 @@ function plCard(r, full) {
   }
   if (r.pages.length) {
     const pg = el('div', 'plpages');
-    r.pages.forEach(p => pg.appendChild(plLink(p.url, (p.kind ? p.kind + ': ' : '') + (p.label || p.url))));
+    r.pages.forEach(p => { const a = plLink(p.url, (p.kind ? p.kind + ': ' : '') + (p.label || p.url));
+      a.className = nv('pages', p.url).trim(); pg.appendChild(a); });
     c.appendChild(pg);
   }
   /* Where each find came from -- the exact ad, post or article -- with the
@@ -3298,7 +3382,9 @@ function plCard(r, full) {
     d.appendChild(el('summary', '', 'Sources (' + srcs.length + ')'));
     srcs.forEach(x => {
       const when = ((x.note || '').match(/dated (\d{4}-\d\d-\d\d)/) || [])[1] || x.seen;
-      d.appendChild(plLink(x.url, (x.source || 'link') + (when ? ' (' + fdate(when, true) + ')' : '')));
+      const sa = plLink(x.url, (x.source || 'link') + (when ? ' (' + fdate(when, true) + ')' : ''));
+      sa.className = nv('srcs', x.url).trim();
+      d.appendChild(sa);
       const tk = ((x.note || '').match(/Ticks: ([^;]*)/) || [])[1];
       if (tk || x.confidence) {
         d.appendChild(el('span', 'plev', (x.confidence || '') + (tk ? ' · ' + tk.replace(/(\S+(?: resale)?) (yes|no|\?)/g,
