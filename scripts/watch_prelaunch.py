@@ -5,18 +5,21 @@
   python3 scripts/watch_prelaunch.py --report out.md    # report only, writes nothing else
 
 Reads a fixed list of free sources once a day, after the morning refresh:
-Google News RSS (one search per no-code projects.csv row and one per area
-word), the developer sites, sitemaps and Lowyat boards in
+Google News RSS (one search per no-code projects.csv row), the developer sites, sitemaps and Lowyat boards in
 prelaunch_sources.csv (each developer's front page and up to three of its
 project-list pages one level down), and the pages saved in data/prelaunch_pages.csv.
-Anything new that names a no-code row, or that announces a launch in one of
-her area words, becomes a line in data/prelaunch_finds.csv with status "new".
+Anything new that names a no-code row becomes a line in
+data/prelaunch_finds.csv with status "new".
 
 Each find carries the ticks agreed on 29 Oct 2026 as evidence for her to
 judge -- name, place, developer, size, current (6 months), not resale -- and a
 level: Strong = name + place + developer + current + not resale, Possible =
-name + one more, Weak = name only. A launch in an area word that names no
-tracked project is a "new in your area" check (blank project).
+name + one more, Weak = name only.
+
+Her call, 2 Dec 2026: no more "new in your area" checks. The watch used to
+search Google News for her 20 area words and turn a launch there that named
+no tracked project into a blank-project find; both are gone. The area words
+stay only as place words for the Place tick.
 
 data/prelaunch_seen.json remembers every link already seen, and a saved
 page's key facts (prices, dates, launch words). The first run, with no
@@ -69,7 +72,8 @@ CURRENT_DAYS = 183      # "current" = within 6 months
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")   # what probe_sources.py tested with
 
-# Her four areas and their 20 words (the same list as the laptop Run B).
+# Her four areas and their 20 words: place words for the Place tick (the area
+# searches themselves stopped 2 Dec 2026, here and in the laptop Run B).
 AREA_WORDS = {
     "seputeh": ["Seputeh", "Old Klang Road", "Mid Valley", "Bangsar", "Damansara Heights", "Mont Kiara"],
     "status13": ["Cheras", "Cochrane", "Sri Petaling", "Salak Selatan", "Taman Desa"],
@@ -77,9 +81,6 @@ AREA_WORDS = {
     "ukay": ["Ukay", "Ampang", "Melawati", "Ulu Kelang", "Kemensah"],
 }
 AREA_LOWER = {w.lower() for ws in AREA_WORDS.values() for w in ws}
-LAUNCH_WORDS = ["new launch", "launching", "pre-launch", "prelaunch", "preview", "register interest",
-                "register now", "sales gallery", "show unit", "showroom", "groundbreaking",
-                "pelancaran", "projek baharu", "new project", "upcoming"]
 RESALE_WORDS = ["for sale", "for rent", "subsale", "sub-sale", "auction", "lelong", "rental",
                 "disewa", "to let", "below market value"]
 # Furthest stage wins; the five names are STAGES in build_dashboard.py.
@@ -557,9 +558,6 @@ def main():
     by_name = {}
     for p in nocode:
         by_name.setdefault(simple(p["project"]).lower(), p)
-    # Every tracked name, for "already tracked" on new-in-area checks.
-    tracked = {simple(p.get("project") or "").lower() for p in projects} - {""}
-    tracked = {n for n in tracked if len(n) >= 5}
 
     finds = read(FINDS)
     known_urls = {clean_url(f["url"]) for f in finds if f.get("url")}
@@ -582,7 +580,7 @@ def main():
     nocode_keys = {(p["tracker"].strip(), p["project"].strip().upper()) for p in nocode}
     teduh_rows = teduh_watch(fetch, seen, today, nocode_keys)
 
-    # 1. Google News: one search per no-code name, one per area word.
+    # 1. Google News: one search per no-code name.
     for key, p in by_name.items():
         q = f'"{simple(p["project"])}"'
         dev = developer_words(p)
@@ -596,12 +594,6 @@ def main():
             backfilled[key] = today.isoformat()
         for it in rss_items(xml or ""):
             items.append(dict(it, kind="news", own=None, backfill=backfill))
-    for tracker, words in AREA_WORDS.items():
-        for w in words:
-            xml = fetch.get(gnews(f'"{w}" ("new launch" OR "pelancaran" OR "preview" OR "register interest")'),
-                            "Google News " + w)
-            for it in rss_items(xml or ""):
-                items.append(dict(it, kind="news", own=None))
 
     # 2. Developer sites, sitemaps and Lowyat boards from prelaunch_sources.csv.
     for s in read(SOURCES):
@@ -708,15 +700,7 @@ def main():
                 news_count[hit["project"]] = n + 1
             row = {"tracker": hit["tracker"], "project": hit["project"], "confidence": level(t), "ticks": t}
         else:
-            if it.get("backfill"):
-                continue                # all-dates searches are for their row only, not area news from 2017
-            area = next((tr for tr, ws in AREA_WORDS.items() if any(has(text, w) for w in ws)), None)
-            if not area or not any(has(text, w) for w in LAUNCH_WORDS):
-                continue
-            if any(has(text, w) for w in RESALE_WORDS) or any(has(text, n) for n in tracked):
-                continue
-            current = it["date"] is None or (today - it["date"]).days <= CURRENT_DAYS
-            row = {"tracker": area, "project": "", "confidence": "possible" if current else "weak", "ticks": None}
+            continue                    # names no tracked row: no "new in your area" checks (2 Dec 2026)
         taken.add(url)
         title = it["title"].replace(";", ",").strip()[:160]
         note = [title] if title else []
