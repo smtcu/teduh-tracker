@@ -173,6 +173,15 @@ try:
     doms = WD.domain_trackers(WD.read(os.path.join(ROOT, "projects.csv")), devs)
     ck(doms.get("tslawland.com") == "tslaw", "@tslawland.com -> tslaw")
     ck("sunway.com.my" not in doms, "a joint venture's partner domain (@sunway.com.my) is not borrowed")
+    # Time budget (3 Dec 2026): a walk cut short resumes where it stopped
+    # and wraps round, so no developer is skipped two days running.
+    ck(WD.walk_order(["30141", "835", "31332"], None) == ["835", "30141", "31332"],
+       "walk order with no resume point is by developer code")
+    ck(WD.walk_order(["30141", "835", "31332"], "30141") == ["30141", "31332", "835"],
+       "a cut-short walk resumes at its developer code and wraps round")
+    ck(WD.walk_order(["30141", "835", "31332"], "31000") == ["31332", "835", "30141"],
+       "a resume code that has gone starts at the next one above it")
+    ck(WD.BUDGET_MIN < 55, f"watch budget {WD.BUDGET_MIN:.0f} min is under the step's 55-minute cap")
     ck("gmail.com" not in doms and WD.email_domain("x@gmail.com") == "",
        "webmail domains never match a developer")
     # A name-watch hit whose SPV carries another tracker's name is dropped,

@@ -30,6 +30,15 @@ snapshot) and the watch file itself, so nothing is probed twice. The network
 manners -- pacing, Retry-After, backoff -- are imported from fill_apdl.py so
 the two stay identical. Errors never fail the run: a missed probe is caught on
 the next morning's run.
+
+The watch keeps to a time budget (BUDGET_MIN, 45 minutes) below the
+workflow's 55-minute cap. On 3 Dec 2026 TEDUH kept timing out, each bad code
+cost ~5 minutes of retries, the step was killed at 55 minutes and everything
+found so far was lost -- the watch file is only written at the end. Now the
+watch stops asking TEDUH once the budget is spent, writes what it has, and
+remembers which developer code the phase walk reached
+(data/teduh_watch_progress.json); the next run starts its walk there and
+wraps round, so a slow day never leaves the same developers unchecked twice.
 """
 import csv, json, os, re, sys, time, urllib.parse, urllib.request
 from datetime import date
@@ -43,6 +52,12 @@ EXTRA = os.path.join(ROOT, "data", "teduh_watch_extra.csv")
 INDEX = os.path.join(ROOT, "data", "projects_index.csv")
 FAMILIES = os.path.join(ROOT, "data", "developer_families.csv")
 DEVELOPERS = os.path.join(ROOT, "data", "developers.csv")
+PROGRESS = os.path.join(ROOT, "data", "teduh_watch_progress.json")
+# Minutes of TEDUH probing before the watch stops and writes what it has. The
+# workflow step's hard cap is 55; one stubborn code can take ~6.5 minutes of
+# retries (6 attempts, 45 s timeout each, backoff up to 60 s), so 45 leaves
+# room for the fetch in progress to finish and the files to be written.
+BUDGET_MIN = float(os.environ.get("WATCH_BUDGET_MIN", "45"))
 # TEDUH's register listing is sorted by developer code descending, so the
 # first pages are the newest SPVs -- exactly what the phase walk cannot see.
 # 5 pages = the 100 newest developer codes, several weeks of registrations.
@@ -346,8 +361,34 @@ def detail_row(code, detail):
     }
 
 
+def read_progress():
+    try:
+        with open(PROGRESS, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def walk_order(kods, resume_from):
+    """Developer codes in walk order: from resume_from (or the next code
+    above it, if it has gone) round to the one before it."""
+    kods = sorted(kods, key=int)
+    if not resume_from or not str(resume_from).isdigit():
+        return kods
+    i = next((n for n, k in enumerate(kods) if int(k) >= int(resume_from)), 0)
+    return kods[i:] + kods[:i]
+
+
 def main():
     dry = "--dry-run" in sys.argv
+    deadline = time.monotonic() + BUDGET_MIN * 60
+    stopped = []                    # which part ran out of time, for the log
+    def out_of_time(part):
+        if time.monotonic() < deadline:
+            return False
+        if part not in stopped:
+            stopped.append(part)
+        return True
     today = date.today().isoformat()
     projects = read(os.path.join(ROOT, "projects.csv"))
     state = read(WATCH)
@@ -394,7 +435,16 @@ def main():
     finds, updated, unreachable = [], 0, 0
 
     # --- 1. walk one past each developer's highest known phase ---
-    for kod in sorted(dev_trackers, key=int):
+    # Starts where the last run ran out of time, if it did, and wraps round.
+    progress = read_progress()
+    order = walk_order(dev_trackers, progress.get("resume_from"))
+    resume_next = None
+    for n, kod in enumerate(order):
+        if out_of_time("phase walk"):
+            resume_next = kod
+            print(f"out of time: phase walk stopped after {n} of {len(order)} "
+                  f"developer codes; the next run starts at {kod}")
+            break
         phase = known.get(kod, 0)
         for _ in range(MAX_NEW_PER_DEV):
             code = f"{kod}-{phase + 1}"
@@ -440,11 +490,13 @@ def main():
     email_checks = 0
     index_new = []
     try:
-        sweep = newest_registrations()
+        sweep = [] if out_of_time("SPV sweep") else newest_registrations()
     except Exception as e:                             # noqa: BLE001
         print(f"sweep skipped ({e})")
         sweep = []
     for it in sweep:
+        if out_of_time("SPV sweep"):
+            break
         hid = (it.get("id") or "").strip()
         pem = it.get("pemaju") or {}
         pem_name = (pem.get("nama") if isinstance(pem, dict) else str(pem or "")).strip()
@@ -513,6 +565,8 @@ def main():
     # closed up -- TEDUH's own q= search will not find HAN-YA from "hanya".
     sweep_words = [(it, set(words_of(it.get("nama")))) for it in sweep]
     for p in projects:
+        if out_of_time("name watch"):
+            break
         if (p.get("code") or "").strip():
             continue
         tokens = name_tokens(p.get("project"))
@@ -561,6 +615,8 @@ def main():
     pending = [x for x in extra if split_code(x.get("value"))
                and (x.get("value") or "").strip() not in seen_codes]
     for x in pending:
+        if out_of_time("permit re-check"):
+            break
         v = x["value"].strip()
         detail, reached = fetch(v, net)
         if not reached or detail is None:
@@ -572,6 +628,8 @@ def main():
                    label=(x.get("label") or "").strip())
         finds.append(row)
     for r in state:
+        if out_of_time("permit re-check"):
+            break
         if (r.get("permit_mula") or r.get("kind") in RESOLVED_KINDS
                 or r["kod_projek"] in {f["kod_projek"] for f in finds}):
             continue
@@ -611,6 +669,9 @@ def main():
     print("watched %d developer codes | %d new, %d permit updates, %d unreachable"
           % (len(dev_trackers), len([f for f in finds if f["kod_projek"] not in seen_codes]),
              updated, unreachable))
+    if stopped:
+        print(f"out of time after {BUDGET_MIN:.0f} minutes; cut short: "
+              + ", ".join(stopped) + ". Whatever was found is kept below.")
 
     if dry:
         print("--dry-run: nothing written")
@@ -622,6 +683,17 @@ def main():
         for r in rows:
             w.writerow({k: r.get(k, "") for k in FIELDS})
     print("wrote", os.path.relpath(WATCH, ROOT), f"({len(rows)} rows)")
+
+    # Written only when it changes, so a normal day commits nothing new: a
+    # finished walk clears it, a cut-short walk names where to start next.
+    new_progress = {"resume_from": resume_next, "stopped_on": today} if resume_next else {}
+    if new_progress != progress:
+        if new_progress:
+            with open(PROGRESS, "w", encoding="utf-8") as f:
+                json.dump(new_progress, f, indent=1)
+                f.write("\n")
+        elif os.path.exists(PROGRESS):
+            os.remove(PROGRESS)
 
     if index_new and os.path.exists(INDEX):
         with open(INDEX, newline="", encoding="utf-8") as f:

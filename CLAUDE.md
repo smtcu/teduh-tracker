@@ -71,6 +71,7 @@ scripts/apply_resolutions.py     applies her Resolve answers to purple Check not
 scripts/analysis.js              the Analysis page (put into docs/index.html at build)
 scripts/fill_places.py           one state per tracked code -> data/project_places.csv (state filter)
 data/teduh_watch.csv             what the watch has found (and is still waiting on)
+data/teduh_watch_progress.json   where a cut-short developer walk resumes (only after one)
 data/teduh_watch_extra.csv       extra things to watch that projects.csv cannot imply
 data/teduh_watch_resolved/       one file per answer: <code> = accept | dismiss
 prelaunch_sources.csv            pre-launch watch config: developer pages, sitemaps, Lowyat boards
@@ -433,7 +434,14 @@ matched both ways). A guess whose permit arrives keeps its kind -- it is
 never auto-added on permit day.
 
 The script swallows its own failures -- a missed probe is caught on the next
-run, and the watch must never cost the day's sales figures. On a day it finds
+run, and the watch must never cost the day's sales figures. Since 3 Dec 2026 it
+also keeps to a **45-minute budget** (`BUDGET_MIN`, under the step's 55-minute
+cap): that morning TEDUH kept timing out, the step was killed at 55 minutes
+and every find was lost, because the watch file is only written at the end.
+Now it stops asking TEDUH when the budget is spent, writes what it has, and
+saves the developer code its phase walk reached in
+`data/teduh_watch_progress.json`; the next run starts there and wraps round.
+The file exists only after a cut-short run and is deleted by a full one. On a day it finds
 nothing it commits nothing: the site rebuild and the commit are skipped, since a
 timestamp-only commit is what collided with the refresh on 28 Sep 2026. Sabah, Vietnam and industrial projects can never appear
 here: they are outside TEDUH entirely.
