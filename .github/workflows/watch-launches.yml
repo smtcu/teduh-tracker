@@ -78,9 +78,15 @@ jobs:
         if: ${{ !startsWith(inputs.what, 'Pre-launch') }}
         # Was 40 (~20 minutes when set). By 6 Nov 2026 it made ~364 TEDUH
         # lookups a day (291 developer codes, 67 name searches) at ~6 s each
-        # and hit the 40-minute cap; the whole watch had crept from 36 to 47
-        # minutes over two weeks. The next refresh is at 16:00 MYT, hours
-        # away, and the shared concurrency group keeps the two apart.
+        # and hit the 40-minute cap, so it was raised to 55. The next refresh
+        # is the next morning's, and the shared concurrency group keeps the
+        # two apart.
+        #
+        # 55 is now only a backstop. On 3 Dec 2026 TEDUH kept timing out, the
+        # step was killed at 55 minutes and that day's finds were lost. The
+        # script now stops itself at 45 minutes (BUDGET_MIN), writes what it
+        # found, and the next run resumes the developer walk where it stopped
+        # (data/teduh_watch_progress.json).
         timeout-minutes: 55
         run: python scripts/watch_developers.py
 
@@ -136,7 +142,7 @@ jobs:
             git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv
             echo "any=yes" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json)" ]; then
+          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json)" ]; then
             echo "mem=yes" >> "$GITHUB_OUTPUT"
           fi
 
@@ -157,6 +163,9 @@ jobs:
           # writes it; its two files ride along when they changed.
           git add data/teduh_watch.csv projects.csv docs
           git add data/prelaunch_finds.csv data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_images.csv data/prelaunch_brochures.json 2>/dev/null || true
+          # Where a cut-short developer walk resumes. Added when written, and
+          # its deletion staged when a full walk clears it.
+          git add -A data/teduh_watch_progress.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Nothing new to commit."
             exit 0
