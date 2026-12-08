@@ -749,9 +749,6 @@ J_TAGS = [("rail station", 'nwr["railway"="station"]'), ("school", 'nwr["amenity
 INFOBANJIR = ["https://publicinfobanjir.water.gov.my/",
               "https://publicinfobanjir.water.gov.my/aras-air/data-paras-air/?state=JHR&lang=en",
               "https://publicinfobanjir.water.gov.my/hujan/data-hujan/?state=JHR&lang=en"]
-CLIMATE = ["https://coastal.climatecentral.org/map/12/103.80/1.47/?theme=sea_level_rise&map_type=year&basemap=roadmap"
-           "&contiguous=true&elevation_model=best_available&forecast_year=2050&pathway=ssp3rcp70&percentile=p50"
-           "&refresh=true&return_level=return_level_1&rl_model=gtsr&slr_model=ipcc_2021_med"]
 
 
 def j_browser(url, wait_ms=9000):
@@ -779,8 +776,8 @@ def j_browser(url, wait_ms=9000):
 
 def part_j():
     """Location data: TEDUH coordinates, OpenStreetMap amenities near them,
-    JPS Public InfoBanjir, Climate Central's coastal risk map."""
-    say("## Part J -- location: TEDUH coordinates, OpenStreetMap, InfoBanjir, Climate Central")
+    JPS Public InfoBanjir. (Climate Central taken out: see part K.)"""
+    say("## Part J -- location: TEDUH coordinates, OpenStreetMap, InfoBanjir")
     pts = []
     for code in J_CODES:
         st, _, body, secs = get(f"https://teduh.kpkt.gov.my/api/projek-swasta/{code}")
@@ -842,7 +839,7 @@ def part_j():
         say(f"- `{code}` ({lat:.4f}, {lng:.4f}) via {ep.split('/')[2]}, {secs:.1f}s, {len(els)} things: " + "; ".join(line))
         time.sleep(2)
     say()
-    for u in INFOBANJIR + CLIMATE:
+    for u in INFOBANJIR:
         say(f"### Browser: `{u[:110]}`")
         title, text, seen = j_browser(u)
         say(f"- title: {title!r}")
@@ -854,10 +851,6 @@ def part_j():
         say()
 
 # --------------------------------------------------------------- Part K ----
-K_TERMS = ["https://coastal.climatecentral.org/terms", "https://www.climatecentral.org/terms-of-use",
-           "https://www.climatecentral.org/terms", "https://www.climatecentral.org/terms-and-conditions",
-           "https://www.climatecentral.org/privacy-and-terms", "https://coastal.climatecentral.org/coastal-risk-finder/documentation"]
-K_WORDS = re.compile(r"(?i)commercial|scrap|automat|crawl|redistribut|reproduc|non-?profit|personal use|license|licen[cs]e|permission|attribut|API|internal")
 K_BANJIR = ["https://publicinfobanjir.water.gov.my/index.php/aras-air/data-paras-air/aras-air-data/?state={s}&district=ALL&station=ALL&lang=en",
             "https://publicinfobanjir.water.gov.my/wp-content/themes/shapely/agency/searchresultrainfall.php?state={s}&district=ALL&station=ALL&loginStatus=0&language=1"]
 K_JSON = ["https://publicinfobanjir.water.gov.my/wp-content/themes/enlighten/data/latestreadingstrendabc.json",
@@ -884,48 +877,11 @@ def k_text(url):
 
 
 def part_k():
-    """Follow-up on part J: Climate Central's terms and a pixel test at each
-    project, InfoBanjir's station tables, Overpass retried slowly."""
+    """Follow-up on part J: InfoBanjir's station tables, Overpass retried
+    slowly. Climate Central was tried once (8 Dec 2026) and taken out: its
+    terms forbid automated extraction and commercial use without written
+    permission (climatecentral.org/what-we-do/legal)."""
     say("## Part K -- location follow-up")
-    say("### Climate Central terms")
-    for u in K_TERMS:
-        st, final, text, links = k_text(u)
-        say(f"- `{u}` -> {st}, now `{final}`, {len(text)} chars; links: {links[:12]}")
-        paras = [p.strip() for p in re.split(r"\n\s*\n|\n", text) if K_WORDS.search(p) and len(p.strip()) > 40]
-        for p in paras[:25]:
-            say(f"  > {p[:600]}")
-    say()
-    say("### Climate Central map: is each project inside the 2050 annual-flood area?")
-    q = ("contiguous=true&elevation_model=best_available&forecast_year=2050&mapType=crf_year&pathway=ssp3rcp70"
-         "&percentile=p50&return_level=return_level_1&rl_model=tebaldi_2012&slr_model=ipcc_2021_med")
-    st, _, body, secs = get("https://coastal.climatecentral.org/api/mapinfo/?" + q)
-    say(f"- mapinfo -> {st}: {body[:900]}")
-    tiles = re.findall(r'https://[^"\s]+\{z\}[^"\s]*|https://[^"\s]+/tiles/?[^"\s]*', body)
-    say(f"- tile templates found: {tiles[:4]}")
-    try:
-        from PIL import Image
-        import io
-        tpl = next((t for t in tiles if "{z}" in t), None)
-        if tpl:
-            for code, lat, lng in K_PTS:
-                z = 15
-                n = 2 ** z
-                xf = (lng + 180) / 360 * n
-                yf = (1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n
-                url = tpl.replace("{z}", str(z)).replace("{x}", str(int(xf))).replace("{y}", str(int(yf)))
-                req = Request(url, headers={"User-Agent": UA, "Referer": "https://coastal.climatecentral.org/"})
-                try:
-                    with urlopen(req, timeout=30) as r:
-                        im = Image.open(io.BytesIO(r.read())).convert("RGBA")
-                    px = im.getpixel((int((xf % 1) * im.width), int((yf % 1) * im.height)))
-                    near = [im.getpixel((x, y)) for x in range(0, im.width, 16) for y in range(0, im.height, 16)]
-                    say(f"- `{code}`: pixel {px}; tile has colour in {sum(1 for p in near if p[3] > 0)}/{len(near)} sample points")
-                except Exception as e:
-                    say(f"- `{code}`: {type(e).__name__}: {e}")
-                time.sleep(1)
-    except Exception as e:
-        say(f"- pixel test stopped: {type(e).__name__}: {e}")
-    say()
     say("### InfoBanjir station tables")
     for s_ in ["JHR", "SEL", "WLH"]:
         for tpl in K_BANJIR:
@@ -965,68 +921,6 @@ def part_k():
         time.sleep(5)
     say()
 
-# --------------------------------------------------------------- Part L ----
-def part_l():
-    """Climate Central: its legal page, and the 2050 annual-flood map at each
-    sample project (tile template taken from what the map itself loads)."""
-    say("## Part L -- Climate Central: terms and a pixel test")
-    st, final, text, links = k_text("https://www.climatecentral.org/what-we-do/legal")
-    say(f"- legal page -> {st}, `{final}`, {len(text)} chars; links: {links[:15]}")
-    for p in [p.strip() for p in re.split(r"\n", text) if K_WORDS.search(p) and len(p.strip()) > 40][:40]:
-        say(f"  > {p[:900]}")
-    for u in [l.split(" -> ")[-1] for l in links if re.search(r"(?i)terms|licen", l)][:3]:
-        if u.rstrip("/") == final.rstrip("/"):
-            continue
-        st, final2, text2, _ = k_text(u)
-        say(f"- `{u}` -> {st}, {len(text2)} chars")
-        for p in [p.strip() for p in re.split(r"\n", text2) if K_WORDS.search(p) and len(p.strip()) > 40][:30]:
-            say(f"  > {p[:900]}")
-    say()
-    from playwright.sync_api import sync_playwright
-    url = ("https://coastal.climatecentral.org/map/15/{lng}/{lat}/?theme=sea_level_rise&map_type=year&basemap=roadmap"
-           "&contiguous=true&elevation_model=best_available&forecast_year=2050&pathway=ssp3rcp70&percentile=p50"
-           "&refresh=true&return_level=return_level_1&rl_model=gtsr&slr_model=ipcc_2021_med")
-    from PIL import Image
-    import io
-    with sync_playwright() as pw:
-        b = pw.chromium.launch()
-        for code, lat, lng in K_PTS:
-            pg = b.new_page(viewport={"width": 900, "height": 700})
-            tiles, info = [], []
-            pg.on("response", lambda r: tiles.append(r.url) if "/tiles/" in r.url and "earthengine" in r.url else
-                  (info.append(r.url) if "api/mapinfo" in r.url else None))
-            try:
-                pg.goto(url.format(lat=lat, lng=lng), wait_until="domcontentloaded", timeout=60000)
-                pg.wait_for_timeout(9000)
-            except Exception as e:
-                say(f"- `{code}`: {type(e).__name__}: {e}")
-            pg.close()
-            if not tiles:
-                say(f"- `{code}`: the map loaded no flood tiles (mapinfo calls: {len(info)})")
-                continue
-            m = re.match(r"(.*/tiles/)(\d+)/(\d+)/(\d+)", tiles[0])
-            z = 15
-            n = 2 ** z
-            xf = (lng + 180) / 360 * n
-            yf = (1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n
-            res = []
-            for zz in (15, 14, 12):
-                sc = 2 ** (z - zz)
-                tx, ty = xf / sc, yf / sc
-                turl = f"{m.group(1)}{zz}/{int(tx)}/{int(ty)}"
-                try:
-                    with urlopen(Request(turl, headers={"User-Agent": UA, "Referer": "https://coastal.climatecentral.org/"}), timeout=30) as r:
-                        im = Image.open(io.BytesIO(r.read())).convert("RGBA")
-                    px = im.getpixel((int((tx % 1) * im.width), int((ty % 1) * im.height)))
-                    ring = [im.getpixel((min(im.width - 1, max(0, int((tx % 1) * im.width) + dx)), min(im.height - 1, max(0, int((ty % 1) * im.height) + dy))))
-                            for dx in range(-40, 41, 8) for dy in range(-40, 41, 8)]
-                    res.append(f"z{zz}: pixel {px}, coloured {sum(1 for q in ring if q[3] > 0)}/{len(ring)} around")
-                except Exception as e:
-                    res.append(f"z{zz}: {type(e).__name__}: {e}")
-            say(f"- `{code}` ({lat}, {lng}): " + "; ".join(res) + f"; template `{m.group(1)[:90]}...`")
-        b.close()
-    say()
-
 
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
@@ -1034,7 +928,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_l):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k):
         if part.__name__[-1] not in only:
             continue
         try:
