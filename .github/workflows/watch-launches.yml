@@ -145,18 +145,27 @@ jobs:
             python scripts/napic.py update
           fi
 
+      - name: DOSM household income (read once a month; changes only when DOSM's figures do)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          if python scripts/dosm.py due; then
+            python scripts/dosm.py update
+          fi
+
       - name: Did the watch find anything?
         id: found
         if: ${{ !cancelled() }}
         run: |
-          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv)" ]; then
+          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/dosm_income.json)" ]; then
             echo "Nothing new. Skipping the site rebuild."
             echo "any=no" >> "$GITHUB_OUTPUT"
           else
-            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv
+            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/dosm_income.json
             echo "any=yes" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json)" ]; then
+          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json data/dosm_source.json)" ]; then
             echo "mem=yes" >> "$GITHUB_OUTPUT"
           fi
 
@@ -180,7 +189,7 @@ jobs:
           # Where a cut-short developer walk resumes. Added when written, and
           # its deletion staged when a full walk clears it.
           git add -A data/teduh_watch_progress.json 2>/dev/null || true
-          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json 2>/dev/null || true
+          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json data/dosm_income.json data/dosm_source.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Nothing new to commit."
             exit 0

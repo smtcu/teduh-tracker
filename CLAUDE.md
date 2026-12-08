@@ -89,6 +89,9 @@ data/napic_market.json           Market page figures by area (rebuilt only when 
 data/napic_schemes.csv           one row per NAPIC development, for finding her projects
 data/napic_source.json           what NAPIC file was read, when, and its HTTP stamp
 data/napic_resolved/             her answers: <id> = accept | dismiss + the match itself
+scripts/dosm.py                  DOSM household income for the Market page -- see Market page
+data/dosm_income.json            income, spending, poverty by district and state (2019, 2022, 2024)
+data/dosm_source.json            when DOSM was last read
 scripts/selftest.py              pre-flight contract check — see below
 data/teduh_history.csv           WEEKLY series — Fridays only — drives the Excel files
 data/teduh_daily.csv             DAILY series — every run — drives the website
@@ -637,6 +640,23 @@ and her projects are linked to NAPIC **only where she confirms the match**.
 - The page's figures are `docs/market.json`, fetched when Market opens, so the
   tracker pages carry no extra weight. Nothing here touches projects.csv, the
   Excel trackers or the PDFs.
+
+**Household income (DOSM), a section of the Market page** (her calls, 8 Dec
+2026: a section of Market, keep the bands, no parliament seats). `scripts/dosm.py`
+reads OpenDOSM's HIES datasets (hh_income_state / _district,
+hh_poverty_district, hies_state / _district) for the four states; it follows
+the area picker. KL and JB mukims take their district's figure (DOSM goes no
+finer); KL and Putrajaya have no 2024 district row, so the state's stands in,
+marked. Names are NAPIC's (DOSM's Ulu Langat = Hulu Langat).
+"Typical price / a year's income" = NAPIC median price / (median monthly
+income x 12), shown only with 20+ sales, coloured by the median-multiple bands
+(Demographia, used for Malaysia by KRI): <=3 affordable, 3.1-4 moderately,
+4.1-5 seriously, >5 severely unaffordable. Income is the newest survey not
+after the period picked, so the 2024 chip compares like with like; the page
+says how far apart the years are. NAPIC's build keeps a whole-district price
+block (`districts` in napic_market.json) for this, since its areas split KL
+and JB into mukims. watch-launches.yml asks DOSM once a month (`dosm.py due`);
+the output is sorted, so unchanged figures commit only dosm_source.json.
 
 The TEDUH price panel built the same day (scripts/prices.py,
 scripts/fetch_details.py; panel only, no table columns -- her call) is on the

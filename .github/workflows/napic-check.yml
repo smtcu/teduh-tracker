@@ -1,4 +1,4 @@
-name: NAPIC market data (test run)
+name: NAPIC and DOSM market data (test run)
 
 # Checks scripts/napic.py end to end against NAPIC's real file: the daily
 # "has it changed" check, then the full download and rebuild of the data
@@ -12,6 +12,7 @@ on:
     branches: ['claude/**']
     paths:
       - 'scripts/napic.py'
+      - 'scripts/dosm.py'
       - '.github/workflows/napic-check.yml'
   workflow_dispatch:
 
@@ -44,5 +45,9 @@ jobs:
                 f"{len(a.keys() - b.keys())} gone, {len(diff)} with a different sales count")
           EOF
           cat data/napic_source.json
+      - name: Read DOSM's income figures and rebuild (not committed)
+        run: |
+          python scripts/dosm.py update
+          git --no-pager diff --stat -- data/dosm_income.json data/dosm_source.json
       - name: Self-test with the fresh files
         run: python scripts/selftest.py

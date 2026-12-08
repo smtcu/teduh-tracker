@@ -1,0 +1,17 @@
+{
+ "url": "https://api.data.gov.my/data-catalogue",
+ "datasets": [
+  "hh_income_state",
+  "hh_income_district",
+  "hh_poverty_district",
+  "hies_state",
+  "hies_district"
+ ],
+ "read": "2026-12-08",
+ "years": [
+  "2019",
+  "2022",
+  "2024"
+ ],
+ "districts": 21
+}

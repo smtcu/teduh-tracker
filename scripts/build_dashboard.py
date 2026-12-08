@@ -14,6 +14,7 @@ import apply_prelaunch_resolutions as PR      # the find-id recipe her answers u
 import prelaunch_images as PI                 # the picture-id recipe her "Remove" uses
 import prices as PX                            # website-only price panel (8 Dec 2026)
 import napic as NP                             # NAPIC market page (8 Dec 2026)
+import dosm as DS                              # DOSM income on the Market page
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
@@ -1141,6 +1142,16 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-market .mkopts a{font-size:13px;font-weight:650;padding:5px 11px;border-radius:10px;border:1px solid var(--border);text-decoration:none;color:var(--ink-2)}
 #sec-market .mkopts a.yes{border-color:var(--blue);color:var(--blue)}
 #sec-market .mkhint{font-size:12px;color:var(--muted)}
+#sec-market .ib1{background:color-mix(in srgb,#199e70 16%,transparent)}
+#sec-market .ib2{background:color-mix(in srgb,#c98500 18%,transparent)}
+#sec-market .ib3{background:color-mix(in srgb,var(--orange) 20%,transparent)}
+#sec-market .ib4{background:color-mix(in srgb,#d0402b 26%,transparent)}
+#sec-market .mkbands{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin:6px 0 8px}
+#sec-market .mkbands span{padding:2px 9px;border-radius:7px}
+#sec-market tr.isel td{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--blue) 10%,transparent);font-weight:700}
+#sec-market #mkinc tr[data-k]{cursor:pointer}
+#sec-market #mkinc th{cursor:pointer}
+#sec-market .up{color:#199e70}#sec-market .dn{color:var(--orange)}
 @media (max-width:640px){#sec-market .mkkpis{grid-template-columns:1fr 1fr}#sec-market .mkkpi .v{font-size:17px}#sec-market .hidem{display:none}#sec-market select{width:100%}}
 #anex{margin:0 0 14px;gap:6px}
 #anex[hidden]{display:none!important}
@@ -3886,6 +3897,10 @@ def napic_page():
     src = NP.load_source()
     market.update(mine)
     market["source"] = {"read": src.get("read", ""), "url": src.get("url", "")}
+    income = DS.load()                          # DOSM household income; None leaves the section out
+    if income:
+        income["read"] = DS.load_source().get("read", "")
+        market["income"] = income
     body = json.dumps(market, ensure_ascii=False, separators=(",", ":"))
     os.makedirs(DOCS, exist_ok=True)
     with open(os.path.join(DOCS, "market.json"), "w", encoding="utf-8") as f:

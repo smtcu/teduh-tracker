@@ -248,6 +248,21 @@ def build(rows):
             rows_.append([name, b, top(x["t"] for x in v), top(x["ten"] for x in v)[:1],
                           max(x["d"] for x in v), per])
         market["schemes"][key] = sorted(rows_, key=lambda r: (r[0], r[1]))
+    # Whole districts (Johor Bahru, KL and Putrajaya included), for the income
+    # section: DOSM gives household income by district, never by mukim.
+    dist = collections.defaultdict(list)
+    for s in sales:
+        dist[s["st"] + "|" + s["dist"]].append(s)
+    market["districts"] = {}
+    for k in sorted(dist):
+        o = {}
+        for b in BUCKETS:
+            sb = [s for s in dist[k] if b == "all" or s["b"] == b]
+            per = {pk: [len(ps), med([s["p"] for s in ps])] for pk, _, pq in periods
+                   for ps in [[s for s in sb if s["q"] in pq]] if ps}
+            if per:
+                o[b] = per
+        market["districts"][k] = o
     # One row per development, whatever its home types, for finding her projects.
     dev = collections.defaultdict(list)
     for s in sales:

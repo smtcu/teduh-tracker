@@ -39,7 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "fill_places", "prices", "fetch_details", "napic"]:
+             "fill_places", "prices", "fetch_details", "napic", "dosm"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -694,6 +694,29 @@ if NPC:
             mk = json.load(fh)
         ck(all(k in mk for k in ("quarters", "periods", "areas", "stats", "schemes", "newest")), "napic_market.json has what the page reads")
         ck(all(st + "|*" in mk["stats"] for st in mk["areas"]), "napic_market.json has an All-of figure for every state")
+        ck("districts" in mk, "napic_market.json has whole-district prices (for the income section)")
+DSM = mods.get("dosm")
+if DSM:
+    section("DOSM income on the Market page")
+    raw = {"hh_income_state": [{"date": "2024-01-01", "state": "W.P. Kuala Lumpur", "income_mean": 13985, "income_median": 10802.0},
+                               {"date": "2020-01-01", "state": "W.P. Kuala Lumpur", "income_mean": 11728, "income_median": 9093.0}],
+           "hh_income_district": [{"date": "2022-01-01", "state": "W.P. Kuala Lumpur", "district": "W.P. Kuala Lumpur", "income_mean": 13325, "income_median": 10234},
+                                  {"date": "2024-01-01", "state": "Selangor", "district": "Ulu Langat", "income_mean": 13822, "income_median": 11404}]}
+    b = DSM.build(raw)
+    ck("Selangor|Hulu Langat" in b["districts"], "dosm: DOSM's Ulu Langat is filed under NAPIC's Hulu Langat")
+    kl = b["districts"].get("Kuala Lumpur|Kuala Lumpur", {})
+    ck(kl.get("2024", {}).get("median") == 10802 and kl["2024"].get("state_level"), "dosm: KL's missing 2024 district row takes the state's, marked")
+    ck("2020" not in kl, "dosm: 2020 (state only) never fills a district")
+    ck(DSM.build(raw) == b, "dosm: the same figures build the same file")
+    inc = DSM.load()
+    if inc:
+        try:
+            with open(os.path.join(ROOT, "data", "napic_market.json"), encoding="utf-8") as fh:
+                nd = json.load(fh).get("districts", inc["districts"])
+        except (OSError, ValueError):
+            nd = inc["districts"]
+        ck(set(inc["districts"]) == set(nd),
+           "every DOSM district has NAPIC prices under the same name, and the other way round")
 if BD:
     ck(BD.TEMPLATE.count("__MARKET_JS__") == 1, "the page has one place for market.js")
     for aid in ["sec-market", "mkbody", "mksub"]:
