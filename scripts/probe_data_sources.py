@@ -597,6 +597,21 @@ def part_g():
         keep[code] = rec
     with open("probe_units.json", "w", encoding="utf-8") as f:
         json.dump(keep, f, ensure_ascii=False)
+    # The same, trimmed, as one log line: the run's download cannot always be
+    # fetched from where the mockup is drawn, the log can.
+    trim = {}
+    for code, rec in keep.items():
+        d = rec["detail"]
+        trim[code] = {
+            "name": rec["name"], "region": rec["region"],
+            "teduh": d.get("nama"), "dev": (d.get("pemaju") or {}).get("nama"),
+            "pjb": d.get("pjb"), "rows": (d.get("status") or {}).get("rows"),
+            "overall": (d.get("status") or {}).get("keseluruhan"),
+            "units": [[g.get("jenis"), u.get("no"), u.get("hargaJualan"), u.get("hargaSPJB"),
+                       u.get("status"), u.get("kuotaBumi")]
+                      for g in rec["units"].get("unitGroups") or [] for u in g.get("units") or []],
+        }
+    print("MOCKDATA " + json.dumps(trim, ensure_ascii=False), flush=True)
     say("- saved probe_units.json (in the run's download)")
     say()
 
