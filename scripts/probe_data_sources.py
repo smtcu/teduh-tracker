@@ -921,6 +921,92 @@ def part_k():
         time.sleep(5)
     say()
 
+# --------------------------------------------------------------- Part M ----
+M_CODES = ["31332-1", "30946-1", "14523-4", "31100-1", "30727-1"]
+M_KINDS = [("rail", 'nwr["railway"="station"]', 3000), ("rail", 'nwr["public_transport"="station"]["train"="yes"]', 3000),
+           ("school", 'nwr["amenity"~"^(school|kindergarten)$"]', 2000), ("college", 'nwr["amenity"~"^(college|university)$"]', 3000),
+           ("health", 'nwr["amenity"~"^(hospital|clinic)$"]', 3000), ("mall", 'nwr["shop"="mall"]', 3000),
+           ("grocery", 'nwr["shop"="supermarket"]', 2000), ("park", 'nwr["leisure"="park"]["name"]', 2000)]
+
+
+def part_m():
+    """Location data for the project-page draft: TEDUH coordinates,
+    OpenStreetMap places within reach, the nearest JPS river stations.
+    One MLOCDATA log line."""
+    say("## Part M -- location data for the project-page draft")
+    out = {"projects": {}, "stations": []}
+    for code in M_CODES:
+        st, _, body, _ = get(f"https://teduh.kpkt.gov.my/api/projek-swasta/{code}")
+        js = json.loads(body) if st == 200 else {}
+        if js.get("lat") and js.get("lng"):
+            out["projects"][code] = {"lat": float(js["lat"]), "lng": float(js["lng"]), "lokasi": js.get("lokasi"), "osm": None}
+        say(f"- TEDUH `{code}` -> {st}: {js.get('lat')}, {js.get('lng')}, {js.get('lokasi')}")
+        time.sleep(1.1)
+    for code, pr in out["projects"].items():
+        lat, lng = pr["lat"], pr["lng"]
+        ql = "[out:json][timeout:80];(" + "".join(f"{q}(around:{r},{lat},{lng});" for _, q, r in M_KINDS) + ");out center tags;"
+        for attempt in range(3):
+            got = None
+            for u in OVERPASS:
+                req = Request(u, data=("data=" + quote(ql)).encode(), headers={"User-Agent": UA, "Accept": "*/*",
+                              "Content-Type": "application/x-www-form-urlencoded"})
+                try:
+                    with urlopen(req, timeout=100) as r:
+                        got = json.loads(r.read().decode("utf-8", "replace"))
+                    break
+                except Exception as e:
+                    say(f"  - `{code}` try {attempt + 1} {u.split('/')[2]}: {type(e).__name__}: {str(e)[:100]}")
+            if got:
+                break
+            time.sleep(20)
+        if not got:
+            continue
+        rows = []
+        for e in got.get("elements", []):
+            t = e.get("tags", {})
+            la = e.get("lat") or e.get("center", {}).get("lat")
+            lo = e.get("lon") or e.get("center", {}).get("lon")
+            if la is None:
+                continue
+            kind = ("rail" if t.get("railway") == "station" or t.get("train") == "yes" else
+                    "school" if t.get("amenity") in ("school", "kindergarten") else
+                    "college" if t.get("amenity") in ("college", "university") else
+                    "health" if t.get("amenity") in ("hospital", "clinic") else
+                    "mall" if t.get("shop") == "mall" else "grocery" if t.get("shop") == "supermarket" else
+                    "park" if t.get("leisure") == "park" else "other")
+            d = 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(la - lat) / 2) ** 2 + math.cos(math.radians(lat))
+                * math.cos(math.radians(la)) * math.sin(math.radians(lo - lng) / 2) ** 2))
+            rows.append([kind, t.get("name:en") or t.get("name") or "", round(d), t.get("amenity") or t.get("shop") or t.get("railway") or "",
+                         t.get("station") or t.get("network") or t.get("operator") or ""])
+        seen, uniq = set(), []
+        for r in sorted(rows, key=lambda r: (r[0], r[2])):
+            k = (r[0], r[1].lower())
+            if r[1] and k in seen:
+                continue
+            seen.add(k)
+            uniq.append(r)
+        pr["osm"] = uniq
+        say(f"- `{code}`: {len(uniq)} places ({collections.Counter(r[0] for r in uniq)})")
+        time.sleep(5)
+    st, _, body, _ = get("https://publicinfobanjir.water.gov.my/wp-content/themes/enlighten/data/latestreadingstrendabc.json")
+    if st == 200:
+        allst = json.loads(body)
+        say(f"- InfoBanjir: {len(allst)} stations; one: {short(allst[0], 600)}")
+        for code, pr in out["projects"].items():
+            near = []
+            for s_ in allst:
+                try:
+                    la, lo = float(s_["c"]), float(s_["d"])
+                except (KeyError, ValueError, TypeError):
+                    continue
+                d = 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(la - pr["lat"]) / 2) ** 2 + math.cos(math.radians(pr["lat"]))
+                    * math.cos(math.radians(la)) * math.sin(math.radians(lo - pr["lng"]) / 2) ** 2))
+                near.append((d, s_))
+            near.sort(key=lambda x: x[0])
+            pr["stations"] = [dict(s_, dist=round(d)) for d, s_ in near[:4]]
+    print("MLOCDATA " + json.dumps(out, ensure_ascii=False, separators=(",", ":")), flush=True)
+    say()
+
 
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
@@ -928,7 +1014,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m):
         if part.__name__[-1] not in only:
             continue
         try:
