@@ -18,7 +18,12 @@ to Kuala Lumpur, the Klang Valley (Selangor, Putrajaya) and Johor:
 It writes nothing to the repository: the result is the run's Summary page
 and a downloadable artifact. Nothing here is used by the daily pipeline.
 
-Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. b]
+  Part D  (follow-up) TEDUH sizes per unit type, and every unit's price
+          counted sold / unsold by price band.
+  Part E  (follow-up) NAPIC's open-data page clicked, and the Q3 2026
+          transaction tables for Johor, Selangor, KL and Putrajaya opened.
+
+Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. de]
 """
 import json
 import re
@@ -273,6 +278,176 @@ def xlsx_peek(url):
         say(f"- could not open the Excel: {type(e).__name__}: {e}")
 
 
+# --------------------------------------------------------------- Part D ----
+BANDS = [(0, 500e3), (500e3, 700e3), (700e3, 1e6), (1e6, 1.5e6), (1.5e6, 3e6), (3e6, 1e12)]
+
+
+def money(v):
+    try:
+        return float(re.sub(r"[^0-9.]", "", str(v)) or "nan")
+    except ValueError:
+        return float("nan")
+
+
+def part_d():
+    say("## Part D -- TEDUH: is size filled in, and does price by band work?")
+    say("Per unit type from the project detail (`status.rows`), then every unit's "
+        "price from the unit list, counted sold / unsold by price band.")
+    say()
+    for code, name, region in TEDUH_CODES:
+        say(f"### {code} {name} ({region})")
+        st, _, body, _ = get(f"{TEDUH}/api/projek-swasta/{code}")
+        time.sleep(TEDUH_PAUSE)
+        if st != 200:
+            say(f"- detail -> **{st}**")
+        else:
+            d = json.loads(body)
+            say(f"- unitSummary: `{short(d.get('unitSummary'), 200)}`")
+            say("| type | units | size (keluasan) | price min | price max | rooms | VP | CCC |")
+            say("|---|---|---|---|---|---|---|---|")
+            for r in (d.get("status") or {}).get("rows") or []:
+                say(f"| {r.get('jenis')} | {r.get('unit')} | {r.get('keluasan')} | "
+                    f"{r.get('hargaMin')} | {r.get('hargaMax')} | {r.get('bilik')} | "
+                    f"{r.get('vp')} | {r.get('ccc')} |")
+        st, _, body, _ = get(f"{TEDUH}/api/unit-projek-swasta/{code}")
+        time.sleep(TEDUH_PAUSE)
+        if st != 200:
+            say(f"- units -> **{st}**")
+            say()
+            continue
+        units = [u for g in json.loads(body).get("unitGroups") or [] for u in g.get("units") or []]
+        prices = [money(u.get("hargaJualan")) for u in units]
+        priced = [p for p in prices if p == p and p > 0]
+        spjb_diff = sum(1 for u in units if u.get("hargaJualan") != u.get("hargaSPJB"))
+        say(f"- units: {len(units)}; with a selling price: {len(priced)}; "
+            f"selling price differs from SPA price on {spjb_diff}")
+        if priced:
+            say(f"- price from RM {min(priced):,.0f} to RM {max(priced):,.0f}")
+        say("| band (RM) | sold | unsold |")
+        say("|---|---|---|")
+        for lo, hi in BANDS:
+            inb = [u for u, p in zip(units, prices) if p == p and lo <= p < hi]
+            if inb:
+                sold = sum(1 for u in inb if u.get("status") == "sold")
+                say(f"| {lo/1e3:,.0f}k - {'' if hi > 1e11 else f'{hi/1e3:,.0f}k'} | {sold} | {len(inb) - sold} |")
+        say()
+
+
+# --------------------------------------------------------------- Part E ----
+NAPIC = "https://napic.jpph.gov.my"
+OUR_TABLES = re.compile(r"johor|selangor|kuala lumpur|putrajaya", re.I)
+DISTRICTS = ("johor bahru", "kulai", "petaling", "hulu langat", "gombak", "klang",
+             "sepang", "kuala langat", "putrajaya", "kuala lumpur", "pontian")
+
+
+def part_e():
+    say("## Part E -- NAPIC: the open-data page clicked, and our states' tables")
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as e:
+        say(f"Playwright not available: {e}")
+        return
+    calls, pages = [], []
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        ctx = b.new_context(user_agent=UA, accept_downloads=True)
+        ctx.on("page", lambda pg: pages.append(pg))
+        pg = ctx.new_page()
+        pg.on("response", lambda r: calls.append((r.request.method, r.url, r.status))
+              if r.request.resource_type in ("xhr", "fetch", "document") else None)
+
+        say("### Data Transaksi Terbuka, clicked")
+        pg.goto(f"{NAPIC}/ms/data-transaksi", wait_until="domcontentloaded", timeout=60000)
+        pg.wait_for_timeout(5000)
+        box = pg.locator("text=Residential, Commercial and Industrial").first
+        try:
+            html = box.evaluate("e => (e.closest('section,article,.card,.container,div') || e).outerHTML")
+            say(f"- the block's HTML: `{html[:2500]}`")
+        except Exception as e:
+            say(f"- could not read the block: {e}")
+        for sel in ("text=Residential, Commercial and Industrial",
+                    "main a[href='#'], .content a[href='#'], a[data-toggle], button"):
+            del calls[:]
+            n_pages = len(pages)
+            try:
+                pg.locator(sel).first.click(timeout=8000)
+                pg.wait_for_timeout(8000)
+                say(f"- clicked `{sel}` -> now {pg.url}")
+            except Exception as e:
+                say(f"- click `{sel}` failed: {type(e).__name__}: {str(e)[:150]}")
+            for np in pages[n_pages:]:
+                try:
+                    np.wait_for_load_state("domcontentloaded", timeout=30000)
+                    np.wait_for_timeout(6000)
+                    say(f"  - **opened a new tab**: {np.url} -- title {np.title()!r}")
+                    say(f"    - text: {np.inner_text('body')[:600].replace(chr(10), ' | ')}")
+                except Exception as e:
+                    say(f"  - new tab {np.url} did not load: {e}")
+            frames = [f.url for f in pg.frames if f.url not in (pg.url, "about:blank")
+                      and "google.com/maps" not in f.url]
+            if frames:
+                say(f"  - frames now on the page: {frames}")
+            for m, u, st in calls:
+                if not any(w in u for w in ("google", "jpphbot", "announcement",
+                                            "latest-archives", "/location", "/contact/")):
+                    say(f"  - call {m} `{u[:200]}` -> {st}")
+        say()
+
+        say("### Q3 2026 transaction tables for our states")
+        found = []
+        for pid in range(3820, 3872):
+            try:
+                pg.goto(f"{NAPIC}/ms/detail-penerbitan?id={pid}",
+                        wait_until="domcontentloaded", timeout=45000)
+                pg.wait_for_timeout(1500)
+                title = pg.inner_text("body")
+                m = re.search(r"Detail Penerbitan\s*\|?\s*([^\n|]+)", title.replace("\n", "|"))
+                t = (m.group(1).strip() if m else "")[:90]
+            except Exception as e:
+                t = f"(failed {type(e).__name__})"
+            links = pg.eval_on_selector_all(
+                "a[href]", "els => els.map(e => e.href).filter(h => /\\.xlsx?$/i.test(h))")
+            if t and ("Transaksi" in t or "Transaction" in t):
+                say(f"- id {pid}: {t}" + (f" -- {len(links)} Excel" if links else ""))
+                if OUR_TABLES.search(t) and links:
+                    found.append((t, links[0]))
+        say()
+        b.close()
+    for t, url in found[:4]:
+        say(f"### {t}")
+        peek_state(url)
+        say()
+
+
+def peek_state(url):
+    try:
+        import io
+        import openpyxl
+        data = urlopen(Request(url.replace(" ", "%20"), headers={"User-Agent": UA}),
+                       timeout=120).read()
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        say(f"- {len(data):,} bytes, {len(wb.sheetnames)} sheets: {wb.sheetnames[:40]}")
+        for ws in wb.worksheets:
+            rows = [[str(c) for c in r if c not in (None, "")]
+                    for r in ws.iter_rows(max_row=60, values_only=True)]
+            rows = [r for r in rows if r]
+            flat = " ".join(" ".join(r) for r in rows).lower()
+            dists = [d for d in DISTRICTS if d in flat]
+            say(f"  - sheet {ws.title!r}: {' / '.join(rows[0])[:120] if rows else '(empty)'}"
+                + (f" -- districts named: {dists}" if dists else ""))
+        first = [ws for ws in wb.worksheets
+                 if any(d in " ".join(str(c) for r in ws.iter_rows(max_row=60, values_only=True)
+                                       for c in r if c).lower() for d in DISTRICTS)][:1]
+        for ws in first:
+            say(f"  - first rows of {ws.title!r}:")
+            for r in ws.iter_rows(max_row=25, values_only=True):
+                cells = [str(c)[:22] for c in r[:10] if c not in (None, "")]
+                if cells:
+                    say(f"    - {cells}")
+    except Exception as e:
+        say(f"- could not open: {type(e).__name__}: {e}")
+
+
 # --------------------------------------------------------------- Part C ----
 def part_c():
     say("## Part C -- OpenDOSM income and population")
@@ -323,7 +498,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c):
+    for part in (part_a, part_b, part_c, part_d, part_e):
         if part.__name__[-1] not in only:
             continue
         try:
