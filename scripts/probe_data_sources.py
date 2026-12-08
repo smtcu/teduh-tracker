@@ -1007,6 +1007,43 @@ def part_m():
     print("MLOCDATA " + json.dumps(out, ensure_ascii=False, separators=(",", ":")), flush=True)
     say()
 
+# --------------------------------------------------------------- Part N ----
+N_PTS = {"31078-1": (3.152, 101.659), "31274-1": (3.170588, 101.646598), "30366-1": (3.083676, 101.698206),
+         "13074-4": (3.091459, 101.698508), "31139-1": (1.538921, 103.713422)}
+
+
+def part_n():
+    """InfoBanjir for the project-page draft: the 3 nearest water-level and
+    2 nearest rain stations to each sample project, plus the site's
+    disclaimer / copyright page. One NBANJIR log line."""
+    say("## Part N -- InfoBanjir stations near the sample projects, and its terms")
+    st, _, body, _ = get("https://publicinfobanjir.water.gov.my/wp-content/themes/enlighten/data/latestreadingstrendabc.json")
+    allst = json.loads(body) if st == 200 else []
+    out = {}
+    for code, (lat, lng) in N_PTS.items():
+        near = []
+        for s_ in allst:
+            try:
+                la, lo = float(s_["c"]), float(s_["d"])
+            except (KeyError, ValueError, TypeError):
+                continue
+            d = 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(la - lat) / 2) ** 2 + math.cos(math.radians(lat))
+                * math.cos(math.radians(la)) * math.sin(math.radians(lo - lng) / 2) ** 2))
+            near.append((d, s_))
+        near.sort(key=lambda x: x[0])
+        wl = [dict(s_, dist=round(d)) for d, s_ in near if "WL" in s_.get("i", "")][:3]
+        rf = [dict(s_, dist=round(d)) for d, s_ in near if "RF" in s_.get("i", "")][:2]
+        out[code] = {"wl": wl, "rf": rf}
+        say(f"- `{code}`: WL {[(x['b'], x['dist'], x.get('n')) for x in wl]}; RF {[(x['b'], x['dist'], x.get('x')) for x in rf]}")
+    print("NBANJIR " + json.dumps(out, ensure_ascii=False, separators=(",", ":")), flush=True)
+    for u in ["https://publicinfobanjir.water.gov.my/penafian/", "https://publicinfobanjir.water.gov.my/hakcipta/",
+              "https://publicinfobanjir.water.gov.my/dasar-privasi/", "https://publicinfobanjir.water.gov.my/"]:
+        st, final, text, links = k_text(u)
+        say(f"- `{u}` -> {st}, `{final}`, {len(text)} chars; links {links[:12]}")
+        for para in [x.strip() for x in text.split("\n") if re.search(r"(?i)hak cipta|copyright|penafian|disclaimer|kebenaran|permission|komersil|commercial|guna|use", x) and len(x.strip()) > 50][:12]:
+            say(f"  > {para[:700]}")
+    say()
+
 
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
@@ -1014,7 +1051,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n):
         if part.__name__[-1] not in only:
             continue
         try:
