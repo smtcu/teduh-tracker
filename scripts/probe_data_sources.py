@@ -965,6 +965,68 @@ def part_k():
         time.sleep(5)
     say()
 
+# --------------------------------------------------------------- Part L ----
+def part_l():
+    """Climate Central: its legal page, and the 2050 annual-flood map at each
+    sample project (tile template taken from what the map itself loads)."""
+    say("## Part L -- Climate Central: terms and a pixel test")
+    st, final, text, links = k_text("https://www.climatecentral.org/what-we-do/legal")
+    say(f"- legal page -> {st}, `{final}`, {len(text)} chars; links: {links[:15]}")
+    for p in [p.strip() for p in re.split(r"\n", text) if K_WORDS.search(p) and len(p.strip()) > 40][:40]:
+        say(f"  > {p[:900]}")
+    for u in [l.split(" -> ")[-1] for l in links if re.search(r"(?i)terms|licen", l)][:3]:
+        if u.rstrip("/") == final.rstrip("/"):
+            continue
+        st, final2, text2, _ = k_text(u)
+        say(f"- `{u}` -> {st}, {len(text2)} chars")
+        for p in [p.strip() for p in re.split(r"\n", text2) if K_WORDS.search(p) and len(p.strip()) > 40][:30]:
+            say(f"  > {p[:900]}")
+    say()
+    from playwright.sync_api import sync_playwright
+    url = ("https://coastal.climatecentral.org/map/15/{lng}/{lat}/?theme=sea_level_rise&map_type=year&basemap=roadmap"
+           "&contiguous=true&elevation_model=best_available&forecast_year=2050&pathway=ssp3rcp70&percentile=p50"
+           "&refresh=true&return_level=return_level_1&rl_model=gtsr&slr_model=ipcc_2021_med")
+    from PIL import Image
+    import io
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        for code, lat, lng in K_PTS:
+            pg = b.new_page(viewport={"width": 900, "height": 700})
+            tiles, info = [], []
+            pg.on("response", lambda r: tiles.append(r.url) if "/tiles/" in r.url and "earthengine" in r.url else
+                  (info.append(r.url) if "api/mapinfo" in r.url else None))
+            try:
+                pg.goto(url.format(lat=lat, lng=lng), wait_until="domcontentloaded", timeout=60000)
+                pg.wait_for_timeout(9000)
+            except Exception as e:
+                say(f"- `{code}`: {type(e).__name__}: {e}")
+            pg.close()
+            if not tiles:
+                say(f"- `{code}`: the map loaded no flood tiles (mapinfo calls: {len(info)})")
+                continue
+            m = re.match(r"(.*/tiles/)(\d+)/(\d+)/(\d+)", tiles[0])
+            z = 15
+            n = 2 ** z
+            xf = (lng + 180) / 360 * n
+            yf = (1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n
+            res = []
+            for zz in (15, 14, 12):
+                sc = 2 ** (z - zz)
+                tx, ty = xf / sc, yf / sc
+                turl = f"{m.group(1)}{zz}/{int(tx)}/{int(ty)}"
+                try:
+                    with urlopen(Request(turl, headers={"User-Agent": UA, "Referer": "https://coastal.climatecentral.org/"}), timeout=30) as r:
+                        im = Image.open(io.BytesIO(r.read())).convert("RGBA")
+                    px = im.getpixel((int((tx % 1) * im.width), int((ty % 1) * im.height)))
+                    ring = [im.getpixel((min(im.width - 1, max(0, int((tx % 1) * im.width) + dx)), min(im.height - 1, max(0, int((ty % 1) * im.height) + dy))))
+                            for dx in range(-40, 41, 8) for dy in range(-40, 41, 8)]
+                    res.append(f"z{zz}: pixel {px}, coloured {sum(1 for q in ring if q[3] > 0)}/{len(ring)} around")
+                except Exception as e:
+                    res.append(f"z{zz}: {type(e).__name__}: {e}")
+            say(f"- `{code}` ({lat}, {lng}): " + "; ".join(res) + f"; template `{m.group(1)[:90]}...`")
+        b.close()
+    say()
+
 
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
@@ -972,7 +1034,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_l):
         if part.__name__[-1] not in only:
             continue
         try:

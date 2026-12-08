@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Which parts: a = TEDUH, b = NAPIC, c = OpenDOSM, d = TEDUH sizes and price bands, e = NAPIC follow-up, f = NAPIC transaction file, g = save TEDUH data for the price mockup, h = NAPIC home sales for the NAPIC draft, i = DOSM income for the income draft, j = location: TEDUH coordinates, OpenStreetMap, InfoBanjir, Climate Central, k = location follow-up"
+        description: "Which parts: a = TEDUH, b = NAPIC, c = OpenDOSM, d = TEDUH sizes and price bands, e = NAPIC follow-up, f = NAPIC transaction file, g = save TEDUH data for the price mockup, h = NAPIC home sales for the NAPIC draft, i = DOSM income for the income draft, j = location: TEDUH coordinates, OpenStreetMap, InfoBanjir, Climate Central, k = location follow-up, l = Climate Central terms and pixel test"
         default: "abc"
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Probe (report only)
         run: |
-          python scripts/probe_data_sources.py report.md "${{ inputs.parts || 'k' }}"
+          python scripts/probe_data_sources.py report.md "${{ inputs.parts || 'l' }}"
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
