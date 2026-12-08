@@ -12,6 +12,7 @@ from datetime import datetime, timezone, timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apply_prelaunch_resolutions as PR      # the find-id recipe her answers use
 import prelaunch_images as PI                 # the picture-id recipe her "Remove" uses
+import prices as PX                           # website-only price columns (8 Dec 2026)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
@@ -456,6 +457,24 @@ def stalled(wpts, today_new, days=28):
     return wpts[-1][1] - then[-1] <= 0 and not (today_new or 0) > 0
 
 
+def price_of(row):
+    """A prices.py row, trimmed for the page: band labels added, codes dropped."""
+    if not row:
+        return None
+    out = {k: row[k] for k in PX.FIELDS if k not in ("codes", "bands")}
+    out["bands"] = [{"label": PX.label(b[0]), "n": b[1], "sold": b[2], "list": b[3],
+                     "spa": b[4], "gap": b[5]} for b in row["bands"]]
+    return out
+
+
+def phase_of(code, r):
+    """One code's built % and handover (data/teduh_detail.csv) for the page."""
+    return {"code": code, "read": r.get("read", ""), "status": r.get("status", ""),
+            "built": float(r["built"]) if r.get("built") else None,
+            "firstSpa": r.get("first_spa", ""), "handover": r.get("handover", ""),
+            "extension": r.get("extension", ""), "handoverNew": r.get("handover_new", "")}
+
+
 def build_payload():
     projects = read("projects.csv")
     states = {r["code"]: (r.get("state") or "").strip() for r in read("data/project_places.csv")}
@@ -467,6 +486,9 @@ def build_payload():
     # classified this morning. Used only when the weekly file has nothing.
     utypes_daily = read("data/teduh_unit_types.csv")
     daily = read("data/teduh_daily.csv") or weekly
+    # Website-only price columns and panel (agreed 8 Dec 2026; see prices.py).
+    price_rows = PX.load(os.path.join(ROOT, "data", "teduh_prices.csv"))
+    details = {r["code"]: r for r in read("data/teduh_detail.csv")}
     bytype = read("data/teduh_by_type.csv")
 
     def series_of(rows):
@@ -627,6 +649,8 @@ def build_payload():
             # under-reports completed projects (unsold units vanish from the
             # listing), which made TriTower read 224/224 instead of 224/360.
             "types": [{"type": "", "units": units or t_units, "sold": t_sold}] if t_units else [],
+            "price": price_of(price_rows.get(",".join(codes))),
+            "phases": [phase_of(c, details[c]) for c in codes if c in details],
         })
 
     # Rank each tracker (each Johor group) by share of units sold as at today's
@@ -1203,6 +1227,23 @@ tr.soldout td{color:var(--muted)}
   border:1px solid var(--orange);color:var(--orange);font-size:10px;font-weight:750;letter-spacing:.05em;
   text-transform:uppercase;vertical-align:1px;white-space:nowrap}
 td.stale,tr.stale td{color:var(--muted);font-style:italic}
+/* Price columns and panel (website only, 8 Dec 2026). Gold marks the
+   TEDUH price group, as in the draft she approved. */
+th.prh{background-color:var(--goldsoft)!important;color:var(--ink-2)}
+th.prh.prg{border-left:2px solid var(--gold)!important}
+td.prc{background:color-mix(in srgb,var(--goldsoft) 35%,transparent)}
+td.prc.prg{border-left:2px solid var(--gold)}
+td.prc .sub{display:block;font-size:11px;color:var(--muted);font-weight:500;font-style:normal}
+.ext{color:var(--orange);font-weight:650}
+.pbars{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:13px;margin:4px 0 8px}
+.pbars .lab{white-space:nowrap;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.pbar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.pbar .sd{background:var(--blue)} .pbar .us{background:var(--track)}
+.pbars .cnt{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+#prcard h3{font-size:15px;font-weight:750;margin:18px 0 6px}
+#prcard .prfoot{font-size:12px;color:var(--muted);margin-top:10px}
+#prcard .kpi .v{font-size:22px;white-space:nowrap}
+@media (max-width:640px){#prcard .kpi .v{font-size:18px}}
 
 /* Sticky section shortcuts under the tracker buttons. */
 .secnav{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:4px;margin:10px -4px 0;
@@ -1486,6 +1527,12 @@ table.pct tr.live td.l{color:var(--orange)}
   <div style="margin-top:12px" id="weekly-t"></div>
 </div>
 
+<div class="card" id="prcard">
+  <h2>Prices <span id="prname" style="font-weight:600;color:var(--muted)"></span></h2>
+  <p class="note">From TEDUH's unit list for the project picked above. Prices and bands use the list price, which every unit has; SPA vs list compares the price signed in the SPA (sold units only) with the list price. Built % and handover dates are read about once a week.</p>
+  <div id="prices"></div>
+</div>
+
 <div class="card hide" id="inscard">
   <h2>Project sales insight</h2>
   <p class="note">Sold units by type, newest week first. The underlying unit-by-unit working is in the downloadable unit-type workbook.</p>
@@ -1669,6 +1716,152 @@ function openAnalysis(q) {
    In Select to compare mode (26 Nov 2026, her call) a tap ticks it instead:
    up to CMP_MAX, kept while she moves between trackers, and Compare opens
    them all, fresh. Turning the mode off or Clear drops the ticks. */
+/* ---------- prices (website only, agreed 8 Dec 2026; see prices.py) ----------
+   List price for every figure and band, the same bands for every project,
+   SPA vs list as the one signed-price figure, built % and handover read
+   about weekly. Table: the latest handover across a project's codes; the
+   panel lists each phase. */
+const km = n => n === null || n === undefined ? '–' :
+  n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'm' : Math.round(n / 1e3) + 'k';
+const rmf = n => n === null || n === undefined ? '–' : 'RM ' + Math.round(n).toLocaleString('en-US');
+const gapf = g => g === null || g === undefined ? '–' : g < 0.0005 ? '0%' : '−' + (g * 100).toFixed(1) + '%';
+const priceStale = p => p.price && DATA.todayDate && p.price.date < DATA.todayDate ? p.price.date : null;
+/* The phase whose handover is latest (an approved new date counts), for the table. */
+const lastPhase = p => (p.phases || []).filter(h => h.handoverNew || h.handover)
+  .sort((a, b) => (a.handoverNew || a.handover) < (b.handoverNew || b.handover) ? -1 : 1).pop() || null;
+/* For Built: that phase, or, before any SPA is signed (no handover date yet), the first one read. */
+const builtPhase = p => lastPhase(p) || (p.phases || [])[0] || null;
+/* "Apr 2030": in the table the year is what matters for a handover. */
+const MY_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mY = s => s ? MY_MON[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4) : '';
+const PRICE_COLS = [['LIST PRICE (RM)', 'Lowest to highest list price, all units'],
+                    ['UNSOLD FROM (RM)', 'Lowest list price among units still for sale'],
+                    ['SPA VS LIST', 'Typical (median) gap between the SPA price and the list price, sold units'],
+                    ['BUILT', 'TEDUH construction progress, for the phase handed over last'],
+                    ['HANDOVER', 'Latest vacant-possession date under the SPA; orange = TEDUH records an approved extension']];
+function priceHead1(r1) {
+  const th = el('th', 'opt prh prg', 'PRICES · TEDUH'); th.colSpan = PRICE_COLS.length; r1.appendChild(th);
+}
+function priceHead2(r2) {
+  PRICE_COLS.forEach(([t, tip], i) => {
+    const th = el('th', 'r2 opt prh' + (i ? '' : ' prg'), t); th.title = tip; r2.appendChild(th);
+  });
+}
+function priceCells(tr, p) {
+  const r = p.price, ph = lastPhase(p), bp = builtPhase(p), st = priceStale(p) ? ' stale' : '';
+  const td = (i, txt, sub, cls) => {
+    const c = el('td', 'opt prc' + (i ? '' : ' prg') + st + (cls ? ' ' + cls : ''), txt);
+    if (sub) c.appendChild(el('span', 'sub', sub));
+    if (st && i < 3) c.title = 'Prices as at ' + fdate(r.date) + ': TEDUH did not return this project since.';
+    tr.appendChild(c);
+  };
+  if (!r) { [0, 1, 2].forEach(i => td(i, '–')); }
+  else {
+    td(0, r.list_lo === null ? '–' : r.list_lo === r.list_hi ? km(r.list_lo) : km(r.list_lo) + ' – ' + km(r.list_hi));
+    td(1, r.unsold_from === null ? (r.sold >= r.units ? 'Sold out' : '–') : km(r.unsold_from));
+    td(2, gapf(r.gap));
+  }
+  td(3, bp && bp.built !== null ? Math.round(bp.built) + '%' : '–');
+  if (!ph) td(4, '–');
+  else if (ph.handoverNew) td(4, mY(ph.handoverNew), 'was ' + mY(ph.handover), 'ext');
+  else td(4, mY(ph.handover));
+}
+function pricePanel(p) {
+  const host = $('#prices'); if (!host) return;
+  host.textContent = '';
+  $('#prname').textContent = '· ' + p.name;
+  const r = p.price;
+  if (!r) {
+    host.appendChild(el('p', 'note', p.code ? 'No TEDUH prices for this project yet. They are read with each morning\'s refresh.'
+                                             : 'No TEDUH code yet, so no prices.'));
+    return;
+  }
+  if (priceStale(p)) host.appendChild(el('p', 'note stale', 'Prices as at ' + fdate(r.date) + ': TEDUH did not return this project since.'));
+  const box = el('div', 'kpis'); host.appendChild(box);
+  const add = (l, v, d) => {
+    const c = el('div', 'kpi'); c.appendChild(el('div', 'l', l)); c.appendChild(el('div', 'v', v));
+    if (d) { const dd = el('div', 'd'); if (typeof d === 'string') dd.textContent = d; else dd.appendChild(d); c.appendChild(dd); }
+    box.appendChild(c);
+  };
+  add('List price', r.list_lo === null ? '–' : km(r.list_lo) + (r.list_hi !== r.list_lo ? ' – ' + km(r.list_hi) : ''),
+      'all ' + nf(r.priced) + ' units' + (r.priced < r.units ? ' with a price' : ''));
+  add('SPA price', r.spa_lo === null ? '–' : km(r.spa_lo) + (r.spa_hi !== r.spa_lo ? ' – ' + km(r.spa_hi) : ''),
+      r.spa_n ? nf(r.spa_n) + ' sold units' : 'no SPA prices yet');
+  add('SPA vs list', gapf(r.gap),
+      r.gap === null ? 'needs sold units' : 'typical; range ' + gapf(r.gap_lo).replace('−', '') + ' to ' + gapf(r.gap_hi).replace('−', ''));
+  add('Unsold from', r.unsold_from === null ? (r.sold >= r.units ? 'Sold out' : '–') : rmf(r.unsold_from),
+      nf(r.units - r.sold) + ' units left on TEDUH');
+  const ph = lastPhase(p), bp = builtPhase(p);
+  add('Built', bp && bp.built !== null ? bp.built.toFixed(1) + '%' : '–', bp ? 'TEDUH status: ' + (bp.status || '–') : 'not read yet');
+  if (ph) {
+    const d = el('span');
+    if (ph.handoverNew) { d.appendChild(el('span', 'ext', 'extended ' + ph.extension.replace(/\s*bulan/i, ' months')));
+                          d.appendChild(document.createTextNode(' from ' + fdate(ph.handover))); }
+    else d.textContent = ph.firstSpa ? 'first SPA ' + fdate(ph.firstSpa) : '';
+    add('Handover (SPA)', fdate(ph.handoverNew || ph.handover), d);
+  } else add('Handover (SPA)', '–', (p.phases || []).length ? 'no SPA signed yet' : 'not read yet');
+
+  host.appendChild(el('h3', '', 'Sold and unsold by price band'));
+  const lg = el('div', 'lg');
+  [['var(--blue)', 'Sold'], ['var(--track)', 'Unsold']].forEach(([c, t]) => {
+    const s_ = el('span'); const i = el('i', 'sw'); i.style.background = c; s_.appendChild(i); s_.appendChild(document.createTextNode(t)); lg.appendChild(s_);
+  });
+  host.appendChild(lg);
+  const max = Math.max(1, ...r.bands.map(b => b.n));
+  const bars = el('div', 'pbars');
+  r.bands.forEach(b => {
+    bars.appendChild(el('div', 'lab', b.label));
+    const bar = el('div', 'pbar'); bar.style.width = (b.n / max * 100).toFixed(1) + '%';
+    const sd = el('div', 'sd'); sd.style.flex = b.sold; const us = el('div', 'us'); us.style.flex = b.n - b.sold;
+    bar.appendChild(sd); bar.appendChild(us); bars.appendChild(bar);
+    bars.appendChild(el('div', 'cnt', nf(b.sold) + ' / ' + nf(b.n - b.sold)));
+  });
+  host.appendChild(bars);
+  const tb = el('table'), hr = el('tr');
+  ['Band (list price)', 'Units', 'Sold', 'Unsold', '% sold', 'Typical list', 'Typical SPA', 'SPA vs list']
+    .forEach((c, i) => hr.appendChild(el('th', i ? '' : 'l', c)));
+  tb.appendChild(el('thead')).appendChild(hr);
+  const bd = el('tbody');
+  r.bands.forEach(b => {
+    const tr = el('tr');
+    [[b.label, 'l'], [nf(b.n)], [nf(b.sold)], [nf(b.n - b.sold)], [pf(b.sold / b.n)], [rmf(b.list)],
+     [b.spa === null ? '–' : rmf(b.spa)], [gapf(b.gap)]].forEach(([v, c]) => tr.appendChild(el('td', c || '', v)));
+    bd.appendChild(tr);
+  });
+  const tt = el('tr'); tt.style.fontWeight = '750';
+  [['Total', 'l'], [nf(r.priced)], [nf(r.bands.reduce((a, b) => a + b.sold, 0))],
+   [nf(r.priced - r.bands.reduce((a, b) => a + b.sold, 0))], [''], [''], [''], ['']]
+    .forEach(([v, c]) => tt.appendChild(el('td', c || '', v)));
+  bd.appendChild(tt); tb.appendChild(bd);
+  const w1 = el('div', 'scroll'); w1.appendChild(tb); host.appendChild(w1);
+
+  if ((p.phases || []).length > 1) {
+    host.appendChild(el('h3', '', 'Phases'));
+    const t2 = el('table'), h2 = el('tr');
+    ['Code', 'Status', 'Built', 'First SPA', 'Handover (SPA)', 'Read'].forEach((c, i) => h2.appendChild(el('th', i < 2 ? 'l' : '', c)));
+    t2.appendChild(el('thead')).appendChild(h2);
+    const b2 = el('tbody');
+    p.phases.forEach(h => {
+      const tr = el('tr');
+      tr.appendChild(el('td', 'l', h.code)); tr.appendChild(el('td', 'l', h.status || '–'));
+      tr.appendChild(el('td', '', h.built === null ? '–' : h.built.toFixed(1) + '%'));
+      tr.appendChild(el('td', '', h.firstSpa ? fdate(h.firstSpa) : '–'));
+      const ho = el('td', h.handoverNew ? 'ext' : '', h.handoverNew ? fdate(h.handoverNew) : (h.handover ? fdate(h.handover) : '–'));
+      if (h.handoverNew) ho.title = 'Extended ' + h.extension + ' from ' + fdate(h.handover);
+      tr.appendChild(ho); tr.appendChild(el('td', '', fdate(h.read, true)));
+      b2.appendChild(tr);
+    });
+    t2.appendChild(b2);
+    const w2 = el('div', 'scroll'); w2.appendChild(t2); host.appendChild(w2);
+  }
+  const notes = ['Bands use the list price, because unsold units have no SPA price. "Typical" is the median.'];
+  notes.push(r.bumi ? 'Bumi-quota lots: ' + nf(r.bumi) + ' (' + nf(r.bumi_sold) + ' sold).' : 'No Bumi-quota lots on TEDUH.');
+  if (p.units && r.units !== p.units)
+    notes.push('TEDUH lists ' + nf(r.units) + ' units; your total is ' + nf(p.units) + '. Price counts are TEDUH\'s.');
+  notes.push('Prices read ' + fdate(r.date) + (bp ? '; built and handover read ' + fdate(bp.read) : '') + '.');
+  host.appendChild(el('p', 'prfoot', notes.join(' ')));
+}
+
 const CMP_MAX = 6;
 let SELECT = false;
 const TICKS = new Map();            // Analysis project key -> name, in the order ticked
@@ -2163,10 +2356,12 @@ function table() {
   if (live) {
     const th = el('th', 'live livehd', 'TODAY · ' + fdate(DATA.todayDate, true));
     th.colSpan = 3; r1.appendChild(th);
+    priceHead1(r1);
   }
   weeks.forEach((w, i) => {
     const th = el('th', 'wk' + (i === 0 ? ' new' : ''), fdate(w, true));
     th.colSpan = 3; r1.appendChild(th);
+    if (!live && i === 0) priceHead1(r1);    // Friday: the newest week is today
   });
   /* Remarks is pinned to the right edge, so it stays readable however far you scroll. */
   const thRem = el('th', 'l rem', 'REMARKS'); thRem.rowSpan = 2; r1.appendChild(thRem);
@@ -2176,6 +2371,7 @@ function table() {
     r2.appendChild(sortHead(el('th', 'r2 live livehd', 'NEW'), 'new'));
     r2.appendChild(sortHead(el('th', 'r2 live', 'SOLD'), 'sold'));
     r2.appendChild(sortHead(el('th', 'r2 live', '%'), 'pct'));
+    priceHead2(r2);
   }
   weeks.forEach((w, i) => {
     const n = i === 0 ? ' new' : '';
@@ -2184,6 +2380,7 @@ function table() {
     r2.appendChild(sortHead(el('th', 'r2 wk' + n, 'NEW'), k('new')));
     r2.appendChild(sortHead(el('th', 'r2' + n, 'SOLD'), k('sold')));
     r2.appendChild(sortHead(el('th', 'r2' + n, '%'), k('pct')));
+    if (!live && i === 0) priceHead2(r2);
   });
   const th = el('thead'); th.appendChild(r1); th.appendChild(r2); tb.appendChild(th);
 
@@ -2192,7 +2389,7 @@ function table() {
   const rows = view();
   if (!rows.length) {
     const er = el('tr'), ec = el('td', 'l fempty', 'No project on this tracker matches these filters.');
-    ec.colSpan = 12 + weeks.length * 3; er.appendChild(ec); bd.appendChild(er);
+    ec.colSpan = 17 + weeks.length * 3; er.appendChild(ec); bd.appendChild(er);
   }
   rows.forEach(p => {
     if (p.group && p.group !== section) {
@@ -2200,7 +2397,7 @@ function table() {
       const gr = el('tr');
       const gc = el('td', 'l grpcell');
       gc.appendChild(el('span', '', section));
-      gc.colSpan = 12 + weeks.length * 3;
+      gc.colSpan = 17 + weeks.length * 3;
       gr.appendChild(gc); bd.appendChild(gr);
     }
     const tr = el('tr', p.pin ? 'pinned' : '');
@@ -2234,6 +2431,7 @@ function table() {
       tr.appendChild(el('td', 'live livehd' + st, p.todayNew === null || p.todayNew === undefined ? '' : sgn(p.todayNew)));
       tr.appendChild(el('td', 'live' + st, p.todaySold === null ? '' : nf(p.todaySold)));
       tr.appendChild(el('td', 'live' + st, (p.todaySold === null || !p.units) ? '' : pf(p.todaySold / p.units)));
+      priceCells(tr, p);
     }
     weeks.forEach((d, i) => {
       const n = i === 0 ? ' new' : '';
@@ -2249,6 +2447,7 @@ function table() {
       }
       tr.appendChild(sold);
       tr.appendChild(el('td', n, (v === null || !p.units) ? '' : pf(v / p.units)));
+      if (!live && i === 0) priceCells(tr, p);
     });
     const rem = el('td', 'l rem', p.remarks || '');
     if (!showRemarks) rem.style.display = 'none';
@@ -2261,7 +2460,7 @@ function table() {
     if (noteText && noteText !== '-') {
       const nr = el('tr', 'noterow' + (p.pin ? ' pinnedNote' : '') + (folded ? ' more' + (tableMore ? '' : ' hide') : ''));
       const nc = el('td', 'l');
-      nc.colSpan = 12 + weeks.length * 3;
+      nc.colSpan = 17 + weeks.length * 3;
       const box = el('div', 'notebox');
       box.appendChild(el('b', '', 'Note '));
       box.appendChild(document.createTextNode(noteText));
@@ -2273,7 +2472,7 @@ function table() {
   if (nMore) {
     const mr = el('tr', 'morerow');
     const mc = el('td', 'l');
-    mc.colSpan = 12 + weeks.length * 3;
+    mc.colSpan = 17 + weeks.length * 3;
     const mb = el('button', 'ghost', (tableMore ? 'Hide ' : 'Show ') + nMore + ' more project' + (nMore > 1 ? 's' : ''));
     mb.onclick = () => {
       tableMore = !tableMore;
@@ -2628,6 +2827,7 @@ function weekly() {
     pts.push({ d: DATA.todayDate, v: p.todayNew, total: p.todaySold, avg: null, live: true });
   }
   pkpis(p, pts);
+  pricePanel(p);
   if (!pts.length) {
     host.appendChild(el('p', 'note', 'Not enough weekly history for this project yet.'));
     $('#weekly-t').textContent = ''; return;

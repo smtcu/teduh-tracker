@@ -39,7 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "fill_places"]:
+             "fill_places", "prices", "fetch_details"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -627,6 +627,34 @@ if BD:
     if shutil.which("node"):
         rc = subprocess.run(["node", "--check", os.path.join(ROOT, "scripts", "analysis.js")], capture_output=True)
         ck(rc.returncode == 0, "analysis.js parses")
+
+# --------------------------------------------------------------------------
+section("TEDUH prices (website only)")
+# --------------------------------------------------------------------------
+PRX = mods.get("prices")
+if PRX:
+    import json as _j
+    units = [(250000, 240000, True, False), (480000, None, False, True), (480000, 430000, True, True),
+             (650000, 600000, True, False), (6000000, None, False, False), (None, None, False, False)]
+    r = PRX.summarise(units, ["1-1"], "2026-12-08")
+    bands = _j.loads(r["bands"])
+    ck(sum(b[1] for b in bands) == int(r["priced"]), "price bands add up to the priced units")
+    ck(sum(b[2] for b in bands) == sum(1 for u in units if u[0] and u[2]), "band sold counts add up to the priced sold units")
+    ck(int(r["units"]) == len(units) and int(r["sold"]) == 3, "unit and sold counts are every unit, priced or not")
+    ck(PRX.label(0) == "Below 300k" and PRX.label(len(PRX.BANDS) - 1).endswith("and above"), "band labels read whole")
+    ck(PRX.band_of(300000) == 1 and PRX.band_of(299999) == 0, "a price on a band edge goes to the higher band")
+    pf = os.path.join(ROOT, "data", "teduh_prices.csv")
+    if os.path.exists(pf):
+        for key, row in PRX.load(pf).items():
+            bs = _j.loads(row.get("bands") or "[]")
+            ck(sum(b[1] for b in bs) == int(row.get("priced") or 0), f"teduh_prices.csv {key}: bands add up to priced")
+FD = mods.get("fetch_details")
+if FD:
+    ck(callable(getattr(FD, "parse", None)) and callable(getattr(FD, "main", None)), "fetch_details has parse() and main()")
+if BD:
+    ck(callable(getattr(BD, "price_of", None)), "build_dashboard has price_of()")
+    for aid in ["prcard", "prname", "prices"]:
+        ck(f'id="{aid}"' in BD.TEMPLATE, f"the page has #{aid}, which the price panel uses")
 
 print()
 if FAILS:

@@ -18,6 +18,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import unit_types as UT
+import prices as PR
 MYT = timezone(timedelta(hours=8))          # Malaysia / Singapore time
 NOW = datetime.now(MYT)
 TODAY = NOW.strftime("%Y-%m-%d")
@@ -122,6 +123,12 @@ def fetch(code, attempts=3):
     raise RuntimeError(f"{code}: failed after {attempts} attempts -> {last}")
 
 
+# Each code's unit prices, kept from the same reply tally() reads, so the
+# website's prices cost no extra request (see prices.py). Filled by the
+# workers; a code whose prices could not be read is simply missing.
+PRICED = {}
+
+
 def prefetch(codes):
     """Fetch and tally every code, WORKERS at a time.
 
@@ -139,7 +146,12 @@ def prefetch(codes):
         if stop.is_set():
             return code, None, None
         try:
-            return code, tally(fetch(code)), None
+            payload = fetch(code)
+            try:
+                PRICED[code] = PR.unit_prices(payload)
+            except Exception as e:          # prices must never cost the sales figures
+                print(f"  {code}: prices not read ({type(e).__name__}: {e})", file=sys.stderr)
+            return code, tally(payload), None
         except Exception as e:
             return code, None, e
 
@@ -197,6 +209,7 @@ def main():
     type_path = os.path.join(ROOT, "data", "teduh_by_type.csv")
 
     hist_rows, type_rows, failures = [], [], []
+    price_rows, price_done = [], set()
     unit_rows, byunit_rows = [], []
     # Every code is fetched up front, WORKERS at a time (see prefetch()), so
     # the loop below only reads results. Each code is fetched once even when a
@@ -325,6 +338,17 @@ def main():
             if unmatched:
                 print(f"  {key}: {len(unmatched)} units matched no type rule, e.g. {unmatched[:3]}")
 
+        # Prices for the website: one row per project (all its codes), the
+        # same rule as the sales row -- any code missing means none today.
+        key = ",".join(codes)
+        if key not in price_done and all(c in PRICED for c in codes):
+            price_done.add(key)
+            try:
+                price_rows.append(PR.summarise(
+                    [u for c in codes for u in PRICED[c]], codes, TODAY))
+            except Exception as e:
+                print(f"  {key}: price summary failed ({type(e).__name__}: {e})", file=sys.stderr)
+
         print(f"OK    {'+'.join(codes):<22} {p['project'][:30]:<30} sold {sold}/{total}"
               + (f"  [{flag}]" if flag else ""))
 
@@ -365,6 +389,16 @@ def main():
     if unit_rows:
         append(os.path.join(ROOT, "data", "teduh_unit_types.csv"), unit_rows, UNIT_FIELDS)
         append(os.path.join(ROOT, "data", "teduh_units.csv"), byunit_rows, BYUNIT_FIELDS)
+
+    # Prices: website only, never the Excel trackers. Written apart from the
+    # sales files and allowed to fail on its own.
+    try:
+        keep = {",".join(c.strip() for c in (p.get("code") or "").split(",") if c.strip())
+                for p in projects}
+        n = PR.save(os.path.join(ROOT, "data", "teduh_prices.csv"), price_rows, keep)
+        print(f"  teduh_prices.csv: wrote {n} rows for {TODAY}")
+    except Exception as e:
+        print(f"  teduh_prices.csv not written: {type(e).__name__}: {e}", file=sys.stderr)
 
     # Weekly series drives the Excel trackers; only Fridays go in, so the
     # spreadsheet keeps one column per week exactly as it always has.
