@@ -194,6 +194,9 @@ def part_b():
                 f"{len(pdfs)} PDFs")
             for t, h in hits[:15]:
                 say(f"    - {t[:60]!r} -> {h}")
+                # The site's own links carry no language and land on /en/,
+                # where the Malay-named pages 404 (run of 8 Dec 2026).
+                h = re.sub(r"^(https://napic\.jpph\.gov\.my)/(?!ms/|en/)", r"\1/ms/", h)
                 if h not in seen and h.startswith("http"):
                     seen.add(h)
                     queue.append(h)
@@ -223,7 +226,18 @@ def part_b():
                     say(f"- embedded frames (often a Power BI / ArcGIS viewer): {frames}")
             except Exception as e:
                 say(f"- failed: {type(e).__name__}: {str(e)[:200]}")
-            for method, u, st, size, ct in calls[:20]:
+            try:
+                files = pg.eval_on_selector_all(
+                    "a[href]", "els => els.map(e => [e.innerText.trim(), e.href])"
+                    ".filter(x => /\\.(pdf|xlsx?|csv|zip)(\\?|$)|download|muat/i.test(x[1]))")
+                for t, h in files[:10]:
+                    say(f"- file link {t[:50]!r} -> {h}")
+            except Exception:
+                pass
+            boring = ("google", "jpphbot", "announcement", "latest-archives",
+                      "/location", "/contact/")
+            for method, u, st, size, ct in [c for c in calls
+                                            if not any(w in c[1] for w in boring)][:20]:
                 say(f"- data call {method} `{u[:200]}` -> **{st}**, {size:,} bytes, {ct}")
             say()
         b.close()
