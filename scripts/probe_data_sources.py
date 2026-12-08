@@ -36,12 +36,14 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
 
 Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. g]
 """
+import collections
 import json
+import math
 import re
 import sys
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 from urllib.request import Request, urlopen
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -737,6 +739,104 @@ def part_c():
         say()
         time.sleep(DOSM_PAUSE)
 
+# --------------------------------------------------------------- Part J ----
+J_CODES = ["32-16", "31332-1", "835-14", "30946-1", "14523-4", "30635-1", "31100-1", "30727-1"]
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
+J_TAGS = [("rail station", 'nwr["railway"="station"]'), ("school", 'nwr["amenity"="school"]'),
+          ("hospital / clinic", 'nwr["amenity"~"^(hospital|clinic)$"]'), ("mall", 'nwr["shop"="mall"]'),
+          ("park", 'nwr["leisure"="park"]'), ("supermarket", 'nwr["shop"="supermarket"]')]
+INFOBANJIR = ["https://publicinfobanjir.water.gov.my/",
+              "https://publicinfobanjir.water.gov.my/aras-air/data-paras-air/?state=JHR&lang=en",
+              "https://publicinfobanjir.water.gov.my/hujan/data-hujan/?state=JHR&lang=en"]
+CLIMATE = ["https://coastal.climatecentral.org/map/12/103.80/1.47/?theme=sea_level_rise&map_type=year&basemap=roadmap"
+           "&contiguous=true&elevation_model=best_available&forecast_year=2050&pathway=ssp3rcp70&percentile=p50"
+           "&refresh=true&return_level=return_level_1&rl_model=gtsr&slr_model=ipcc_2021_med"]
+
+
+def j_browser(url, wait_ms=9000):
+    """Open a page in Chromium; list every request it makes (the data it
+    loads), with status and size for JSON/tiles."""
+    from playwright.sync_api import sync_playwright
+    seen = []
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page()
+        def on_resp(r):
+            ct = r.headers.get("content-type", "")
+            if any(w in ct for w in ("json", "image/png", "protobuf", "octet", "html", "csv", "xml")) or "tile" in r.url:
+                seen.append((r.status, ct.split(";")[0], r.url))
+        pg.on("response", on_resp)
+        try:
+            pg.goto(url, wait_until="domcontentloaded", timeout=60000)
+            pg.wait_for_timeout(wait_ms)
+            title, text = pg.title(), pg.inner_text("body")[:1500]
+        except Exception as e:
+            title, text = f"{type(e).__name__}: {e}", ""
+        b.close()
+    return title, text, seen
+
+
+def part_j():
+    """Location data: TEDUH coordinates, OpenStreetMap amenities near them,
+    JPS Public InfoBanjir, Climate Central's coastal risk map."""
+    say("## Part J -- location: TEDUH coordinates, OpenStreetMap, InfoBanjir, Climate Central")
+    pts = []
+    for code in J_CODES:
+        st, _, body, secs = get(f"https://teduh.kpkt.gov.my/api/projek-swasta/{code}")
+        if st != 200:
+            say(f"- TEDUH `{code}` -> {st}")
+            continue
+        flat = flatten(json.loads(body))
+        geo = {k: v for k, v in flat.items() if re.search(r"(?i)lat|lng|lon|koord|lokasi|alamat|poskod|mukim|daerah", k)}
+        say(f"- TEDUH `{code}`: {short(geo, 400)}")
+        lat = next((v for k, v in geo.items() if re.search(r"(?i)(^|\.)lat", k) and v), None)
+        lng = next((v for k, v in geo.items() if re.search(r"(?i)(^|\.)(lng|lon)", k) and v), None)
+        if lat and lng:
+            pts.append((code, float(lat), float(lng)))
+        time.sleep(1.1)
+    say(f"- coordinates for {len(pts)} of {len(J_CODES)} codes: {pts}")
+    say()
+    say("### OpenStreetMap (Overpass) -- amenities within 1 km and 3 km, nearest rail station")
+    ep = None
+    for u in OVERPASS:
+        st, _, body, secs = get(u + "?data=" + quote('[out:json][timeout:20];node(1.46,103.75,1.47,103.76)["amenity"];out count;'))
+        say(f"- `{u}` -> {st}, {secs:.1f}s {body[:120]!r}")
+        if st == 200 and not ep:
+            ep = u
+    if ep:
+        for code, lat, lng in pts:
+            parts = "".join(f'{q}(around:3000,{lat},{lng});' for _, q in J_TAGS)
+            ql = f"[out:json][timeout:60];({parts});out center tags;"
+            st, _, body, secs = get(ep + "?data=" + quote(ql), timeout=90)
+            if st != 200:
+                say(f"- `{code}` -> {st} {body[:200]!r}")
+                continue
+            els = json.loads(body).get("elements", [])
+            def dist(e):
+                la = e.get("lat") or e.get("center", {}).get("lat"); lo = e.get("lon") or e.get("center", {}).get("lon")
+                return 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(la - lat) / 2) ** 2 + math.cos(math.radians(lat))
+                       * math.cos(math.radians(la)) * math.sin(math.radians(lo - lng) / 2) ** 2)) if la else 1e9
+            line = []
+            for name, q in J_TAGS:
+                k, v = re.findall(r'"([^"]+)"', q)[0], re.findall(r'"([^"]+)"', q)[1]
+                hit = [e for e in els if (re.match(v, e.get("tags", {}).get(k, "")) if "~" in q else e.get("tags", {}).get(k) == v)]
+                d = sorted((dist(e), e.get("tags", {}).get("name", "?")) for e in hit)
+                line.append(f"{name}: {sum(1 for x in d if x[0] <= 1000)} / {len(d)}" + (f", nearest {d[0][1]} {d[0][0]/1000:.1f} km" if d else ""))
+            say(f"- `{code}` ({lat:.4f}, {lng:.4f}), {secs:.1f}s: " + "; ".join(line))
+            time.sleep(2)
+    say()
+    for u in INFOBANJIR + CLIMATE:
+        say(f"### Browser: `{u[:110]}`")
+        title, text, seen = j_browser(u)
+        say(f"- title: {title!r}")
+        say(f"- text: {text[:700]!r}")
+        hosts = collections.Counter(re.sub(r"^https?://([^/]+).*", r"\1", x[2]) for x in seen)
+        say(f"- {len(seen)} data responses, hosts: {dict(hosts.most_common(8))}")
+        for stt, ct, url in [x for x in seen if "json" in x[1] or "tile" in x[2] or "api" in x[2] or ".php" in x[2]][:25]:
+            say(f"  - {stt} {ct} `{url[:220]}`")
+        say()
+
 
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
@@ -744,7 +844,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j):
         if part.__name__[-1] not in only:
             continue
         try:
