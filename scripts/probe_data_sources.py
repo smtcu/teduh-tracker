@@ -922,7 +922,7 @@ def part_k():
     say()
 
 # --------------------------------------------------------------- Part M ----
-M_CODES = ["31332-1", "30946-1", "14523-4", "31100-1", "30727-1"]
+M_CODES = ["31078-1", "31274-1", "30366-1", "13074-4", "31139-1", "31451-1"]
 M_KINDS = [("rail", 'nwr["railway"="station"]', 3000), ("rail", 'nwr["public_transport"="station"]["train"="yes"]', 3000),
            ("school", 'nwr["amenity"~"^(school|kindergarten)$"]', 2000), ("college", 'nwr["amenity"~"^(college|university)$"]', 3000),
            ("health", 'nwr["amenity"~"^(hospital|clinic)$"]', 3000), ("mall", 'nwr["shop"="mall"]', 3000),
