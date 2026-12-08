@@ -18,7 +18,7 @@ to Kuala Lumpur, the Klang Valley (Selangor, Putrajaya) and Johor:
 It writes nothing to the repository: the result is the run's Summary page
 and a downloadable artifact. Nothing here is used by the daily pipeline.
 
-Usage:  python scripts/probe_data_sources.py report.md
+Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. b]
 """
 import json
 import re
@@ -48,8 +48,10 @@ STATES = ("johor", "selangor", "kuala lumpur", "putrajaya")
 WANTED = re.compile(r"harga|price|siap|complet|vp\b|milik|jangka|tarikh|psf|"
                     r"keluasan|size|sqft|kaki|jenis|type", re.I)
 
-NAPIC_STARTS = ["https://napic2.jpph.gov.my/", "https://napic.jpph.gov.my/",
-                "https://www.jpph.gov.my/"]
+# napic2 did not resolve and the bare addresses redirect to /ms (run of
+# 8 Dec 2026), so start on the pages the redirects land on.
+NAPIC_STARTS = ["https://napic.jpph.gov.my/ms", "https://napic.jpph.gov.my/en",
+                "https://napic.jpph.gov.my/portal"]
 NAPIC_LINK = re.compile(r"transaksi|transaction|data terbuka|open data|"
                         r"carian|harga rumah|house price", re.I)
 NAPIC_MAX_PAGES = 8
@@ -177,7 +179,8 @@ def part_b():
         queue, seen = [], set()
         for start in NAPIC_STARTS:
             try:
-                resp = pg.goto(start, wait_until="networkidle", timeout=60000)
+                resp = pg.goto(start, wait_until="domcontentloaded", timeout=60000)
+                pg.wait_for_timeout(5000)
                 say(f"- start `{start}` -> **{resp.status if resp else '?'}**, "
                     f"now {pg.url}, title {pg.title()!r}")
             except Exception as e:
@@ -199,8 +202,8 @@ def part_b():
             del calls[:]
             say(f"### `{url}`")
             try:
-                resp = pg.goto(url, wait_until="networkidle", timeout=60000)
-                pg.wait_for_timeout(3000)
+                resp = pg.goto(url, wait_until="domcontentloaded", timeout=60000)
+                pg.wait_for_timeout(5000)
                 say(f"- **{resp.status if resp else '?'}**, now {pg.url}, title {pg.title()!r}")
                 text = pg.inner_text("body")[:400].replace("\n", " | ")
                 say(f"- page text starts: {text}")
@@ -275,7 +278,10 @@ def main():
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
+    only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
     for part in (part_a, part_b, part_c):
+        if part.__name__[-1] not in only:
+            continue
         try:
             part()
         except Exception as e:
