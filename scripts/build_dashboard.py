@@ -1229,11 +1229,6 @@ tr.soldout td{color:var(--muted)}
 td.stale,tr.stale td{color:var(--muted);font-style:italic}
 /* Price columns and panel (website only, 8 Dec 2026). Gold marks the
    TEDUH price group, as in the draft she approved. */
-th.prh{background-color:var(--goldsoft)!important;color:var(--ink-2)}
-th.prh.prg{border-left:2px solid var(--gold)!important}
-td.prc{background:color-mix(in srgb,var(--goldsoft) 35%,transparent)}
-td.prc.prg{border-left:2px solid var(--gold)}
-td.prc .sub{display:block;font-size:11px;color:var(--muted);font-weight:500;font-style:normal}
 .ext{color:var(--orange);font-weight:650}
 .pbars{display:grid;grid-template-columns:auto 1fr auto;gap:8px 10px;align-items:center;font-size:13px;margin:4px 0 8px}
 .pbars .lab{white-space:nowrap;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
@@ -1732,40 +1727,6 @@ const lastPhase = p => (p.phases || []).filter(h => h.handoverNew || h.handover)
 /* For Built: that phase, or, before any SPA is signed (no handover date yet), the first one read. */
 const builtPhase = p => lastPhase(p) || (p.phases || [])[0] || null;
 /* "Apr 2030": in the table the year is what matters for a handover. */
-const MY_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const mY = s => s ? MY_MON[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4) : '';
-const PRICE_COLS = [['LIST PRICE (RM)', 'Lowest to highest list price, all units'],
-                    ['UNSOLD FROM (RM)', 'Lowest list price among units still for sale'],
-                    ['SPA VS LIST', 'Typical (median) gap between the SPA price and the list price, sold units'],
-                    ['BUILT', 'TEDUH construction progress, for the phase handed over last'],
-                    ['HANDOVER', 'Latest vacant-possession date under the SPA; orange = TEDUH records an approved extension']];
-function priceHead1(r1) {
-  const th = el('th', 'opt prh prg', 'PRICES · TEDUH'); th.colSpan = PRICE_COLS.length; r1.appendChild(th);
-}
-function priceHead2(r2) {
-  PRICE_COLS.forEach(([t, tip], i) => {
-    const th = el('th', 'r2 opt prh' + (i ? '' : ' prg'), t); th.title = tip; r2.appendChild(th);
-  });
-}
-function priceCells(tr, p) {
-  const r = p.price, ph = lastPhase(p), bp = builtPhase(p), st = priceStale(p) ? ' stale' : '';
-  const td = (i, txt, sub, cls) => {
-    const c = el('td', 'opt prc' + (i ? '' : ' prg') + st + (cls ? ' ' + cls : ''), txt);
-    if (sub) c.appendChild(el('span', 'sub', sub));
-    if (st && i < 3) c.title = 'Prices as at ' + fdate(r.date) + ': TEDUH did not return this project since.';
-    tr.appendChild(c);
-  };
-  if (!r) { [0, 1, 2].forEach(i => td(i, '–')); }
-  else {
-    td(0, r.list_lo === null ? '–' : r.list_lo === r.list_hi ? km(r.list_lo) : km(r.list_lo) + ' – ' + km(r.list_hi));
-    td(1, r.unsold_from === null ? (r.sold >= r.units ? 'Sold out' : '–') : km(r.unsold_from));
-    td(2, gapf(r.gap));
-  }
-  td(3, bp && bp.built !== null ? Math.round(bp.built) + '%' : '–');
-  if (!ph) td(4, '–');
-  else if (ph.handoverNew) td(4, mY(ph.handoverNew), 'was ' + mY(ph.handover), 'ext');
-  else td(4, mY(ph.handover));
-}
 function pricePanel(p) {
   const host = $('#prices'); if (!host) return;
   host.textContent = '';
@@ -2356,12 +2317,10 @@ function table() {
   if (live) {
     const th = el('th', 'live livehd', 'TODAY · ' + fdate(DATA.todayDate, true));
     th.colSpan = 3; r1.appendChild(th);
-    priceHead1(r1);
   }
   weeks.forEach((w, i) => {
     const th = el('th', 'wk' + (i === 0 ? ' new' : ''), fdate(w, true));
     th.colSpan = 3; r1.appendChild(th);
-    if (!live && i === 0) priceHead1(r1);    // Friday: the newest week is today
   });
   /* Remarks is pinned to the right edge, so it stays readable however far you scroll. */
   const thRem = el('th', 'l rem', 'REMARKS'); thRem.rowSpan = 2; r1.appendChild(thRem);
@@ -2371,7 +2330,6 @@ function table() {
     r2.appendChild(sortHead(el('th', 'r2 live livehd', 'NEW'), 'new'));
     r2.appendChild(sortHead(el('th', 'r2 live', 'SOLD'), 'sold'));
     r2.appendChild(sortHead(el('th', 'r2 live', '%'), 'pct'));
-    priceHead2(r2);
   }
   weeks.forEach((w, i) => {
     const n = i === 0 ? ' new' : '';
@@ -2380,7 +2338,6 @@ function table() {
     r2.appendChild(sortHead(el('th', 'r2 wk' + n, 'NEW'), k('new')));
     r2.appendChild(sortHead(el('th', 'r2' + n, 'SOLD'), k('sold')));
     r2.appendChild(sortHead(el('th', 'r2' + n, '%'), k('pct')));
-    if (!live && i === 0) priceHead2(r2);
   });
   const th = el('thead'); th.appendChild(r1); th.appendChild(r2); tb.appendChild(th);
 
@@ -2389,7 +2346,7 @@ function table() {
   const rows = view();
   if (!rows.length) {
     const er = el('tr'), ec = el('td', 'l fempty', 'No project on this tracker matches these filters.');
-    ec.colSpan = 17 + weeks.length * 3; er.appendChild(ec); bd.appendChild(er);
+    ec.colSpan = 12 + weeks.length * 3; er.appendChild(ec); bd.appendChild(er);
   }
   rows.forEach(p => {
     if (p.group && p.group !== section) {
@@ -2397,7 +2354,7 @@ function table() {
       const gr = el('tr');
       const gc = el('td', 'l grpcell');
       gc.appendChild(el('span', '', section));
-      gc.colSpan = 17 + weeks.length * 3;
+      gc.colSpan = 12 + weeks.length * 3;
       gr.appendChild(gc); bd.appendChild(gr);
     }
     const tr = el('tr', p.pin ? 'pinned' : '');
@@ -2431,7 +2388,6 @@ function table() {
       tr.appendChild(el('td', 'live livehd' + st, p.todayNew === null || p.todayNew === undefined ? '' : sgn(p.todayNew)));
       tr.appendChild(el('td', 'live' + st, p.todaySold === null ? '' : nf(p.todaySold)));
       tr.appendChild(el('td', 'live' + st, (p.todaySold === null || !p.units) ? '' : pf(p.todaySold / p.units)));
-      priceCells(tr, p);
     }
     weeks.forEach((d, i) => {
       const n = i === 0 ? ' new' : '';
@@ -2447,7 +2403,6 @@ function table() {
       }
       tr.appendChild(sold);
       tr.appendChild(el('td', n, (v === null || !p.units) ? '' : pf(v / p.units)));
-      if (!live && i === 0) priceCells(tr, p);
     });
     const rem = el('td', 'l rem', p.remarks || '');
     if (!showRemarks) rem.style.display = 'none';
@@ -2460,7 +2415,7 @@ function table() {
     if (noteText && noteText !== '-') {
       const nr = el('tr', 'noterow' + (p.pin ? ' pinnedNote' : '') + (folded ? ' more' + (tableMore ? '' : ' hide') : ''));
       const nc = el('td', 'l');
-      nc.colSpan = 17 + weeks.length * 3;
+      nc.colSpan = 12 + weeks.length * 3;
       const box = el('div', 'notebox');
       box.appendChild(el('b', '', 'Note '));
       box.appendChild(document.createTextNode(noteText));
@@ -2472,7 +2427,7 @@ function table() {
   if (nMore) {
     const mr = el('tr', 'morerow');
     const mc = el('td', 'l');
-    mc.colSpan = 17 + weeks.length * 3;
+    mc.colSpan = 12 + weeks.length * 3;
     const mb = el('button', 'ghost', (tableMore ? 'Hide ' : 'Show ') + nMore + ' more project' + (nMore > 1 ? 's' : ''));
     mb.onclick = () => {
       tableMore = !tableMore;
