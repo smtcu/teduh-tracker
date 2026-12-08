@@ -798,34 +798,49 @@ def part_j():
         time.sleep(1.1)
     say(f"- coordinates for {len(pts)} of {len(J_CODES)} codes: {pts}")
     say()
-    say("### OpenStreetMap (Overpass) -- amenities within 1 km and 3 km, nearest rail station")
-    ep = None
-    for u in OVERPASS:
-        st, _, body, secs = get(u + "?data=" + quote('[out:json][timeout:20];node(1.46,103.75,1.47,103.76)["amenity"];out count;'))
-        say(f"- `{u}` -> {st}, {secs:.1f}s {body[:120]!r}")
-        if st == 200 and not ep:
-            ep = u
-    if ep:
-        for code, lat, lng in pts:
-            parts = "".join(f'{q}(around:3000,{lat},{lng});' for _, q in J_TAGS)
-            ql = f"[out:json][timeout:60];({parts});out center tags;"
-            st, _, body, secs = get(ep + "?data=" + quote(ql), timeout=90)
-            if st != 200:
-                say(f"- `{code}` -> {st} {body[:200]!r}")
-                continue
-            els = json.loads(body).get("elements", [])
-            def dist(e):
-                la = e.get("lat") or e.get("center", {}).get("lat"); lo = e.get("lon") or e.get("center", {}).get("lon")
-                return 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(la - lat) / 2) ** 2 + math.cos(math.radians(lat))
-                       * math.cos(math.radians(la)) * math.sin(math.radians(lo - lng) / 2) ** 2)) if la else 1e9
-            line = []
-            for name, q in J_TAGS:
-                k, v = re.findall(r'"([^"]+)"', q)[0], re.findall(r'"([^"]+)"', q)[1]
-                hit = [e for e in els if (re.match(v, e.get("tags", {}).get(k, "")) if "~" in q else e.get("tags", {}).get(k) == v)]
-                d = sorted((dist(e), e.get("tags", {}).get("name", "?")) for e in hit)
-                line.append(f"{name}: {sum(1 for x in d if x[0] <= 1000)} / {len(d)}" + (f", nearest {d[0][1]} {d[0][0]/1000:.1f} km" if d else ""))
-            say(f"- `{code}` ({lat:.4f}, {lng:.4f}), {secs:.1f}s: " + "; ".join(line))
-            time.sleep(2)
+    say("### OpenStreetMap (Overpass) -- amenities within 1 km and 3 km, nearest of each")
+
+    def overpass(ql):
+        """POST the query to each public endpoint in turn; (endpoint, json) or (None, last error)."""
+        err = ""
+        for u in OVERPASS:
+            req = Request(u, data=("data=" + quote(ql)).encode(), headers={"User-Agent": UA, "Accept": "*/*",
+                          "Content-Type": "application/x-www-form-urlencoded"})
+            t = time.time()
+            try:
+                with urlopen(req, timeout=90) as r:
+                    body = r.read().decode("utf-8", "replace")
+                return u, json.loads(body), time.time() - t
+            except HTTPError as e:
+                err = f"{u} -> {e.code} {e.read()[:200]!r}"
+            except Exception as e:
+                err = f"{u} -> {type(e).__name__}: {str(e)[:200]}"
+            say(f"  - {err}")
+        return None, err, 0
+
+    for code, lat, lng in pts:
+        parts = "".join(f'{q}(around:3000,{lat},{lng});' for _, q in J_TAGS)
+        ep, js, secs = overpass(f"[out:json][timeout:60];({parts});out center tags;")
+        if not ep:
+            say(f"- `{code}`: no endpoint answered ({js})")
+            continue
+        els = js.get("elements", [])
+
+        def dist(e):
+            la = e.get("lat") or e.get("center", {}).get("lat")
+            lo = e.get("lon") or e.get("center", {}).get("lon")
+            if la is None:
+                return 1e9
+            return 6371000 * 2 * math.asin(math.sqrt(math.sin(math.radians(la - lat) / 2) ** 2 + math.cos(math.radians(lat))
+                   * math.cos(math.radians(la)) * math.sin(math.radians(lo - lng) / 2) ** 2))
+        line = []
+        for name, q in J_TAGS:
+            k, v = re.findall(r'"([^"]+)"', q)[:2]
+            hit = [e for e in els if (re.match(v, e.get("tags", {}).get(k, "")) if "~" in q else e.get("tags", {}).get(k) == v)]
+            d = sorted((dist(e), e.get("tags", {}).get("name", "(no name)")) for e in hit)
+            line.append(f"{name}: {sum(1 for x in d if x[0] <= 1000)} / {len(d)}" + (f", nearest {d[0][1]} {d[0][0]/1000:.1f} km" if d else ""))
+        say(f"- `{code}` ({lat:.4f}, {lng:.4f}) via {ep.split('/')[2]}, {secs:.1f}s, {len(els)} things: " + "; ".join(line))
+        time.sleep(2)
     say()
     for u in INFOBANJIR + CLIMATE:
         say(f"### Browser: `{u[:110]}`")
