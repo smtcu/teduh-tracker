@@ -157329,6 +157329,14 @@ week,tracker,code,group_idx,unit_type,units,sold
 2026-12-08,johor,6034-32,8,Rumah Teres,10,4
 2026-12-08,johor,6034-32,9,Rumah Teres,19,9
 2026-12-08,johor,6034-32,10,Rumah Teres,17,11
+2026-12-08,johor,13119-2,0,Pangsapuri Servis,395,182
+2026-12-08,johor,30680-1,0,Pangsapuri Servis,896,623
+2026-12-08,johor,30680-1,1,Pangsapuri Servis,448,160
+2026-12-08,johor,30680-1,2,Pangsapuri Servis,448,76
+2026-12-08,johor,3390-83,0,Pangsapuri Servis,432,110
+2026-12-08,johor,3390-83,1,Pangsapuri Servis,432,87
+2026-12-08,johor,13096-5,0,Pangsapuri Servis,338,97
+2026-12-08,johor,13096-5,1,Pangsapuri Servis,524,70
 2026-12-08,ukay,12369-3,0,Rumah Berpagar & Berpengawal,24,0
 2026-12-08,ukay,12369-3,1,Rumah Berpagar & Berpengawal,22,0
 2026-12-08,ukay,12369-3,2,Rumah Berpagar & Berpengawal,24,0
@@ -157352,3 +157360,4 @@ week,tracker,code,group_idx,unit_type,units,sold
 2026-12-08,spsetia,7180-42,2,Rumah Pangsa/Kondo,228,0
 2026-12-08,mbworld,30688-3,0,Pangsapuri Servis,598,0
 2026-12-08,spsetia,2387-24,0,Rumah Kluster,64,0
+2026-12-08,chinhin,30907-3,0,Rumah Teres,122,0
