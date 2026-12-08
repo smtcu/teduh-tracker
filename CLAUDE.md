@@ -83,6 +83,12 @@ data/prelaunch_brochures.json    its memory: pages read when, PDFs opened (once)
 scripts/prelaunch_images.py      one building picture per pre-launch card -- see Pre-launch pictures
 data/prelaunch_images.csv        every page it looked at, picture kept or why not
 data/prelaunch_images_removed/   her "Wrong picture? Remove" answers, one file per picture id
+scripts/napic.py                 NAPIC market data and her project matches -- see Market page
+scripts/market.js                the Market page (put into docs/index.html at build)
+data/napic_market.json           Market page figures by area (rebuilt only when NAPIC changes its file)
+data/napic_schemes.csv           one row per NAPIC development, for finding her projects
+data/napic_source.json           what NAPIC file was read, when, and its HTTP stamp
+data/napic_resolved/             her answers: <id> = accept | dismiss + the match itself
 scripts/selftest.py              pre-flight contract check — see below
 data/teduh_history.csv           WEEKLY series — Fridays only — drives the Excel files
 data/teduh_daily.csv             DAILY series — every run — drives the website
@@ -588,6 +594,49 @@ PropertyGuru, iProperty, EdgeProp listings, Bursa and six developer sites
 (Armani, UEM, Lagenda, Shang Height, Maxim, Majestic Gen) are blocked --
 tested 29 Oct 2026 with scripts/probe_sources.py (Shang Height's address was
 wrong then; shangheight.com is untested).
+
+## The Market page -- NAPIC (built 8 Dec 2026, on the branch, not live yet)
+
+Her calls, 8 Dec 2026: NAPIC (JPPH) recorded home sales get **their own page**
+(`#market`, next to Analysis), because NAPIC is about areas, not her projects;
+and her projects are linked to NAPIC **only where she confirms the match**.
+
+- **Source**: NAPIC's open-data Tableau Public workbook (a .twbx; the data is a
+  .hyper extract read with `tableauhyperapi`). Kept: KL, Selangor, Putrajaya,
+  Johor; residential sales plus serviced apartments and SOHOs (NAPIC files
+  those under Commercial). 266,134 sales, 2021 Q1 to 2026 Q3 when built.
+- **The file thins out from Q4 2024**: about a quarter of the earlier sales
+  per quarter, in every state. Prices still look sound; counts are not a
+  trend. The page says so under the chart. Do not draw sales-count trends.
+- **Areas**: KL and Johor Bahru by mukim, everything else by district (NAPIC's
+  finest level is the mukim; TEDUH gives only a district).
+- **Figures**: "typical" = median; RM psf on built-up for landed, the unit's
+  own area for high-rise (NAPIC puts a strata unit's area in Land Area and
+  leaves Main Floor Area blank). Quarters under 20 sales are drawn pale.
+- **Updates**: a step in watch-launches.yml sends one HEAD request a day
+  (`napic.py check`) and only downloads and rebuilds when NAPIC's file
+  changes. `.github/workflows/napic-check.yml` tests the full read on a
+  claude/ branch without committing.
+- **Matching** (`candidates()` in napic.py): her name and TEDUH's registered
+  name (projects_index.csv, bracketed aliases too) against NAPIC's names in
+  the same state. Type words are dropped (TAMAN, RESIDENSI...) but place
+  words (INDAH, PERDANA) and phase numbers are kept -- MHP3 once matched
+  "MH Platinum 2" and "Bestari Indah" matched "Bestari Perdana". Each
+  candidate lists its checks: same name, same district, same kind of home,
+  no NAPIC sale before the APDL date, no more NAPIC sales than units. The
+  last two catch NAPIC's township-wide names (Taman Pulai Mutiara 2 has 1,592
+  sales across every phase).
+- **Her answers**: "Same project" / "Not this one" open GitHub's new-file page
+  for `data/napic_resolved/<id>`; the file holds the answer *and* the match
+  (tracker, project, NAPIC name, district), so a confirmed match survives any
+  change to the matching rules. The push starts a rebuild-only refresh.
+- The page's figures are `docs/market.json`, fetched when Market opens, so the
+  tracker pages carry no extra weight. Nothing here touches projects.csv, the
+  Excel trackers or the PDFs.
+
+The TEDUH price panel built the same day (scripts/prices.py,
+scripts/fetch_details.py; panel only, no table columns -- her call) is on the
+same branch, also not live.
 
 ## Suggest a project -- filling a placeholder row
 

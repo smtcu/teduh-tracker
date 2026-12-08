@@ -39,7 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "fill_places", "prices", "fetch_details"]:
+             "fill_places", "prices", "fetch_details", "napic"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -655,6 +655,55 @@ if BD:
     ck(callable(getattr(BD, "price_of", None)), "build_dashboard has price_of()")
     for aid in ["prcard", "prname", "prices"]:
         ck(f'id="{aid}"' in BD.TEMPLATE, f"the page has #{aid}, which the price panel uses")
+
+# --------------------------------------------------------------------------
+section("NAPIC market page")
+# --------------------------------------------------------------------------
+NPC = mods.get("napic")
+if NPC:
+    ck(NPC.key("TMN PULAI DUTA") == NPC.key("Taman Pulai Duta"), "napic: TMN and TAMAN read the same")
+    ck(NPC.key("RESIDENSI MH PLATINUM 3") != NPC.key("RESIDENSI MH PLATINUM 2"), "napic: phase numbers keep phases apart")
+    ck(NPC.key("Residensi Dian II") == NPC.key("RESIDENSI DIAN 2"), "napic: roman phase numbers read as digits")
+    ck(NPC.key("TMN BESTARI INDAH") != NPC.key("TMN BESTARI PERDANA"), "napic: place words are not thrown away")
+    sch = [{"state": "Selangor", "district": "Gombak", "area": "Gombak", "scheme": "NADAYU 63", "sales": "16",
+            "first": "2023-02-01", "last": "2025-07-03", "high_share": "1.0", "median_price": "450000",
+            "median_psf": "400", "latest_sales": "0", "latest_median_price": "", "latest_median_psf": ""},
+           {"state": "Selangor", "district": "Gombak", "area": "Gombak", "scheme": "TAMAN NADAYU", "sales": "900",
+            "first": "2021-01-04", "last": "2026-01-01", "high_share": "0.0", "median_price": "600000",
+            "median_psf": "300", "latest_sales": "0", "latest_median_price": "", "latest_median_psf": ""}]
+    proj = [{"tracker": "ukay", "project": "Nadayu 63", "code": "11078-3", "total_units": "296", "apdl": "2014-09-10"}]
+    idx = {"11078-3": {"negeri": "Selangor", "daerah": "Gombak", "projek_nama": "NADAYU63 @ MELAWATI"}}
+    cs = NPC.candidates(proj, idx, {"11078-3": {"Rumah Pangsa/Kondo"}}, sch)
+    ck(len(cs) == 1 and cs[0]["candidates"][0]["napic"] == "NADAYU 63" and cs[0]["candidates"][0]["allpass"],
+       "napic: a same-name match in the same district passes every check")
+    ck(all(c["napic"] != "TAMAN NADAYU" or not c["allpass"] for c in (cs[0]["candidates"] if cs else [])),
+       "napic: a township with more sales than units never passes every check")
+    pd = NPC.page_data(proj, idx, {}, schemes=sch,
+                       answers={cs[0]["candidates"][0]["id"]: {"answer": "accept", "tracker": "ukay", "project": "Nadayu 63",
+                                                               "napic": "NADAYU 63", "district": "Gombak"}} if cs else {})
+    ck(len(pd["confirmed"]) == 1 and not any(c["napic"] == "NADAYU 63" for o in pd["toConfirm"] for c in o["candidates"]),
+       "napic: a confirmed match leaves the list to confirm")
+    tracked = {(r["tracker"], r["project"]) for r in csv.DictReader(open(os.path.join(ROOT, "projects.csv"), encoding="utf-8"))}
+    for aid, a in NPC.read_answers().items():
+        ck(a["answer"] in ("accept", "dismiss") and a.get("napic") and a.get("district"),
+           f"data/napic_resolved/{aid}: says accept or dismiss and names the NAPIC development")
+        if a["answer"] == "accept" and (a.get("tracker"), a.get("project")) not in tracked:
+            ck(False, f"data/napic_resolved/{aid}: confirms a match for {a.get('project')!r}, no longer on {a.get('tracker')!r}")
+    if os.path.exists(NPC.MARKET):
+        with open(NPC.MARKET, encoding="utf-8") as fh:
+            mk = json.load(fh)
+        ck(all(k in mk for k in ("quarters", "periods", "areas", "stats", "schemes", "newest")), "napic_market.json has what the page reads")
+        ck(all(st + "|*" in mk["stats"] for st in mk["areas"]), "napic_market.json has an All-of figure for every state")
+if BD:
+    ck(BD.TEMPLATE.count("__MARKET_JS__") == 1, "the page has one place for market.js")
+    for aid in ["sec-market", "mkbody", "mksub"]:
+        ck(f'id="{aid}"' in BD.TEMPLATE, f"the page has #{aid}, which market.js looks up")
+    with open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8") as fh:
+        ck("</script" not in fh.read().lower(), "market.js cannot close the page's script tag early")
+    import shutil as _sh, subprocess as _sp
+    if _sh.which("node"):
+        ck(_sp.run(["node", "--check", os.path.join(ROOT, "scripts", "market.js")], capture_output=True).returncode == 0,
+           "market.js parses")
 
 print()
 if FAILS:

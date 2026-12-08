@@ -131,18 +131,32 @@ jobs:
       # commit is exactly what conflicted with the 28 Sep 2026 refresh.
       # The pre-launch memory file is committed on its own when only it
       # changed: no rebuild, and nothing the refresh ever writes.
+      # NAPIC's open-data file (the Market page, 8 Dec 2026; scripts/napic.py).
+      # One HEAD request a day; only when NAPIC has published a different file
+      # is Tableau's reader installed and the file read (a minute or two). A
+      # failure costs the Market page's freshness only, never the watch.
+      - name: NAPIC market data (only when NAPIC changed its file)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          if python scripts/napic.py check; then
+            pip install --quiet tableauhyperapi
+            python scripts/napic.py update
+          fi
+
       - name: Did the watch find anything?
         id: found
         if: ${{ !cancelled() }}
         run: |
-          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv)" ]; then
+          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv)" ]; then
             echo "Nothing new. Skipping the site rebuild."
             echo "any=no" >> "$GITHUB_OUTPUT"
           else
-            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv
+            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv
             echo "any=yes" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json)" ]; then
+          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json)" ]; then
             echo "mem=yes" >> "$GITHUB_OUTPUT"
           fi
 
@@ -166,6 +180,7 @@ jobs:
           # Where a cut-short developer walk resumes. Added when written, and
           # its deletion staged when a full walk clears it.
           git add -A data/teduh_watch_progress.json 2>/dev/null || true
+          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Nothing new to commit."
             exit 0

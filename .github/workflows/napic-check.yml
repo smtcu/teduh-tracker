@@ -1,0 +1,48 @@
+name: NAPIC market data (test run)
+
+# Checks scripts/napic.py end to end against NAPIC's real file: the daily
+# "has it changed" check, then the full download and rebuild of the data
+# files, and how they differ from the ones in the repo. Writes nothing to the
+# repo and never commits, so it needs no concurrency group. The live update is
+# a step in watch-launches.yml. Runs when napic.py changes on a claude/ branch,
+# or from the Actions tab.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/napic.py'
+      - '.github/workflows/napic-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Has NAPIC's file changed since it was last read?
+        run: python scripts/napic.py check || true
+      - name: Read NAPIC's file and rebuild the data files (not committed)
+        run: |
+          pip install --quiet tableauhyperapi
+          cp data/napic_schemes.csv /tmp/schemes_before.csv
+          python scripts/napic.py update
+          git --no-pager diff --stat -- data/napic_market.json data/napic_schemes.csv data/napic_source.json
+          python - <<'EOF'
+          import csv
+          a = {(r["state"], r["district"], r["scheme"]): r for r in csv.DictReader(open("/tmp/schemes_before.csv"))}
+          b = {(r["state"], r["district"], r["scheme"]): r for r in csv.DictReader(open("data/napic_schemes.csv"))}
+          diff = [k for k in a.keys() & b.keys() if a[k]["sales"] != b[k]["sales"]]
+          print(f"developments: {len(a):,} before, {len(b):,} now; {len(b.keys() - a.keys())} new, "
+                f"{len(a.keys() - b.keys())} gone, {len(diff)} with a different sales count")
+          EOF
+          cat data/napic_source.json
+      - name: Self-test with the fresh files
+        run: python scripts/selftest.py

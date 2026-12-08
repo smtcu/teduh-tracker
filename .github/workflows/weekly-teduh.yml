@@ -35,10 +35,13 @@ on:
   # finds are on the site minutes after sending, not the next morning. It
   # never touches projects.csv, so it only rebuilds. The launch watch writes
   # these files too, but with GITHUB_TOKEN, which never fires this.
+  # Since 8 Dec 2026 a file in data/napic_resolved/ -- her "Same project" /
+  # "Not this one" on the Market page (scripts/napic.py) -- rebuilds too. It
+  # never touches projects.csv, so it only rebuilds.
   push:
     branches: [main]
     paths: ["projects.csv", "data/teduh_watch_resolved/**", "data/prelaunch_resolved/**",
-            "data/prelaunch_images_removed/**",
+            "data/prelaunch_images_removed/**", "data/napic_resolved/**",
             "data/prelaunch_finds.csv", "data/prelaunch_pages.csv"]
   workflow_dispatch:        # the Cloudflare Worker, or you from the Actions tab
     inputs:

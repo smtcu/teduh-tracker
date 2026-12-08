@@ -6,13 +6,14 @@ one HTML file with no network calls, no CDN, and no build step.
 
 Usage: python3 scripts/build_dashboard.py
 """
-import csv, json, os, re, html, sys
+import csv, hashlib, json, os, re, html, sys
 from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apply_prelaunch_resolutions as PR      # the find-id recipe her answers use
 import prelaunch_images as PI                 # the picture-id recipe her "Remove" uses
-import prices as PX                           # website-only price columns (8 Dec 2026)
+import prices as PX                            # website-only price panel (8 Dec 2026)
+import napic as NP                             # NAPIC market page (8 Dec 2026)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
@@ -1099,6 +1100,48 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 .askf .ghost{flex:0 0 auto;background:var(--blue);border-color:var(--blue);color:#fff}
 #homeask{margin:0 0 22px;max-width:760px}
 #sec-analysis .chips{display:flex}
+/* Market page (NAPIC, 8 Dec 2026) */
+#sec-market h3{font-size:15px;font-weight:750;margin:22px 0 4px}
+#sec-market .mkctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#sec-market select{font:inherit;font-size:14px;padding:7px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);max-width:100%}
+#sec-market .mkchips{display:flex;flex-wrap:wrap;gap:6px}
+#sec-market .mkchip{font:inherit;font-size:13px;font-weight:650;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);cursor:pointer}
+#sec-market .mkchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:12px 0 4px}
+#sec-market .mkkpi{background:var(--sunk,rgba(0,0,0,.04));border-radius:12px;padding:10px 12px}
+#sec-market .mkkpi .k{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700}
+#sec-market .mkkpi .v{font-size:21px;font-weight:750;margin-top:2px;white-space:nowrap}
+#sec-market .mkkpi .s{font-size:12px;color:var(--muted)}
+#sec-market .mkkpi .v.long{font-size:16px;white-space:normal;line-height:1.3;margin-top:5px}
+#sec-market .mkjump{color:var(--blue);font-weight:650;text-decoration:none}
+#sec-market .mkwarn{border-left:3px solid var(--orange);border-radius:8px;padding:8px 12px;font-size:13px;margin:6px 0 10px;background:color-mix(in srgb,var(--orange) 8%,transparent)}
+#sec-market .mkscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#sec-market table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+#sec-market th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:right;padding:7px 9px;border-bottom:1.5px solid var(--rule,var(--border));white-space:nowrap}
+#sec-market td{padding:7px 9px;border-bottom:1px solid var(--grid,var(--border));text-align:right;white-space:nowrap}
+#sec-market th.l,#sec-market td.l{text-align:left}
+#sec-market td.nm{font-weight:650;white-space:normal;min-width:170px}
+#sec-market .sm{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+#sec-market .thin{color:var(--muted)}
+#sec-market svg text{font:600 11px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--muted)}
+#sec-market .mkleg{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin:6px 0 0;flex-wrap:wrap}
+#sec-market .mkleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#sec-market .mkmore{font:inherit;font-size:13px;font-weight:650;margin-top:10px;padding:6px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--blue);cursor:pointer}
+#sec-market .mkcand{border:1px solid color-mix(in srgb,var(--check,#7a4fd6) 45%,var(--border));border-radius:12px;padding:11px 13px;margin:10px 0}
+#sec-market .mkcand .pn{font-weight:750;margin-right:8px}
+#sec-market .mkcand .pt{font-size:12.5px;color:var(--muted)}
+#sec-market .mkopt{border-top:1px solid var(--grid,var(--border));margin-top:9px;padding-top:9px}
+#sec-market .mkopt .on{font-weight:700}
+#sec-market .mkopt .fig{font-size:12.5px;color:var(--muted);margin:2px 0 6px}
+#sec-market .ticks{list-style:none;margin:0 0 8px;padding:0;font-size:13px}
+#sec-market .ticks li{margin:2px 0;padding-left:20px;text-indent:-20px}
+#sec-market .ticks .y::before{content:"\2713";color:var(--blue);font-weight:800;display:inline-block;width:20px;text-indent:0}
+#sec-market .ticks .n::before{content:"\2717";color:var(--orange);font-weight:800;display:inline-block;width:20px;text-indent:0}
+#sec-market .mkopts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#sec-market .mkopts a{font-size:13px;font-weight:650;padding:5px 11px;border-radius:10px;border:1px solid var(--border);text-decoration:none;color:var(--ink-2)}
+#sec-market .mkopts a.yes{border-color:var(--blue);color:var(--blue)}
+#sec-market .mkhint{font-size:12px;color:var(--muted)}
+@media (max-width:640px){#sec-market .mkkpis{grid-template-columns:1fr 1fr}#sec-market .mkkpi .v{font-size:17px}#sec-market .hidem{display:none}#sec-market select{width:100%}}
 #anex{margin:0 0 14px;gap:6px}
 #anex[hidden]{display:none!important}
 .anfold{background:none;border-color:var(--border);margin-left:auto}
@@ -1593,6 +1636,12 @@ table.pct tr.live td.l{color:var(--orange)}
   <div id="anout"></div>
 </div>
 
+<div class="card" id="sec-market" hidden>
+  <h2>Market prices · NAPIC</h2>
+  <p class="note" id="mksub">Recorded home sales from NAPIC's open data (JPPH): Kuala Lumpur, Selangor, Putrajaya and Johor. Resale and new homes together -- NAPIC does not mark which. These are the prices homes changed hands at, not asking prices.</p>
+  <div id="mkbody"><p class="note">Loading NAPIC's figures…</p></div>
+</div>
+
 <div class="card" id="sec-dl">
   <h2>Download Data</h2>
   <p class="note">To download the lists generated from the trackers daily. The weekly PDFs and Excel Sheets include the four areas and the 13 developers, which will be refreshed every Friday.</p>
@@ -1678,7 +1727,7 @@ const TRACKERS = DATA.trackers && DATA.trackers.length ? DATA.trackers : (() => 
 })();
 /* '' is the home page. The tracker lives in the address (#johor), so the
    phone's back button returns to Home and a bookmark reopens the same tracker. */
-const KEYS = new Set(TRACKERS.map(t => t.key).concat('prelaunch', 'analysis'));
+const KEYS = new Set(TRACKERS.map(t => t.key).concat('prelaunch', 'analysis', 'market'));
 const fromHash = () => {
   let h = location.hash.slice(1).split('?')[0];
   try { h = decodeURIComponent(h); } catch (e) {}
@@ -1688,7 +1737,7 @@ let tracker = fromHash();
 /* The tracker, Pre-launch or Analysis page last left, with its address (so its
    filters, sort or analysis come back too). Home is skipped: it is a menu. */
 let lastView = null, shownHash = location.hash;
-const viewLabel = k => k === 'prelaunch' ? 'Pre-launch' : k === 'analysis' ? 'Analysis' : (TRACKERS.find(t => t.key === k) || {}).label || k;
+const viewLabel = k => k === 'prelaunch' ? 'Pre-launch' : k === 'analysis' ? 'Analysis' : k === 'market' ? 'Market' : (TRACKERS.find(t => t.key === k) || {}).label || k;
 function route(key) {
   if (key === tracker) return;
   if (tracker) lastView = { key: tracker, hash: location.hash };
@@ -1855,7 +1904,7 @@ function setSelect(on) { SELECT = on; TICKS.clear(); render(); }
 function cmpbar(msg) {
   const host = $('#cmpbar'); if (!host) return;
   host.textContent = '';
-  const onTracker = tracker && tracker !== 'prelaunch' && tracker !== 'analysis';
+  const onTracker = tracker && tracker !== 'prelaunch' && tracker !== 'analysis' && tracker !== 'market';
   host.hidden = !(SELECT && onTracker);
   if (host.hidden) return;
   const n = TICKS.size;
@@ -1900,6 +1949,7 @@ const filtered = () => nFilters() > 0;
 function readView() {
   clearView();
   if (tracker === 'analysis') { AN.reset(); AN.readHash(); return; }
+  if (tracker === 'market') { MK.readHash(); return; }
   const i = location.hash.indexOf('?');
   if (i < 0 || !tracker) return;
   const u = new URLSearchParams(location.hash.slice(i + 1));
@@ -2191,7 +2241,7 @@ function trackerBar() {
     if (nCheck) { const s = el('span', 'plus check', '+' + nCheck); s.title = 'Needs your check'; hp.appendChild(s); }
     b.appendChild(hp);
     b.appendChild(el('span', 'hs', kind === 'area'
-      ? n + ' area trackers + Pre-launch + Analysis' : n + ' developer trackers'));
+      ? n + ' area trackers + Pre-launch + Analysis' + (DATA.napic ? ' + Market' : '') : n + ' developer trackers'));
     b.setAttribute('aria-expanded', String(homeOpen === kind));
     b.onclick = () => {
       homeOpen = homeOpen === kind ? '' : kind;
@@ -2241,6 +2291,16 @@ function trackerBar() {
       a.title = 'Ask a question across every tracker';
       a.onclick = () => { route('analysis'); pickedKey = null; FOCUS = null; render(); scrollTo(0, 0); };
       btns.appendChild(a);
+      if (DATA.napic) {
+        /* Market (NAPIC), 8 Dec 2026: areas, and her projects once she confirms them. */
+        const m = el('button', 'ghost'), mt = el('span', 'tn', 'Market');
+        m.appendChild(mt);
+        if (DATA.napic.toConfirm) { const c = el('span', 'plus check', String(DATA.napic.toConfirm)); c.title = 'NAPIC matches waiting for your check'; mt.appendChild(c); }
+        m.title = 'Recorded sale prices from NAPIC, by area';
+        m.setAttribute('aria-pressed', String(tracker === 'market'));
+        m.onclick = () => { route('market'); pickedKey = null; FOCUS = null; render(); scrollTo(0, 0); };
+        btns.appendChild(m);
+      }
     }
     row.appendChild(btns); host.appendChild(row);
   });
@@ -3594,7 +3654,8 @@ function secnav() {
     const g = document.createElement('optgroup'); g.label = label;
     TRACKERS.filter(t => (t.kind || 'area') === kind).forEach(t => { const o = el('option', '', t.label); o.value = t.key; g.appendChild(o); });
     if (kind === 'area') { const o = el('option', '', 'Pre-launch'); o.value = 'prelaunch'; g.appendChild(o);
-      const a = el('option', '', 'Analysis'); a.value = 'analysis'; g.appendChild(a); }
+      const a = el('option', '', 'Analysis'); a.value = 'analysis'; g.appendChild(a);
+      if (DATA.napic) { const m = el('option', '', 'Market'); m.value = 'market'; g.appendChild(m); } }
     if (g.children.length) sel.appendChild(g);
   });
   sel.value = tracker;
@@ -3607,7 +3668,7 @@ function secnav() {
     r.onclick = () => { AN.reset(); history.replaceState(null, '', '#analysis'); render(); scrollTo(0, 0); };
     host.insertBefore(r, sel);            /* before the menu, so a phone sees it without scrolling the bar */
   }
-  if (tracker === 'prelaunch' || tracker === 'analysis') return;
+  if (tracker === 'prelaunch' || tracker === 'analysis' || tracker === 'market') return;
   const an = el('button', 'ghost home', 'Analyse this tracker');
   an.title = 'Open Analysis for the ' + viewLabel(tracker) + ' tracker: top projects, pace, launches';
   an.onclick = () => openAnalysis(AN.forTracker(tracker));
@@ -3667,14 +3728,16 @@ function fchip() {
 }
 
 function render() {
-  const home = !tracker, pre = tracker === 'prelaunch', ana = tracker === 'analysis';
+  const home = !tracker, pre = tracker === 'prelaunch', ana = tracker === 'analysis', mkt = tracker === 'market';
   $('#home').hidden = !home;
-  $('#mainview').hidden = home || pre || ana;
+  $('#mainview').hidden = home || pre || ana || mkt;
   $('#sec-analysis').hidden = !ana;
+  $('#sec-market').hidden = !mkt;
   $('#sec-prelaunch').hidden = !pre;
   if (home) { $('#secnav').hidden = true; trackerBar(); fchip(); return; }
   if (pre) { secnav(); prelaunchView(); fchip(); return; }
   if (ana) { secnav(); AN.open(); fchip(); return; }
+  if (mkt) { secnav(); MK.open(); fchip(); return; }
   secnav(); sortFilterBar(); table(); insight(); picker(); weekly(); kpis(); movers(); sellthru(); bytype(); trends(); fchip();
 }
 
@@ -3778,6 +3841,7 @@ function render() {
 })();
 
 __ANALYSIS_JS__
+__MARKET_JS__
 
 addEventListener('popstate', () => {
   /* The phone's back button: the page it leaves becomes the one to go back to. */
@@ -3789,6 +3853,7 @@ readView();
 render();
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => {
   if (tracker === 'analysis') { AN.resize(); return; }
+  if (tracker === 'market') { MK.resize(); return; }
   if (!tracker || tracker === 'prelaunch') return;
   weekly(); movers(); sellthru(); bytype(); }, 160); });
 </script>
@@ -3797,12 +3862,48 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() 
 """
 
 
+def napic_page():
+    """docs/market.json for the Market page (agreed 8 Dec 2026; see napic.py),
+    and the few figures the main page needs. Loaded by the page only when
+    Market opens, so the tracker pages stay as light as they were. A missing
+    or broken NAPIC file costs the Market page only, never the build."""
+    try:
+        with open(NP.MARKET, encoding="utf-8") as f:
+            market = json.load(f)
+    except (OSError, ValueError):
+        return None
+    try:
+        projects = read("projects.csv")
+        index = {r["kod_projek"]: r for r in read("data/projects_index.csv")}
+        utypes = {}
+        for r in read("data/teduh_by_type.csv"):
+            utypes.setdefault(r["code"], set()).add(r["unit_type"])
+        labels = {p["tracker"]: tracker_label(p["tracker"], p.get("tracker_label", "")) for p in projects}
+        mine = NP.page_data(projects, index, utypes, labels=labels)
+    except Exception as e:                      # noqa: BLE001 -- the page still shows the areas
+        print(f"WARN napic: candidates not built: {type(e).__name__}: {e}")
+        mine = {"toConfirm": [], "confirmed": []}
+    src = NP.load_source()
+    market.update(mine)
+    market["source"] = {"read": src.get("read", ""), "url": src.get("url", "")}
+    body = json.dumps(market, ensure_ascii=False, separators=(",", ":"))
+    os.makedirs(DOCS, exist_ok=True)
+    with open(os.path.join(DOCS, "market.json"), "w", encoding="utf-8") as f:
+        f.write(body)
+    return {"v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10], "newest": market.get("newest", ""),
+            "read": src.get("read", ""), "sales": market.get("sales", 0),
+            "toConfirm": len(mine["toConfirm"]), "confirmed": len(mine["confirmed"])}
+
+
 def main():
     os.makedirs(DOCS, exist_ok=True)
     payload = build_payload()
+    payload["napic"] = napic_page()
     html_out = TEMPLATE.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("</", "<\\/"))
     with open(os.path.join(ROOT, "scripts", "analysis.js"), encoding="utf-8") as f:
         html_out = html_out.replace("__ANALYSIS_JS__", f.read())
+    with open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8") as f:
+        html_out = html_out.replace("__MARKET_JS__", f.read())
     html_out = html_out.replace("__SUGGEST_URL__", SUGGEST_URL.rstrip("/"))
     html_out = html_out.replace("__LOGO_V__", logo_version())
     out = os.path.join(DOCS, "index.html")
