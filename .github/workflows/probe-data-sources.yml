@@ -1,0 +1,45 @@
+name: Data-source probe (test run)
+
+# Which of the data behind EdgeProp's EPIQ can we reach ourselves, for KL,
+# the Klang Valley and Johor? Three checks: TEDUH's unit list (price?
+# completion date?), NAPIC / JPPH transaction data, and OpenDOSM income and
+# population. See scripts/probe_data_sources.py.
+#
+# Writes nothing to the repo and never commits -- results go to the run's
+# Summary page and a downloadable artifact -- so it needs no concurrency
+# group and cannot collide with the refresh. Runs when the script changes on
+# a claude/ branch, or from the Actions tab.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/probe_data_sources.py'
+      - '.github/workflows/probe-data-sources.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install a browser
+        run: |
+          pip install playwright==1.47.0
+          python -m playwright install --with-deps chromium
+      - name: Probe (report only)
+        run: |
+          python scripts/probe_data_sources.py report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: data-source-probe
+          path: report.md

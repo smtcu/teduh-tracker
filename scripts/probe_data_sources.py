@@ -1,0 +1,288 @@
+"""Which of EPIQ's underlying data can we reach ourselves?  (test only)
+
+Follow-up to the EdgeProp EPIQ deck (8 Dec 2026). Three questions, limited
+to Kuala Lumpur, the Klang Valley (Selangor, Putrajaya) and Johor:
+
+  Part A  TEDUH -- does the unit list carry a price ("Price From", sold by
+          price band) and does the project detail carry a completion date?
+          Every field TEDUH sends is listed for six small tracked projects.
+  Part B  NAPIC / JPPH -- the government transaction data. Opens NAPIC's
+          sites in a real browser, follows links about transactions or open
+          data, and records each page's forms (are KL / Selangor / Johor
+          choices?) and every data call the page makes.
+  Part C  OpenDOSM -- household income and population by district, DUN and
+          parliament. Finds the dataset names on the public catalogue, then
+          asks the free API for each and counts the KL / Selangor /
+          Putrajaya / Johor rows.
+
+It writes nothing to the repository: the result is the run's Summary page
+and a downloadable artifact. Nothing here is used by the daily pipeline.
+
+Usage:  python scripts/probe_data_sources.py report.md
+"""
+import json
+import re
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin
+from urllib.request import Request, urlopen
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
+
+# Small tracked projects (under 926 units, so TEDUH's out-of-disk 500s do
+# not get in the way), two per region.
+TEDUH_CODES = [
+    ("31078-1", "The Batai", "Kuala Lumpur"),
+    ("31274-1", "Aosis Mont Kiara", "Kuala Lumpur"),
+    ("30366-1", "Residensi Ambien", "Klang Valley"),
+    ("13074-4", "Residensi Hana", "Klang Valley"),
+    ("31451-1", "Residensi Tiara", "Johor"),
+    ("31139-1", "Mutiara Kempas", "Johor"),
+]
+TEDUH = "https://teduh.kpkt.gov.my"
+TEDUH_PAUSE = 5          # slower than the scrape's 1.1s
+
+STATES = ("johor", "selangor", "kuala lumpur", "putrajaya")
+WANTED = re.compile(r"harga|price|siap|complet|vp\b|milik|jangka|tarikh|psf|"
+                    r"keluasan|size|sqft|kaki|jenis|type", re.I)
+
+NAPIC_STARTS = ["https://napic2.jpph.gov.my/", "https://napic.jpph.gov.my/",
+                "https://www.jpph.gov.my/"]
+NAPIC_LINK = re.compile(r"transaksi|transaction|data terbuka|open data|"
+                        r"carian|harga rumah|house price", re.I)
+NAPIC_MAX_PAGES = 8
+
+DOSM_API = "https://api.data.gov.my/data-catalogue"
+DOSM_CATALOGUE = "https://open.dosm.gov.my/data-catalogue"
+# Guesses, used alongside whatever the catalogue page itself lists.
+DOSM_GUESSES = ["hh_income_district", "hies_district", "population_district",
+                "hh_income_parlimen", "hies_parlimen", "hies_dun",
+                "population_parlimen", "population_dun"]
+DOSM_WORDS = re.compile(r"income|hies|population|household|poverty", re.I)
+DOSM_AREA = re.compile(r"district|parlimen|dun|mukim", re.I)
+DOSM_PAUSE = 16          # the API allows a few requests a minute without a key
+DOSM_MAX = 10
+
+out = []
+
+
+def say(line=""):
+    print(line, flush=True)
+    out.append(line)
+
+
+def get(url, accept="application/json", timeout=60):
+    """Return (status, content type, body text, seconds) without raising."""
+    req = Request(url, headers={"User-Agent": UA, "Accept": accept})
+    t = time.time()
+    try:
+        with urlopen(req, timeout=timeout) as r:
+            return (r.status, r.headers.get("Content-Type", "?"),
+                    r.read().decode("utf-8", "replace"), time.time() - t)
+    except HTTPError as e:
+        try:
+            body = e.read().decode("utf-8", "replace")
+        except Exception:
+            body = ""
+        return e.code, (e.headers or {}).get("Content-Type", "?"), body, time.time() - t
+    except (URLError, TimeoutError, OSError) as e:
+        return None, "?", f"{type(e).__name__}: {e}", time.time() - t
+
+
+def flatten(obj, prefix="", acc=None):
+    """{path: example value} for every leaf; list items share one path."""
+    if acc is None:
+        acc = {}
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            flatten(v, f"{prefix}.{k}" if prefix else k, acc)
+    elif isinstance(obj, list):
+        for v in obj[:50]:
+            flatten(v, prefix + "[]", acc)
+    else:
+        if prefix not in acc or acc[prefix] in (None, ""):
+            acc[prefix] = obj
+    return acc
+
+
+def short(v, n=60):
+    s = json.dumps(v, ensure_ascii=False)
+    return s if len(s) <= n else s[:n] + "..."
+
+
+# --------------------------------------------------------------- Part A ----
+def part_a():
+    say("## Part A -- TEDUH: is there a price or a completion date?")
+    say(f"Six small tracked projects, one request every {TEDUH_PAUSE}s. "
+        "Fields whose name looks like price, completion, size or type are **bold**.")
+    say()
+    unit_fields, detail_fields = {}, {}
+    for code, name, region in TEDUH_CODES:
+        say(f"### {code} {name} ({region})")
+        for kind, path, store in (("detail", f"/api/projek-swasta/{code}", detail_fields),
+                                  ("units", f"/api/unit-projek-swasta/{code}", unit_fields)):
+            st, ct, body, secs = get(TEDUH + path)
+            say(f"- {kind} `{path}` -> **{st}**, {len(body):,} chars, {secs:.1f}s")
+            if st != 200:
+                say(f"  - {body[:300].replace(chr(10), ' ')}")
+            else:
+                try:
+                    flat = flatten(json.loads(body))
+                except Exception:
+                    say(f"  - not JSON: {body[:200]}")
+                    flat = {}
+                for k, v in flat.items():
+                    store.setdefault(k, set()).add(code)
+                    if k not in store.get("_ex", {}):
+                        store.setdefault("_ex", {})[k] = v
+            time.sleep(TEDUH_PAUSE)
+        say()
+    for title, store in (("Project detail fields", detail_fields),
+                         ("Unit list fields", unit_fields)):
+        ex = store.pop("_ex", {})
+        say(f"### {title} ({len(store)})")
+        say("| field | in how many of 6 | example |")
+        say("|---|---|---|")
+        for k in sorted(store):
+            label = f"**{k}**" if WANTED.search(k) else k
+            say(f"| {label} | {len(store[k])} | `{short(ex.get(k))}` |")
+        say()
+
+
+# --------------------------------------------------------------- Part B ----
+def part_b():
+    say("## Part B -- NAPIC / JPPH transaction data")
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as e:
+        say(f"Playwright not available: {e}")
+        return
+    calls = []
+
+    def on_response(r):
+        if r.request.resource_type in ("xhr", "fetch"):
+            try:
+                size = len(r.body())
+            except Exception:
+                size = -1
+            calls.append((r.request.method, r.url, r.status, size,
+                          r.headers.get("content-type", "?")))
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(user_agent=UA)
+        pg.on("response", on_response)
+        queue, seen = [], set()
+        for start in NAPIC_STARTS:
+            try:
+                resp = pg.goto(start, wait_until="networkidle", timeout=60000)
+                say(f"- start `{start}` -> **{resp.status if resp else '?'}**, "
+                    f"now {pg.url}, title {pg.title()!r}")
+            except Exception as e:
+                say(f"- start `{start}` failed: {type(e).__name__}: {str(e)[:200]}")
+                continue
+            links = pg.eval_on_selector_all(
+                "a[href]", "els => els.map(e => [e.innerText.trim(), e.href])")
+            hits = [(t, h) for t, h in links if NAPIC_LINK.search(f"{t} {h}")]
+            pdfs = [h for _, h in links if h.lower().endswith(".pdf")]
+            say(f"  - {len(links)} links, {len(hits)} about transactions / open data, "
+                f"{len(pdfs)} PDFs")
+            for t, h in hits[:15]:
+                say(f"    - {t[:60]!r} -> {h}")
+                if h not in seen and h.startswith("http"):
+                    seen.add(h)
+                    queue.append(h)
+        say()
+        for url in queue[:NAPIC_MAX_PAGES]:
+            del calls[:]
+            say(f"### `{url}`")
+            try:
+                resp = pg.goto(url, wait_until="networkidle", timeout=60000)
+                pg.wait_for_timeout(3000)
+                say(f"- **{resp.status if resp else '?'}**, now {pg.url}, title {pg.title()!r}")
+                text = pg.inner_text("body")[:400].replace("\n", " | ")
+                say(f"- page text starts: {text}")
+                forms = pg.eval_on_selector_all(
+                    "select", "els => els.map(e => [e.name || e.id, "
+                    "Array.from(e.options).map(o => o.text.trim())])")
+                for nm, opts in forms[:10]:
+                    found = [o for o in opts if any(s in o.lower() for s in STATES)]
+                    say(f"- choice `{nm}`: {len(opts)} options; ours: {found[:6]}")
+                inputs = pg.eval_on_selector_all(
+                    "input:not([type=hidden])",
+                    "els => els.map(e => e.name || e.id || e.placeholder)")
+                if inputs:
+                    say(f"- text boxes: {inputs[:15]}")
+                frames = [f.url for f in pg.frames if f.url != pg.url][:5]
+                if frames:
+                    say(f"- embedded frames (often a Power BI / ArcGIS viewer): {frames}")
+            except Exception as e:
+                say(f"- failed: {type(e).__name__}: {str(e)[:200]}")
+            for method, u, st, size, ct in calls[:20]:
+                say(f"- data call {method} `{u[:200]}` -> **{st}**, {size:,} bytes, {ct}")
+            say()
+        b.close()
+
+
+# --------------------------------------------------------------- Part C ----
+def part_c():
+    say("## Part C -- OpenDOSM income and population")
+    st, ct, body, secs = get(DOSM_CATALOGUE, accept="text/html")
+    say(f"- catalogue page `{DOSM_CATALOGUE}` -> **{st}**, {len(body):,} chars, {secs:.1f}s")
+    ids = set(re.findall(r"data-catalogue/([a-z0-9_]+)", body)) if st == 200 else set()
+    listed = sorted(i for i in ids if DOSM_WORDS.search(i))
+    say(f"- {len(ids)} dataset names on the page; income / population ones: {listed}")
+    pick = [i for i in listed if DOSM_AREA.search(i)]
+    pick += [g for g in DOSM_GUESSES if g not in pick]
+    say(f"- asking for (district / DUN / parliament first): {pick[:DOSM_MAX]}")
+    say()
+    for ds in pick[:DOSM_MAX]:
+        url = f"{DOSM_API}?id={ds}&limit=20000"
+        st, ct, body, secs = get(url)
+        say(f"### `{ds}` -> **{st}**, {len(body):,} chars, {secs:.1f}s")
+        if st != 200:
+            say(f"- {body[:300].replace(chr(10), ' ')}")
+        else:
+            try:
+                rows = json.loads(body)
+            except Exception:
+                rows = None
+            if not isinstance(rows, list) or not rows:
+                say(f"- unexpected reply: {body[:300]}")
+            else:
+                cols = list(rows[0])
+                ours = [r for r in rows
+                        if any(s in str(r.get("state", "")).lower() for s in STATES)]
+                say(f"- {len(rows):,} rows; columns: {cols}")
+                dates = sorted({str(r.get('date', '')) for r in rows if r.get('date')})
+                if dates:
+                    say(f"- dates: {dates[0]} .. {dates[-1]} ({len(dates)} distinct)")
+                say(f"- rows in KL / Selangor / Putrajaya / Johor: {len(ours):,}")
+                for key in ("district", "parlimen", "dun"):
+                    names = sorted({r[key] for r in ours if r.get(key)})
+                    if names:
+                        say(f"- {key}s: {len(names)} -- e.g. {names[:8]}")
+                for r in ours[:3]:
+                    say(f"  - `{short(r, 220)}`")
+        say()
+        time.sleep(DOSM_PAUSE)
+
+
+def main():
+    report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
+    say("# Data-source probe -- KL, Klang Valley and Johor")
+    say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
+    say()
+    for part in (part_a, part_b, part_c):
+        try:
+            part()
+        except Exception as e:
+            say(f"**{part.__name__} stopped:** {type(e).__name__}: {e}")
+            say()
+    open(report, "w", encoding="utf-8").write("\n".join(out) + "\n")
+
+
+if __name__ == "__main__":
+    main()
