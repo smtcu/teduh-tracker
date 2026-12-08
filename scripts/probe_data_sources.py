@@ -23,7 +23,10 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
   Part E  (follow-up) NAPIC's open-data page clicked, and the Q3 2026
           transaction tables for Johor, Selangor, KL and Putrajaya opened.
 
-Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. de]
+  Part F  (follow-up) the data inside NAPIC's open-data Tableau file:
+          columns, row count, dates, KL / Selangor / Putrajaya / Johor rows.
+
+Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. f]
 """
 import json
 import re
@@ -469,6 +472,106 @@ def peek_state(url):
         say(f"- could not open: {type(e).__name__}: {e}")
 
 
+# --------------------------------------------------------------- Part F ----
+TABLEAU_TWB = "https://public.tableau.com/workbooks/NewPublishOpenDataMei2024.twb"
+
+
+def q(conn, sql):
+    return conn.execute_list_query(sql)
+
+
+def part_f():
+    say("## Part F -- inside NAPIC's open transaction data file")
+    import io
+    import os
+    import tempfile
+    import zipfile
+    data = urlopen(Request(TABLEAU_TWB, headers={"User-Agent": UA}), timeout=180).read()
+    say(f"- downloaded {len(data):,} bytes")
+    zf = zipfile.ZipFile(io.BytesIO(data))
+    for info in zf.infolist():
+        say(f"  - in the file: `{info.filename}` ({info.file_size:,} bytes)")
+    hypers = [i.filename for i in zf.infolist() if i.filename.endswith(".hyper")]
+    if not hypers:
+        say("- no data extract inside")
+        return
+    tmp = tempfile.mkdtemp()
+    try:
+        from tableauhyperapi import HyperProcess, Telemetry, Connection
+    except Exception as e:
+        say(f"- Tableau's reader is not installed: {e}")
+        return
+    with HyperProcess(telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU) as hp:
+        for name in hypers:
+            path = zf.extract(name, tmp)
+            say(f"### `{os.path.basename(name)}`")
+            with Connection(endpoint=hp.endpoint, database=path) as conn:
+                for schema in conn.catalog.get_schema_names():
+                    for table in conn.catalog.get_table_names(schema):
+                        part_f_table(conn, table)
+            say()
+
+
+def part_f_table(conn, table):
+    td = conn.catalog.get_table_definition(table)
+    cols = [(str(c.name).strip('"'), str(c.type)) for c in td.columns]
+    n = q(conn, f"SELECT COUNT(*) FROM {table}")[0][0]
+    say(f"- table {table}: **{n:,} rows**, {len(cols)} columns")
+    say("| column | type | distinct | example |")
+    say("|---|---|---|---|")
+    for c, t in cols:
+        try:
+            d, ex = q(conn, f'SELECT COUNT(DISTINCT "{c}"), MIN("{c}") FROM {table}')[0]
+        except Exception:
+            d, ex = "?", "?"
+        say(f"| {c} | {t} | {d} | `{str(ex)[:50]}` |")
+
+    def find(*words):
+        for c, _ in cols:
+            if any(w in c.lower() for w in words):
+                return c
+        return None
+    state = find("state", "negeri")
+    date = find("transaction date", "tarikh", "date")
+    year = find("year", "tahun")
+    district = find("district", "daerah")
+    scheme = find("scheme", "skim")
+    if date:
+        lo, hi = q(conn, f'SELECT MIN("{date}"), MAX("{date}") FROM {table}')[0]
+        say(f"- `{date}` runs from **{lo}** to **{hi}**")
+    if year:
+        rows = q(conn, f'SELECT "{year}", COUNT(*) FROM {table} GROUP BY 1 ORDER BY 1')
+        say(f"- rows per `{year}`: {[(str(a), b) for a, b in rows][-12:]}")
+    if not state:
+        return
+    rows = q(conn, f'SELECT "{state}", COUNT(*) FROM {table} GROUP BY 1 ORDER BY 2 DESC')
+    say(f"- rows per `{state}`: {[(str(a), b) for a, b in rows]}")
+    for want in ("kuala lumpur", "selangor", "putrajaya", "johor"):
+        st = [a for a, _ in rows if a and want in str(a).lower()]
+        if not st:
+            continue
+        lit = str(st[0]).replace("'", "''")
+        where = f"WHERE \"{state}\" = '{lit}'"
+        say(f"### {st[0]}")
+        if date:
+            lo, hi = q(conn, f'SELECT MIN("{date}"), MAX("{date}") FROM {table} {where}')[0]
+            say(f"- dates {lo} .. {hi}")
+        if district:
+            ds = q(conn, f'SELECT "{district}", COUNT(*) FROM {table} {where} GROUP BY 1 ORDER BY 2 DESC LIMIT 12')
+            say(f"- top districts: {[(str(a), b) for a, b in ds]}")
+        if scheme:
+            ss = q(conn, f'SELECT COUNT(DISTINCT "{scheme}") FROM {table} {where}')[0][0]
+            say(f"- distinct `{scheme}` values: {ss:,}")
+        order = f'ORDER BY "{date}" DESC' if date else ""
+        names = ", ".join(f'"{c}"' for c, _ in cols)
+        for r in q(conn, f"SELECT {names} FROM {table} {where} {order} LIMIT 3"):
+            say(f"  - `{short(dict(zip([c for c, _ in cols], [str(v) for v in r])), 600)}`")
+    for project in ("aosis", "ambien", "mutiara kempas", "residensi hana"):
+        if scheme:
+            hit = q(conn, f'SELECT COUNT(*) FROM {table} WHERE LOWER("{scheme}") LIKE \'%{project}%\'')[0][0]
+            say(f"- rows whose `{scheme}` contains {project!r}: {hit}")
+
+
 # --------------------------------------------------------------- Part C ----
 def part_c():
     say("## Part C -- OpenDOSM income and population")
@@ -519,7 +622,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f):
         if part.__name__[-1] not in only:
             continue
         try:
