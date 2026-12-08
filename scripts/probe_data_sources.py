@@ -26,7 +26,10 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
   Part F  (follow-up) the data inside NAPIC's open-data Tableau file:
           columns, row count, dates, KL / Selangor / Putrajaya / Johor rows.
 
-Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. f]
+  Part G  (follow-up) saves the six projects' TEDUH detail and unit lists
+          to probe_units.json, for the price mockup (contact details dropped).
+
+Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. g]
 """
 import json
 import re
@@ -572,6 +575,32 @@ def part_f_table(conn, table):
             say(f"- rows whose `{scheme}` contains {project!r}: {hit}")
 
 
+# --------------------------------------------------------------- Part G ----
+def part_g():
+    """Save the six projects' detail and unit lists whole, for the price mockup."""
+    say("## Part G -- the six projects' TEDUH data, saved for the price mockup")
+    keep = {}
+    for code, name, region in TEDUH_CODES:
+        rec = {"name": name, "region": region}
+        for kind, path in (("detail", f"/api/projek-swasta/{code}"),
+                           ("units", f"/api/unit-projek-swasta/{code}")):
+            st, _, body, _ = get(TEDUH + path)
+            rec[kind] = json.loads(body) if st == 200 else {"status": st}
+            time.sleep(TEDUH_PAUSE)
+        # Drop the developer's contact details: the mockup does not need them.
+        if isinstance(rec["detail"].get("pemaju"), dict):
+            rec["detail"]["pemaju"] = {"nama": rec["detail"]["pemaju"].get("nama")}
+        units = [u for g in rec["units"].get("unitGroups") or [] for u in g.get("units") or []]
+        same = sum(1 for u in units if u.get("hargaJualan") == u.get("hargaSPJB"))
+        say(f"- {code} {name}: {len(units)} units, selling = SPA price on {same}; "
+            f"first three: {[(u.get('no'), u.get('hargaJualan'), u.get('hargaSPJB'), u.get('status')) for u in units[:3]]}")
+        keep[code] = rec
+    with open("probe_units.json", "w", encoding="utf-8") as f:
+        json.dump(keep, f, ensure_ascii=False)
+    say("- saved probe_units.json (in the run's download)")
+    say()
+
+
 # --------------------------------------------------------------- Part C ----
 def part_c():
     say("## Part C -- OpenDOSM income and population")
@@ -622,7 +651,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g):
         if part.__name__[-1] not in only:
             continue
         try:

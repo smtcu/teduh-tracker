@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       parts:
-        description: "Which parts: a = TEDUH, b = NAPIC, c = OpenDOSM, d = TEDUH sizes and price bands, e = NAPIC follow-up, f = NAPIC transaction file"
+        description: "Which parts: a = TEDUH, b = NAPIC, c = OpenDOSM, d = TEDUH sizes and price bands, e = NAPIC follow-up, f = NAPIC transaction file, g = save TEDUH data for the price mockup"
         default: "abc"
 
 permissions:
@@ -40,10 +40,13 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Probe (report only)
         run: |
-          python scripts/probe_data_sources.py report.md "${{ inputs.parts || 'f' }}"
+          python scripts/probe_data_sources.py report.md "${{ inputs.parts || 'g' }}"
           cat report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: data-source-probe
-          path: report.md
+          path: |
+            report.md
+            probe_units.json
+          if-no-files-found: ignore
