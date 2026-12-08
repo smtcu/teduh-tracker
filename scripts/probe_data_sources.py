@@ -31,6 +31,8 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
 
   Part H  (follow-up) NAPIC's home sales for KL, Selangor, Putrajaya and
           Johor, gzipped into the log, for the NAPIC draft page.
+  Part I  (follow-up) OpenDOSM household income, poverty and spending for
+          the four states, into the log, for the income draft.
 
 Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. g]
 """
@@ -667,6 +669,31 @@ def part_h():
     say()
 
 
+# --------------------------------------------------------------- Part I ----
+I_SETS = ["hh_income_state", "hh_income_district", "hh_income_parlimen", "hh_income_dun",
+          "hh_poverty_district", "hh_poverty_parlimen", "hies_state", "hies_district"]
+I_STATES = ("kuala lumpur", "selangor", "putrajaya", "johor")
+
+
+def part_i():
+    """OpenDOSM household income for KL, Selangor, Putrajaya and Johor, for
+    the income draft: every row of each dataset in one DOSMDATA log line."""
+    say("## Part I -- OpenDOSM income for the income draft")
+    keep = {}
+    for ds in I_SETS:
+        st, _, body, secs = get(f"{DOSM_API}?id={ds}&limit=20000")
+        if st != 200:
+            say(f"- `{ds}` -> {st}")
+            continue
+        rows = json.loads(body)
+        mine = [r for r in rows if any(w in str(r.get("state", "")).lower() for w in I_STATES)]
+        keep[ds] = mine
+        say(f"- `{ds}`: {len(rows):,} rows, {len(mine):,} in the four states; columns {sorted(mine[0]) if mine else []}")
+        time.sleep(1)
+    print("DOSMDATA " + json.dumps(keep, ensure_ascii=False, separators=(",", ":")), flush=True)
+    say()
+
+
 # --------------------------------------------------------------- Part C ----
 def part_c():
     say("## Part C -- OpenDOSM income and population")
@@ -717,7 +744,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i):
         if part.__name__[-1] not in only:
             continue
         try:
