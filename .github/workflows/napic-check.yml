@@ -31,7 +31,7 @@ jobs:
         run: python scripts/napic.py check || true
       - name: Read NAPIC's file and rebuild the data files (not committed)
         run: |
-          pip install --quiet tableauhyperapi
+          pip install --quiet tableauhyperapi openpyxl reportlab
           cp data/napic_schemes.csv /tmp/schemes_before.csv
           python scripts/napic.py update
           git --no-pager diff --stat -- data/napic_market.json data/napic_schemes.csv data/napic_source.json

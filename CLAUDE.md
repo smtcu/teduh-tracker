@@ -614,8 +614,12 @@ and her projects are linked to NAPIC **only where she confirms the match**.
   own area for high-rise (NAPIC puts a strata unit's area in Land Area and
   leaves Main Floor Area blank). Quarters under 20 sales are drawn pale.
 - **Updates**: a step in watch-launches.yml sends one HEAD request a day
-  (`napic.py check`) and only downloads and rebuilds when NAPIC's file
-  changes. `.github/workflows/napic-check.yml` tests the full read on a
+  (`napic.py check`) and only downloads and rebuilds when the file's size
+  changes, or once 30 days have passed since the last read. Tableau Public
+  stamps the file with the time of each request and an ETag of "0", so the
+  size is the only signal. The output is byte-identical for the same file
+  (ties sort by name), so a re-read with nothing new commits nothing but
+  napic_source.json. `.github/workflows/napic-check.yml` tests the full read on a
   claude/ branch without committing.
 - **Matching** (`candidates()` in napic.py): her name and TEDUH's registered
   name (projects_index.csv, bracketed aliases too) against NAPIC's names in

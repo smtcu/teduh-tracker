@@ -88,14 +88,20 @@ def load_source():
         return {}
 
 
-def changed():
-    """True when NAPIC's file differs from the one last read, or none was read."""
-    old = load_source().get("stamp") or {}
+def changed(max_days=30):
+    """True when NAPIC's file differs from the one last read, none was read,
+    or the last full read is older than max_days. Tableau Public stamps the
+    file with the time of each request and an ETag of "0" (seen 8 Dec 2026),
+    so only the size says anything; the monthly re-read covers a change that
+    keeps the same size."""
+    src = load_source()
+    old = (src.get("stamp") or {}).get("length") or ""
     new = remote_stamp()
-    if not any(old.values()):
-        return True, new
-    same = all(not new[k] or new[k] == old.get(k) for k in new)
-    return (not same), new
+    try:
+        age = (time.time() - time.mktime(time.strptime(src.get("read") or "", "%Y-%m-%d"))) / 86400
+    except ValueError:
+        age = None
+    return (not old or new["length"] != old or age is None or age >= max_days), new
 
 
 def fetch_rows():
@@ -133,6 +139,13 @@ def area_of(state, district, mukim):
     if state == "Johor" and district == "Johor Bahru":
         return "Johor Bahru · " + mukim.strip().title()
     return district
+
+
+def top(xs):
+    """The commonest value; ties go to the first alphabetically, so a re-read
+    of the same file writes the same bytes."""
+    c = collections.Counter(xs)
+    return min(c, key=lambda v: (-c[v], v))
 
 
 def med(xs):
@@ -185,14 +198,14 @@ def build(rows):
     counts = collections.Counter(s["ar"] for s in sales)
     areas = collections.OrderedDict()
     for st in STATE_ORDER:
-        areas[st] = sorted({s["ar"] for s in sales if s["st"] == st}, key=lambda a: -counts[a])
+        areas[st] = sorted({s["ar"] for s in sales if s["st"] == st}, key=lambda a: (-counts[a], a))
     groups = collections.defaultdict(list)
     for s in sales:
         groups[(s["st"], "*")].append(s)
         groups[(s["st"], s["ar"])].append(s)
     market = {"quarters": qs, "periods": [[k, label] for k, label, _ in periods], "areas": areas,
               "stats": {}, "schemes": {}, "newest": max(s["d"] for s in sales), "sales": len(sales)}
-    for (st, ar), ss in groups.items():
+    for (st, ar), ss in sorted(groups.items(), key=lambda g: g[0]):
         key = st + "|" + ar
         o = {}
         for b in BUCKETS:
@@ -215,7 +228,7 @@ def build(rows):
                 per[pk] = {"n": len(ps), "p": med(pr), "psf": med([s["psf"] for s in ps if s["psf"]]),
                            "p25": pct(pr, .25), "p75": pct(pr, .75),
                            "types": sorted([[t, len(v), med([x["p"] for x in v]), med([x["psf"] for x in v if x["psf"]])]
-                                            for t, v in ty.items()], key=lambda x: -x[1])}
+                                            for t, v in ty.items()], key=lambda x: (-x[1], x[0]))}
             o[b] = {"trend": trend, "per": per}
         market["stats"][key] = o
         if ar == "*":
@@ -232,10 +245,9 @@ def build(rows):
                 pv = [x for x in v if x["q"] in pq]
                 if pv:
                     per[pk] = [len(pv), med([x["p"] for x in pv]), med([x["psf"] for x in pv if x["psf"]])]
-            rows_.append([name, b, collections.Counter(x["t"] for x in v).most_common(1)[0][0],
-                          collections.Counter(x["ten"] for x in v).most_common(1)[0][0][:1],
+            rows_.append([name, b, top(x["t"] for x in v), top(x["ten"] for x in v)[:1],
                           max(x["d"] for x in v), per])
-        market["schemes"][key] = sorted(rows_, key=lambda r: r[0])
+        market["schemes"][key] = sorted(rows_, key=lambda r: (r[0], r[1]))
     # One row per development, whatever its home types, for finding her projects.
     dev = collections.defaultdict(list)
     for s in sales:
