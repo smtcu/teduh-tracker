@@ -788,10 +788,11 @@ def part_j():
             say(f"- TEDUH `{code}` -> {st}")
             continue
         flat = flatten(json.loads(body))
-        geo = {k: v for k, v in flat.items() if re.search(r"(?i)lat|lng|lon|koord|lokasi|alamat|poskod|mukim|daerah", k)}
+        geo = {k: v for k, v in flat.items() if not k.startswith("pemaju.")
+               and re.search(r"(?i)(^|\.)(lat|latitude|lng|lon|longitude|koordinat\w*|lokasi|alamat\w*|poskod|mukim|daerah)$", k)}
         say(f"- TEDUH `{code}`: {short(geo, 400)}")
-        lat = next((v for k, v in geo.items() if re.search(r"(?i)(^|\.)lat", k) and v), None)
-        lng = next((v for k, v in geo.items() if re.search(r"(?i)(^|\.)(lng|lon)", k) and v), None)
+        lat = next((v for k, v in geo.items() if re.search(r"(?i)(^|\.)(lat|latitude)$", k) and v), None)
+        lng = next((v for k, v in geo.items() if re.search(r"(?i)(^|\.)(lng|lon|longitude)$", k) and v), None)
         if lat and lng:
             pts.append((code, float(lat), float(lng)))
         time.sleep(1.1)
