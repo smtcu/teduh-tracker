@@ -853,6 +853,118 @@ def part_j():
             say(f"  - {stt} {ct} `{url[:220]}`")
         say()
 
+# --------------------------------------------------------------- Part K ----
+K_TERMS = ["https://coastal.climatecentral.org/terms", "https://www.climatecentral.org/terms-of-use",
+           "https://www.climatecentral.org/terms", "https://www.climatecentral.org/terms-and-conditions",
+           "https://www.climatecentral.org/privacy-and-terms", "https://coastal.climatecentral.org/coastal-risk-finder/documentation"]
+K_WORDS = re.compile(r"(?i)commercial|scrap|automat|crawl|redistribut|reproduc|non-?profit|personal use|license|licen[cs]e|permission|attribut|API|internal")
+K_BANJIR = ["https://publicinfobanjir.water.gov.my/index.php/aras-air/data-paras-air/aras-air-data/?state={s}&district=ALL&station=ALL&lang=en",
+            "https://publicinfobanjir.water.gov.my/wp-content/themes/shapely/agency/searchresultrainfall.php?state={s}&district=ALL&station=ALL&loginStatus=0&language=1"]
+K_JSON = ["https://publicinfobanjir.water.gov.my/wp-content/themes/enlighten/data/latestreadingstrendabc.json",
+          "https://publicinfobanjir.water.gov.my/wp-content/themes/enlighten/data/floodalertannouncement.json"]
+K_PTS = [("32-16", 3.157199, 101.674417), ("31332-1", 3.133548, 101.724697), ("835-14", 1.499683, 103.813375),
+         ("30946-1", 1.485694, 103.810434), ("14523-4", 1.486872, 103.838401), ("30635-1", 1.4943, 103.8029),
+         ("31100-1", 1.46305, 103.768443), ("30727-1", 3.106543, 101.465555)]
+
+
+def k_text(url):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        b = pw.chromium.launch()
+        pg = b.new_page()
+        try:
+            r = pg.goto(url, wait_until="domcontentloaded", timeout=45000)
+            pg.wait_for_timeout(4000)
+            out = (r.status if r else None, pg.url, pg.inner_text("body"),
+                   [a for a in pg.eval_on_selector_all("a", "els => els.map(e => e.innerText.trim() + ' -> ' + e.href)") if re.search(r"(?i)term|licen|use|legal|commercial", a)])
+        except Exception as e:
+            out = (None, url, f"{type(e).__name__}: {e}", [])
+        b.close()
+    return out
+
+
+def part_k():
+    """Follow-up on part J: Climate Central's terms and a pixel test at each
+    project, InfoBanjir's station tables, Overpass retried slowly."""
+    say("## Part K -- location follow-up")
+    say("### Climate Central terms")
+    for u in K_TERMS:
+        st, final, text, links = k_text(u)
+        say(f"- `{u}` -> {st}, now `{final}`, {len(text)} chars; links: {links[:12]}")
+        paras = [p.strip() for p in re.split(r"\n\s*\n|\n", text) if K_WORDS.search(p) and len(p.strip()) > 40]
+        for p in paras[:25]:
+            say(f"  > {p[:600]}")
+    say()
+    say("### Climate Central map: is each project inside the 2050 annual-flood area?")
+    q = ("contiguous=true&elevation_model=best_available&forecast_year=2050&mapType=crf_year&pathway=ssp3rcp70"
+         "&percentile=p50&return_level=return_level_1&rl_model=tebaldi_2012&slr_model=ipcc_2021_med")
+    st, _, body, secs = get("https://coastal.climatecentral.org/api/mapinfo/?" + q)
+    say(f"- mapinfo -> {st}: {body[:900]}")
+    tiles = re.findall(r'https://[^"\s]+\{z\}[^"\s]*|https://[^"\s]+/tiles/?[^"\s]*', body)
+    say(f"- tile templates found: {tiles[:4]}")
+    try:
+        from PIL import Image
+        import io
+        tpl = next((t for t in tiles if "{z}" in t), None)
+        if tpl:
+            for code, lat, lng in K_PTS:
+                z = 15
+                n = 2 ** z
+                xf = (lng + 180) / 360 * n
+                yf = (1 - math.log(math.tan(math.radians(lat)) + 1 / math.cos(math.radians(lat))) / math.pi) / 2 * n
+                url = tpl.replace("{z}", str(z)).replace("{x}", str(int(xf))).replace("{y}", str(int(yf)))
+                req = Request(url, headers={"User-Agent": UA, "Referer": "https://coastal.climatecentral.org/"})
+                try:
+                    with urlopen(req, timeout=30) as r:
+                        im = Image.open(io.BytesIO(r.read())).convert("RGBA")
+                    px = im.getpixel((int((xf % 1) * im.width), int((yf % 1) * im.height)))
+                    near = [im.getpixel((x, y)) for x in range(0, im.width, 16) for y in range(0, im.height, 16)]
+                    say(f"- `{code}`: pixel {px}; tile has colour in {sum(1 for p in near if p[3] > 0)}/{len(near)} sample points")
+                except Exception as e:
+                    say(f"- `{code}`: {type(e).__name__}: {e}")
+                time.sleep(1)
+    except Exception as e:
+        say(f"- pixel test stopped: {type(e).__name__}: {e}")
+    say()
+    say("### InfoBanjir station tables")
+    for s_ in ["JHR", "SEL", "WLH"]:
+        for tpl in K_BANJIR:
+            u = tpl.format(s=s_)
+            st, ct, body, secs = get(u, accept="text/html")
+            rows = re.findall(r"(?s)<tr[^>]*>(.*?)</tr>", body)
+            cells = [[re.sub(r"<[^>]+>|\s+", " ", c).strip() for c in re.findall(r"(?s)<t[dh][^>]*>(.*?)</t[dh]>", r)] for r in rows]
+            cells = [c for c in cells if any(c)]
+            say(f"- {s_} `{u[:100]}` -> {st}, {len(body)} chars, {len(cells)} rows")
+            for c in cells[:4] + cells[-1:]:
+                say(f"  - {c[:16]}")
+            time.sleep(1)
+    for u in K_JSON:
+        st, ct, body, secs = get(u)
+        say(f"- `{u}` -> {st}, {len(body)} chars: {body[:700]}")
+    say()
+    say("### OpenStreetMap again, one point at a time, slowly")
+    for code, lat, lng in K_PTS:
+        ql = f'[out:json][timeout:50];(nwr["railway"="station"](around:3000,{lat},{lng});nwr["amenity"="school"](around:1500,{lat},{lng});nwr["shop"="mall"](around:3000,{lat},{lng}););out center tags;'
+        for u in OVERPASS:
+            req = Request(u, data=("data=" + quote(ql)).encode(), headers={"User-Agent": UA, "Accept": "*/*",
+                          "Content-Type": "application/x-www-form-urlencoded"})
+            t = time.time()
+            try:
+                with urlopen(req, timeout=70) as r:
+                    raw = r.read().decode("utf-8", "replace")
+                try:
+                    els = json.loads(raw).get("elements", [])
+                except ValueError:
+                    say(f"  - {u.split('/')[2]}: not JSON: {raw[:160]!r}")
+                    continue
+                say(f"- `{code}` via {u.split('/')[2]} {time.time()-t:.1f}s: {len(els)} things; "
+                    f"stations {sorted({e.get('tags', {}).get('name', '?') for e in els if e.get('tags', {}).get('railway') == 'station'})[:6]}")
+                break
+            except Exception as e:
+                say(f"  - {u.split('/')[2]}: {type(e).__name__}: {str(e)[:120]}")
+        time.sleep(5)
+    say()
+
 
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
@@ -860,7 +972,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k):
         if part.__name__[-1] not in only:
             continue
         try:
