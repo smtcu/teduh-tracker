@@ -29,6 +29,9 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
   Part G  (follow-up) saves the six projects' TEDUH detail and unit lists
           to probe_units.json, for the price mockup (contact details dropped).
 
+  Part H  (follow-up) NAPIC's home sales for KL, Selangor, Putrajaya and
+          Johor, gzipped into the log, for the NAPIC draft page.
+
 Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. g]
 """
 import json
@@ -616,6 +619,54 @@ def part_g():
     say()
 
 
+# --------------------------------------------------------------- Part H ----
+H_STATES = ("WP Kuala Lumpur", "Selangor", "WP Putrajaya", "Johor")
+
+
+def part_h():
+    """NAPIC's home sales for KL, Selangor, Putrajaya and Johor, for the draft.
+
+    Every residential sale (plus serviced apartments and SOHOs, which NAPIC
+    files under Commercial), gzipped into NAPICDATA log lines: the run's
+    download cannot be fetched from where the draft is drawn, the log can.
+    Road names are left out (too many, not needed for an area view).
+    """
+    say("## Part H -- NAPIC home sales for the draft (KL, Selangor, Putrajaya, Johor)")
+    import base64, gzip, io, os, tempfile, zipfile
+    data = urlopen(Request(TABLEAU_TWB, headers={"User-Agent": UA}), timeout=180).read()
+    zf = zipfile.ZipFile(io.BytesIO(data))
+    name = [i.filename for i in zf.infolist() if i.filename.endswith(".hyper")][0]
+    from tableauhyperapi import HyperProcess, Telemetry, Connection
+    tmp = tempfile.mkdtemp()
+    path = zf.extract(name, tmp)
+    cols = ["State", "District", "Mukim", "Sector", "Scheme Name/Area", "Property Type",
+            "Valued Floor", "Transaction Date", "Land Area", "Main Floor Area",
+            "Transaction Price", "Tenure"]
+    with HyperProcess(telemetry=Telemetry.DO_NOT_SEND_USAGE_DATA_TO_TABLEAU) as hp:
+        with Connection(endpoint=hp.endpoint, database=path) as conn:
+            types = q(conn, 'SELECT "Sector", "Property Type", COUNT(*) FROM "Extract"."Extract" '
+                            'GROUP BY 1, 2 ORDER BY 1, 3 DESC')
+            say("- sector / property type counts, all Malaysia:")
+            for a, b, n in types:
+                say(f"  - {a} / {b}: {n:,}")
+            states = ", ".join("'" + x + "'" for x in H_STATES)
+            sel = ", ".join('"' + c + '"' for c in cols)
+            rows = q(conn, f'SELECT {sel} FROM "Extract"."Extract" WHERE "State" IN ({states}) '
+                           f'AND ("Sector" = \'Residential\' OR "Property Type" ILIKE \'%serviced%\' '
+                           f'OR "Property Type" ILIKE \'%soho%\')')
+    clean = [[("" if v is None else str(v).strip()) for v in r] for r in rows]
+    say(f"- {len(clean):,} home sales kept")
+    blob = gzip.compress(json.dumps({"cols": cols, "rows": clean}, ensure_ascii=False,
+                                    separators=(",", ":")).encode("utf-8"), 9)
+    b64 = base64.b64encode(blob).decode("ascii")
+    step = 60000
+    parts = [b64[i:i + step] for i in range(0, len(b64), step)]
+    say(f"- {len(blob):,} bytes gzipped, {len(parts)} NAPICDATA log lines")
+    for i, chunk in enumerate(parts):
+        print(f"NAPICDATA {i} {len(parts)} {chunk}", flush=True)
+    say()
+
+
 # --------------------------------------------------------------- Part C ----
 def part_c():
     say("## Part C -- OpenDOSM income and population")
@@ -666,7 +717,7 @@ def main():
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h):
         if part.__name__[-1] not in only:
             continue
         try:
