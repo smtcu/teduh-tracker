@@ -393,6 +393,26 @@ def part_e():
                     say(f"  - call {m} `{u[:200]}` -> {st}")
         say()
 
+        say("### The Tableau dashboard behind it: can its data be downloaded?")
+        tab = "https://public.tableau.com"
+        wb_name = "NewPublishOpenDataMei2024"
+        for frame in pg.frames:
+            if "tableau.com" in frame.url:
+                try:
+                    frame.wait_for_timeout(8000)
+                    say(f"- dashboard text: {frame.inner_text('body')[:1500].replace(chr(10), ' | ')}")
+                except Exception as e:
+                    say(f"- could not read the dashboard: {e}")
+        for path in (f"/profile/api/workbook/{wb_name}",
+                     f"/views/{wb_name}/Dashboard1.csv",
+                     f"/workbooks/{wb_name}.twb"):
+            st, ct, body, secs = get(tab + path, accept="*/*")
+            say(f"- `{path}` -> **{st}**, {len(body):,} chars, {ct}")
+            if st == 200:
+                say(f"  - starts: `{body[:600].replace(chr(10), ' / ')}`")
+            time.sleep(3)
+        say()
+
         say("### Q3 2026 transaction tables for our states")
         found = []
         for pid in range(3820, 3872):
@@ -401,7 +421,8 @@ def part_e():
                         wait_until="domcontentloaded", timeout=45000)
                 pg.wait_for_timeout(1500)
                 title = pg.inner_text("body")
-                m = re.search(r"Detail Penerbitan\s*\|?\s*([^\n|]+)", title.replace("\n", "|"))
+                # The text runs "Detail Penerbitan |  | Jadual ..." (run of 8 Dec).
+                m = re.search(r"Detail Penerbitan[\s|]*([^|]+)", title.replace("\n", "|"))
                 t = (m.group(1).strip() if m else "")[:90]
             except Exception as e:
                 t = f"(failed {type(e).__name__})"
