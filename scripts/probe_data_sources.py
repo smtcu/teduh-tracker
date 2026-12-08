@@ -236,11 +236,41 @@ def part_b():
                 pass
             boring = ("google", "jpphbot", "announcement", "latest-archives",
                       "/location", "/contact/")
+            if "data-transaksi" in url:
+                say("- whole page text: " + pg.inner_text("body")[:2500].replace("\n", " | "))
+                for t, h in pg.eval_on_selector_all(
+                        "a[href]", "els => els.map(e => [e.innerText.trim(), e.href])")[40:120]:
+                    say(f"  - link {t[:60]!r} -> {h}")
+            for t, h in (files if "detail-penerbitan" in url else []):
+                if h.lower().endswith(".xlsx") and "Malaysia" in h:
+                    xlsx_peek(h)
             for method, u, st, size, ct in [c for c in calls
                                             if not any(w in c[1] for w in boring)][:20]:
                 say(f"- data call {method} `{u[:200]}` -> **{st}**, {size:,} bytes, {ct}")
             say()
         b.close()
+
+
+def xlsx_peek(url):
+    """Sheet names and the first rows of a NAPIC transaction table."""
+    try:
+        import io
+        import openpyxl
+        req = Request(url.replace(" ", "%20"), headers={"User-Agent": UA})
+        data = urlopen(req, timeout=120).read()
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        say(f"- **Excel opened**: {len(data):,} bytes, sheets {wb.sheetnames[:30]}")
+        for ws in wb.worksheets[:3]:
+            say(f"  - sheet {ws.title!r}:")
+            for row in ws.iter_rows(max_row=14, values_only=True):
+                cells = [str(c)[:30] for c in row[:10] if c not in (None, "")]
+                if cells:
+                    say(f"    - {cells}")
+        hits = [ws.title for ws in wb.worksheets
+                if any(w in ws.title.lower() for w in ("johor", "selangor", "kuala", "putra"))]
+        say(f"- sheets for our states: {hits}")
+    except Exception as e:
+        say(f"- could not open the Excel: {type(e).__name__}: {e}")
 
 
 # --------------------------------------------------------------- Part C ----

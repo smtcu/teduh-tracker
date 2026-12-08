@@ -36,7 +36,7 @@ jobs:
           python-version: "3.11"
       - name: Install a browser
         run: |
-          pip install playwright==1.47.0
+          pip install playwright==1.47.0 openpyxl
           python -m playwright install --with-deps chromium
       - name: Probe (report only)
         run: |
