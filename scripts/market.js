@@ -206,6 +206,7 @@ const MK = (() => {
   const SHORT = { 'Kuala Lumpur': 'KL', 'Putrajaya': 'Putrajaya' };
   const band = r => r === null ? '' : r <= 3 ? 'ib1' : r <= 4 ? 'ib2' : r <= 5 ? 'ib3' : 'ib4';
   const r1 = r => r === null ? '–' : r.toFixed(1);
+  const BANDN = { ib1: 'Affordable', ib2: 'Moderately unaffordable', ib3: 'Seriously unaffordable', ib4: 'Severely unaffordable' };
   function distOf(area) {                       // the DOSM district an area sits in; null = the whole state
     const [st, a] = area.split('|');
     if (st === 'Kuala Lumpur' || st === 'Putrajaya') return st + '|' + st;
@@ -254,11 +255,15 @@ const MK = (() => {
     kk('Absolute poverty', now.poverty !== undefined ? now.poverty + '%' : '–', 'of households');
     [['all', 'Price ÷ income, all homes'], ['high', 'High-rise'], ['landed', 'Landed']].forEach(([b, t]) => {
       const pr = priceOf(dk, st, b), r = ratio(pr, now.median);
-      kk(t, r1(r), pr ? 'RM ' + km(pr[1]) + ' typical · ' + nf(pr[0]) + ' sales' + (pr[0] < 20 ? ' (too few)' : '') : 'no sales', band(r));
+      kk(t, r === null ? '–' : r1(r) + '×', !pr ? 'no sales'
+        : r === null ? 'RM ' + km(pr[1]) + ' typical · ' + nf(pr[0]) + ' sales' + (pr[0] < 20 ? ' (too few)' : '')
+        : b !== 'all' ? BANDN[band(r)] + ' · RM ' + km(pr[1]) + ' typical · ' + nf(pr[0]) + ' sales'
+        : BANDN[band(r)] + ': the typical home (RM ' + km(pr[1]) + ') costs ' + r1(r) + ' years of the median household’s whole income (RM '
+          + nf(now.median * 12) + ' a year) · ' + nf(pr[0]) + ' sales', band(r));
     });
     box.appendChild(k);
     const bl = el('div', 'mkbands');
-    [['ib1', '3.0 or under: affordable'], ['ib2', '3.1–4.0: moderately unaffordable'], ['ib3', '4.1–5.0: seriously'], ['ib4', 'over 5.0: severely unaffordable']]
+    [['ib1', '3.0 or under: affordable'], ['ib2', '3.1–4.0: moderately unaffordable'], ['ib3', '4.1–5.0: seriously unaffordable'], ['ib4', 'over 5.0: severely unaffordable']]
       .forEach(([c, t]) => bl.appendChild(el('span', c, t)));
     box.appendChild(bl);
     box.appendChild(el('p', 'note', 'Typical home price (NAPIC median) ÷ a year’s median household income (DOSM, × 12). Bands: the median multiple (Demographia), also used for Malaysia by Khazanah Research Institute. A ratio needs at least 20 sales.'));
@@ -289,7 +294,7 @@ const MK = (() => {
       r.appendChild(el('td', '', o.inc ? nf(o.inc) + (o.sl ? '*' : '') : '–'));
       const c = el('td', 'hidem'); c.appendChild(chg(o.ch ? 1 : null, o.ch)); r.appendChild(c);
       r.appendChild(el('td', 'hidem', o.p_all ? nf(o.p_all) : '–'));
-      ['all', 'high', 'landed'].forEach(b => r.appendChild(el('td', band(o['r_' + b]), r1(o['r_' + b]))));
+      ['all', 'high', 'landed'].forEach(b => { const c = el('td', band(o['r_' + b]), r1(o['r_' + b])); if (o['r_' + b] !== null) c.title = BANDN[band(o['r_' + b])]; r.appendChild(c); });
       r.appendChild(el('td', o.n_all < 20 ? 'thin hidem' : 'hidem', nf(o.n_all)));
       r.onclick = () => {
         const [s2, d2] = o.key.split('|');

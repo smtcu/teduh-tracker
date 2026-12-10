@@ -753,6 +753,9 @@ select{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background
 .alab div{transform:translate(-50%,-50%);display:inline-block;background:rgba(255,255,255,.88);border-radius:6px;padding:1px 6px;font-size:11px;line-height:1.25;text-align:center;white-space:nowrap;color:#1d2430;box-shadow:0 1px 2px rgba(0,0,0,.15);pointer-events:none}
 .alab div b{font-size:12px}
 .alab div small{display:block;color:#5d6676;font-size:10px}
+.kp div.w{grid-column:1/-1}
+.kp div.w small+small{margin-top:3px}
+.kp .band{font-size:12px;vertical-align:2px;margin-left:4px}
 .grp{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .grp th{text-align:left;font-size:11px;font-weight:600;color:var(--mute);padding:5px 8px;border-bottom:1px solid var(--line)}
 .grp td{padding:5px 8px;border-bottom:1px solid #eef1f5}
@@ -1330,7 +1333,7 @@ function alist() {
     const li = el('li', S.area === a.key ? 'sel' : '');
     li.innerHTML = `<span class="dt" style="background:${c};border:1px solid #9aa3af"></span><div><div class="nm">${a.label}</div>
       <div class="sub">${a.mukim ? (a.state === 'Johor' ? 'Mukim, Johor Bahru' : 'Mukim, KL') : 'District, ' + a.state} · ${f.n ? fmt(f.n) + ' sales' : 'no sales'}</div>
-      <div class="sub">${rm(f.price)}${f.psf ? ' · RM ' + fmt(f.psf) + ' psf' : ''} · income ${f.income ? 'RM ' + fmt(f.income) : '–'}${f.ratio ? ` · <span class="band b${bandOf(f.ratio) + 1}">${f.ratio.toFixed(1)}×</span>` : ''} · ${fmt(f.projects)} of yours</div></div>
+      <div class="sub">${rm(f.price)}${f.psf ? ' · RM ' + fmt(f.psf) + ' psf' : ''} · income ${f.income ? 'RM ' + fmt(f.income) : '–'}${f.ratio ? ` · <span class="band b${bandOf(f.ratio) + 1}" title="${BAND4[bandOf(f.ratio)][1]}">${f.ratio.toFixed(1)}× ${BAND4[bandOf(f.ratio)][1].split(' ')[0].toLowerCase()}</span>` : ''} · ${fmt(f.projects)} of yours</div></div>
       <div class="fig"><b>${big}</b></div>`;
     li.onclick = () => pickArea(a.key);
     ul.append(li);
@@ -1458,20 +1461,28 @@ function distPanel() {
   const s = b => ((((D.stats[a.key] || {})[b] || {}).per) || {})[S.per];
   const y = incYear(), inc = (D.income[a.dist] || {})[y];
   const per = D.periods.find(p => p[0] === S.per)[1];
-  const cell = (t, v, sub) => `<div><small>${t}</small><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  const ratio = b => { const x = s(b); if (!x || !inc || x.n < 20) return '–'; const r = x.p / (inc.median * 12); return `${r.toFixed(1)}× <span class="band b${bandOf(r) + 1}">${BAND4[bandOf(r)][1].split(' ')[0]}</span>`; };
+  const cell = (t, v, sub, w) => `<div${w ? ' class="w"' : ''}><small>${t}</small><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  /* Price ÷ income in words: the band named in full and what the number means. */
+  const ratioOf = b => { const x = s(b); return !x || !inc || x.n < 20 ? null : {r: x.p / (inc.median * 12), p: x.p}; };
+  const bandName = r => BAND4[bandOf(r)][1];
+  const rt = o => o ? o.r.toFixed(1) + '×' : '–';
+  const ra = ratioOf('all'), rh = ratioOf('high'), rl = ratioOf('landed');
+  const ratioCell = `<div class="w"><small>Price ÷ a year's income</small><b>${ra ? rt(ra) + `<span class="band b${bandOf(ra.r) + 1}">${bandName(ra.r)}</span>` : '–'}</b>
+    <small>${ra ? `The typical home sold here (${rm(ra.p)}) costs ${ra.r.toFixed(1)} years of the typical household's whole income (RM ${fmt(inc.median * 12)} a year).` : 'Needs at least 20 sales and an income figure.'}</small>
+    <small>High-rise ${rt(rh)}${rh ? ', ' + bandName(rh.r).toLowerCase() : ''} · landed ${rt(rl)}${rl ? ', ' + bandName(rl.r).toLowerCase() : ''}${!rh || !rl ? ' (– = under 20 sales)' : ''}</small>
+    <small>Scale: 3 or less affordable · 3.1–4 moderately · 4.1–5 seriously · over 5 severely unaffordable</small></div>`;
   const ps = view();
   const since = () => { const y0 = D.incomeYears[0], i0 = (D.income[a.dist] || {})[y0]; if (!inc || !i0 || y === y0) return '';
     const c = (inc.median / i0.median - 1) * 100; return ` · ${c >= 0 ? '+' : ''}${c.toFixed(0)}% since ${y0}`; };
   box.innerHTML = `<h3><span class="grow">${a.mukim ? 'Mukim' : 'District'} · ${a.state}</span><a href="#" id="dx">Close</a></h3><h2>${a.label}</h2>
     <div class="kp">${cell('Typical high-rise sale', s('high') ? rm(s('high').p) : '–', s('high') ? `RM ${fmt(s('high').psf)} psf · ${fmt(s('high').n)} sales` : 'no sales')}
     ${cell('Typical landed sale', s('landed') ? rm(s('landed').p) : '–', s('landed') ? `RM ${fmt(s('landed').psf)} psf · ${fmt(s('landed').n)} sales` : 'no sales')}
+    ${ratioCell}
     ${cell('Median household income', inc ? 'RM ' + fmt(inc.median) : '–', inc ? `a month · ${y} survey${a.mukim ? ', ' + a.dist.split('|')[1] + ' district' : ''}${inc.state_level ? ', state figure' : ''}${since()}` : '')}
-    ${cell('Price ÷ a year\'s income', ratio('all'), `high-rise ${ratio('high').split(' ')[0]} · landed ${ratio('landed').split(' ')[0]}`)}
     ${cell('Household spending', inc && inc.spend ? 'RM ' + fmt(inc.spend) : '–', inc && inc.spend ? 'a month, mean · ' + y + ' survey' : 'not in the ' + y + ' survey')}
     ${cell('Households in poverty', inc && inc.poverty != null ? inc.poverty.toFixed(1) + '%' : '–', inc && inc.poverty != null ? 'below the poverty line · ' + y : '')}
     ${cell('Middle half of sales', s(S.b) ? rm(s(S.b).p25) + ' – ' + rm(s(S.b).p75) : '–', s(S.b) ? `${({all: 'all homes', high: 'high-rise', landed: 'landed'})[S.b]} · ${fmt(s(S.b).n)} sales` : 'no sales')}
-    ${cell('Your projects here', fmt(ps.length), `${fmt(ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0))} unsold · ${fmt(ps.reduce((t, p) => t + Math.max(0, p.wNew), 0))} sold this week`)}</div>
+    ${cell('Your projects here', fmt(ps.length), `${fmt(ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0))} unsold · ${fmt(ps.reduce((t, p) => t + Math.max(0, p.wNew), 0))} sold this week`, true)}</div>
     ${groupsTable(a, inc, y)}
     <p class="note">${per}. <a href="#" onclick="return false" title="Opens the Market page on this area">Full figures on the Market page →</a></p>`;
   $('#dx').onclick = e => { e.preventDefault(); pickArea(null); };
