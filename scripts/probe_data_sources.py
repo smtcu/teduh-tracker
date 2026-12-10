@@ -34,6 +34,7 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
   Part O  (map draft) geoBoundaries district and mukim shapes, and TEDUH's
           location for the first code of every tracked project.
   Part P  (map draft) base map: OpenStreetMap tile policy, OpenFreeMap.
+  Part Q  (map draft) the draft opened in a browser, screenshots in the log.
   Part I  (follow-up) OpenDOSM household income, poverty and spending for
           the four states, into the log, for the income draft.
 
@@ -1174,13 +1175,48 @@ def part_p():
     say()
 
 
+# --------------------------------------------------------------- Part Q ----
+def part_q():
+    """Opens drafts/map-draft.html as a file (as the app's preview does) in
+    a real browser with the network open, and puts screenshots into the
+    log as MAPSHOT lines: does OpenFreeMap's street map draw?"""
+    import base64, os
+    from playwright.sync_api import sync_playwright
+    say("## Part Q -- the map draft in a browser, street map on")
+    url = "file://" + os.path.abspath("drafts/map-draft.html")
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(args=["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"])
+        for name, vp, area in (("desk-all", (1280, 820), None), ("desk-kl", (1280, 820), "Kuala Lumpur|Setapak"),
+                               ("desk-jb", (1280, 820), "Johor|Johor Bahru · Tebrau"), ("phone-kl", (390, 844), "Kuala Lumpur|Setapak")):
+            pg = b.new_page(viewport={"width": vp[0], "height": vp[1]}, device_scale_factor=1)
+            logs, fails = [], []
+            pg.on("console", lambda m: logs.append(f"{m.type}: {m.text[:200]}"))
+            pg.on("pageerror", lambda e: logs.append(f"pageerror: {e}"))
+            pg.on("requestfailed", lambda r: fails.append(f"{r.url[:100]} {r.failure}"))
+            pg.goto(url)
+            pg.wait_for_timeout(2500)
+            if area:
+                pg.evaluate("k => pickArea(k)", area)
+            pg.wait_for_timeout(9000)
+            info = pg.evaluate("() => ({tag: document.querySelector('#maptag').innerText, attr: (document.querySelector('.leaflet-control-attribution')||{}).innerText, canvas: document.querySelectorAll('.maplibregl-canvas, canvas').length})")
+            say(f"- {name}: {info}; console {logs[:8]}; failed requests {fails[:6]}")
+            png = pg.screenshot()
+            b64 = base64.b64encode(png).decode()
+            parts = [b64[i:i + 60000] for i in range(0, len(b64), 60000)]
+            for i, c in enumerate(parts):
+                print(f"MAPSHOT {name} {i} {len(parts)} {c}", flush=True)
+            pg.close()
+        b.close()
+    say()
+
+
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q):
         if part.__name__[-1] not in only:
             continue
         try:
