@@ -31,6 +31,8 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
 
   Part H  (follow-up) NAPIC's home sales for KL, Selangor, Putrajaya and
           Johor, gzipped into the log, for the NAPIC draft page.
+  Part O  (map draft) geoBoundaries district and mukim shapes, and TEDUH's
+          location for the first code of every tracked project.
   Part I  (follow-up) OpenDOSM household income, poverty and spending for
           the four states, into the log, for the income draft.
 
@@ -1045,13 +1047,94 @@ def part_n():
     say()
 
 
+# --------------------------------------------------------------- Part O ----
+GB_API = "https://www.geoboundaries.org/api/current/gbOpen/MYS/{}/"
+KL_JB_BOXES = [(101.55, 2.95, 101.80, 3.30), (103.40, 1.25, 104.10, 1.75)]
+
+
+def o_blob(tag, obj):
+    import base64, gzip
+    blob = gzip.compress(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode())
+    b64 = base64.b64encode(blob).decode("ascii")
+    step = 60000
+    chunks = [b64[i:i + step] for i in range(0, len(b64), step)]
+    say(f"- {tag}: {len(blob):,} bytes gzipped, {len(chunks)} log lines")
+    for i, c in enumerate(chunks):
+        print(f"{tag} {i} {len(chunks)} {c}", flush=True)
+
+
+def o_in_boxes(geom):
+    def pts(c):
+        if c and isinstance(c[0], (int, float)):
+            yield c
+        else:
+            for x in c:
+                yield from pts(x)
+    return any(b[0] <= x <= b[2] and b[1] <= y <= b[3]
+               for x, y in pts(geom["coordinates"]) for b in KL_JB_BOXES)
+
+
+def part_o():
+    """Map draft: district (ADM2) and mukim (ADM3, KL and JB only) shapes
+    from geoBoundaries with their source and licence, then TEDUH's lat/lng
+    for the first code of every coded projects.csv row. MAPGEO / MAPPINS
+    log lines (gzipped)."""
+    import csv
+    say("## Part O -- boundaries and project locations for the map draft")
+    geo = {}
+    for lvl in ("ADM1", "ADM2", "ADM3"):
+        st, _, body, _ = get(GB_API.format(lvl))
+        if st != 200:
+            say(f"- geoBoundaries {lvl} -> {st} {body[:200]}")
+            continue
+        meta = json.loads(body)
+        keep = {k: meta.get(k) for k in ("boundarySource", "boundaryLicense", "licenseDetail", "licenseSource",
+                                          "boundaryYearRepresented", "sourceDataUpdateDate", "admUnitCount")}
+        say(f"- geoBoundaries {lvl}: {short(keep, 600)}")
+        url = meta.get("simplifiedGeometryGeoJSON") or meta.get("gjDownloadURL")
+        st2, _, gj, _ = get(url, accept="*/*", timeout=120)
+        if st2 != 200:
+            say(f"  - download {url} -> {st2}")
+            continue
+        feats = json.loads(gj).get("features", [])
+        if lvl == "ADM3":
+            feats = [f for f in feats if o_in_boxes(f["geometry"])]
+        say(f"  - {len(feats)} shapes kept: {sorted(f['properties'].get('shapeName', '') for f in feats)[:80]}")
+        geo[lvl] = {"meta": keep, "features": feats}
+    o_blob("MAPGEO", geo)
+
+    rows = list(csv.DictReader(open("projects.csv", encoding="utf-8")))
+    codes = sorted({r["code"].split(",")[0].strip() for r in rows if r["code"].strip()})
+    pins, fails, t0 = {}, 0, time.time()
+    for i, code in enumerate(codes):
+        if time.time() - t0 > 30 * 60:
+            say(f"- stopped at {i} of {len(codes)} (time)")
+            break
+        st, _, body, _ = get(f"{TEDUH}/api/projek-swasta/{code}", timeout=40)
+        if st == 200:
+            js = json.loads(body)
+            pins[code] = [js.get("lat"), js.get("lng"), js.get("lokasi"),
+                          js.get("daerah") or (js.get("daerah_projek") if isinstance(js.get("daerah_projek"), str) else None),
+                          js.get("negeri") if isinstance(js.get("negeri"), str) else None]
+        else:
+            fails += 1
+            pins[code] = None
+            if st == 429:
+                time.sleep(30)
+        time.sleep(1.5)
+    got = sum(1 for v in pins.values() if v and v[0] and v[1])
+    say(f"- TEDUH: {len(pins)} codes asked, {got} with a location, {fails} failed")
+    o_blob("MAPPINS", pins)
+    say()
+
+
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o):
         if part.__name__[-1] not in only:
             continue
         try:
