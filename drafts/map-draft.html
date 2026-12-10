@@ -1167,13 +1167,13 @@ const valText = x => x == null || x.v == null ? 'not enough sales' : S.shade ===
 const map = L.map('map', {zoomControl: true, preferCanvas: true}).setView([3.0, 102.4], 8);
 /* Street map: OpenFreeMap (free, commercial use allowed, no key), Positron style.
    OpenStreetMap's own tile server refused the draft preview, so it is not used. */
-const ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> · Areas: geoBoundaries';
+const ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+map.attributionControl.addAttribution('Areas: <a href="https://www.geoboundaries.org" target="_blank">geoBoundaries</a>');
 let base = null, baseErr = '';
 function setBase(on) {
-  S.streets = on;
+  S.streets = on; if (typeof restyle === 'function' && areaLayer) restyle();
   if (base) { map.removeLayer(base); base = null; }
-  map.attributionControl.removeAttribution('Areas: geoBoundaries');
-  if (!on) { map.attributionControl.addAttribution('Areas: geoBoundaries'); return; }
+  if (!on) return;
   try {
     base = L.maplibreGL({style: 'https://tiles.openfreemap.org/styles/positron', attribution: ATTR, interactive: false}).addTo(map);
     const ml = base.getMaplibreMap && base.getMaplibreMap();
@@ -1197,7 +1197,7 @@ function restyle() {
   areaLayer.eachLayer(l => {
     const a = D.areas.find(x => x.key === l.feature.properties.key);
     const x = areaVal(a), c = colourOf(x), on = S.area === a.key;
-    l.setStyle({fillColor: c || '#ffffff', fillOpacity: !S.fill ? 0 : c ? (x.n < 20 ? .18 : .5) : .12,
+    l.setStyle({fillColor: c || '#ffffff', fillOpacity: !S.fill ? 0 : c ? (x.n < 20 ? .15 : (S.streets ? .4 : .55)) : .1,
                 weight: on ? 3 : 1, color: on ? '#111827' : '#6b7280', dashArray: c ? null : '3 3'});
     if (on) l.bringToFront();
   });
@@ -1241,7 +1241,7 @@ function pickArea(k, fromMap) {
   S.area = k; S.shown = 60;
   if (k && !fromMap && shapes[k]) map.fitBounds(shapes[k].getBounds(), {padding: [20, 20]});
   restyle(); drawPins(); render();
-  if (k && innerWidth <= 760) sheet(2);
+  if (k && innerWidth <= 760) sheet(1);
 }
 function render() { distPanel(); count(); layers(); filters(); list(); nomap(); tag(); hash(); }
 function count() {
