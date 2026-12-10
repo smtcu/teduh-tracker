@@ -35,6 +35,10 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
           location for the first code of every tracked project.
   Part P  (map draft) base map: OpenStreetMap tile policy, OpenFreeMap.
   Part Q  (map draft) the draft opened in a browser, screenshots in the log.
+  Part S  (map) rail lines: the official GTFS timetables on data.gov.my for
+          Rapid KL rail and KTM -- lines, colours, track shapes, stations --
+          and OpenStreetMap's railways under construction (Klang Valley,
+          Johor Bahru). RAILDATA log line: the feeds, gzipped.
   Part R  DOSM income by percentile, for B40 / M40 / T20.
   Part I  (follow-up) OpenDOSM household income, poverty and spending for
           the four states, into the log, for the income draft.
@@ -1234,13 +1238,84 @@ def part_r():
     say()
 
 
+# --------------------------------------------------------------- Part S ----
+GTFS = {"rapid-rail-kl": "https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl",
+        "ktmb": "https://api.data.gov.my/gtfs-static/ktmb"}
+OVERPASS = "https://overpass-api.de/api/interpreter"
+RAIL_BOXES = {"Klang Valley": (2.75, 101.30, 3.35, 101.90), "Johor Bahru": (1.25, 103.40, 1.80, 104.10)}
+
+
+def part_s():
+    """Map: can we draw LRT / MRT / KTM lines and stations ourselves?"""
+    import base64, csv, gzip, io, zipfile
+    say("## Part S -- rail lines for the map")
+    keep = {}
+    for name, url in GTFS.items():
+        t = time.time()
+        try:
+            with urlopen(Request(url, headers={"User-Agent": UA}), timeout=120) as r:
+                raw, ctype = r.read(), r.headers.get("Content-Type", "?")
+        except Exception as e:
+            say(f"- `{name}` -> {type(e).__name__}: {e}")
+            continue
+        say(f"### {name}: {len(raw):,} bytes, {ctype}, {time.time() - t:.1f}s")
+        try:
+            z = zipfile.ZipFile(io.BytesIO(raw))
+        except Exception as e:
+            say(f"- not a zip: {e}; starts `{raw[:200]!r}`")
+            continue
+        tables = {}
+        for info in z.infolist():
+            rows = list(csv.DictReader(io.StringIO(z.read(info).decode("utf-8-sig", "replace"))))
+            tables[info.filename] = rows
+            say(f"- `{info.filename}`: {len(rows):,} rows; columns {list(rows[0]) if rows else []}")
+        for f in ("agency.txt", "feed_info.txt"):
+            for r in tables.get(f, [])[:3]:
+                say(f"  - {f}: `{json.dumps(r, ensure_ascii=False)}`")
+        trips = tables.get("trips.txt", [])
+        shapes = collections.Counter(r.get("shape_id") for r in tables.get("shapes.txt", []))
+        for r in tables.get("routes.txt", []):
+            used = sorted({x.get("shape_id") for x in trips if x.get("route_id") == r.get("route_id")} - {None, ""})
+            say(f"- route `{r.get('route_id')}` {r.get('route_short_name')!r} {r.get('route_long_name')!r} "
+                f"type {r.get('route_type')} colour {r.get('route_color')!r}; "
+                f"{len(used)} shapes ({', '.join(f'{u}: {shapes.get(u, 0)} pts' for u in used[:4])})")
+        stops = tables.get("stops.txt", [])
+        say(f"- stations: {len(stops)}; e.g. " + "; ".join(f"{r.get('stop_name')} ({r.get('stop_lat')}, {r.get('stop_lon')})" for r in stops[:5]))
+        keep[name] = {k: tables.get(k, []) for k in ("agency.txt", "feed_info.txt", "routes.txt", "stops.txt", "shapes.txt")}
+        keep[name]["trips"] = sorted({(x.get("route_id"), x.get("direction_id"), x.get("shape_id")) for x in trips})
+        say()
+    for area, (s_, w, n, e) in RAIL_BOXES.items():
+        q = f'[out:json][timeout:90];way["railway"="construction"]({s_},{w},{n},{e});out tags geom;'
+        st, _, body, secs = get(OVERPASS + "?data=" + quote(q), timeout=120)
+        if st != 200:
+            say(f"- OpenStreetMap, {area}, under construction -> {st} {body[:200]}")
+            continue
+        ways = json.loads(body).get("elements", [])
+        km = collections.Counter()
+        for w_ in ways:
+            g = w_.get("geometry") or []
+            d = sum(math.hypot((b["lat"] - a["lat"]) * 111.0, (b["lon"] - a["lon"]) * 111.0 * math.cos(math.radians(a["lat"])))
+                    for a, b in zip(g, g[1:]))
+            tg = w_.get("tags", {})
+            km[(tg.get("construction", "?"), tg.get("name") or tg.get("ref") or "(no name)")] += d
+        say(f"- OpenStreetMap, {area}: {len(ways)} railway ways under construction ({secs:.1f}s)")
+        for (kind, nm), d in km.most_common(15):
+            say(f"  - {kind}: {nm} -- {d:.1f} km")
+        keep["osm-construction-" + area] = ways
+        time.sleep(2)
+    blob = base64.b64encode(gzip.compress(json.dumps(keep, ensure_ascii=False, separators=(",", ":")).encode())).decode()
+    print("RAILDATA " + blob, flush=True)
+    say(f"- RAILDATA log line: {len(blob):,} characters")
+    say()
+
+
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q, part_r):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q, part_r, part_s):
         if part.__name__[-1] not in only:
             continue
         try:
