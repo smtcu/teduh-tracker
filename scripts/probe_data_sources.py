@@ -33,6 +33,7 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
           Johor, gzipped into the log, for the NAPIC draft page.
   Part O  (map draft) geoBoundaries district and mukim shapes, and TEDUH's
           location for the first code of every tracked project.
+  Part P  (map draft) base map: OpenStreetMap tile policy, OpenFreeMap.
   Part I  (follow-up) OpenDOSM household income, poverty and spending for
           the four states, into the log, for the income draft.
 
@@ -1128,13 +1129,58 @@ def part_o():
     say()
 
 
+# --------------------------------------------------------------- Part P ----
+def part_p():
+    """Base map for the map draft: OpenStreetMap's tile server with and
+    without a Referer, OpenFreeMap's terms and its tiles (CORS, no key)."""
+    import html as H
+    say("## Part P -- base map: OpenStreetMap tiles and OpenFreeMap")
+    tile = "https://tile.openstreetmap.org/8/202/126.png"
+    for ref in (None, "https://teduh.example.com/"):
+        h = {"User-Agent": UA}
+        if ref:
+            h["Referer"] = ref
+        try:
+            with urlopen(Request(tile, headers=h), timeout=30) as r:
+                say(f"- OSM tile, Referer {ref}: {r.status} {r.headers.get('Content-Type')} {len(r.read())} bytes")
+        except HTTPError as e:
+            say(f"- OSM tile, Referer {ref}: {e.code} {e.read()[:200]!r}")
+        except Exception as e:
+            say(f"- OSM tile, Referer {ref}: {type(e).__name__}: {e}")
+    for u in ("https://openfreemap.org/", "https://openfreemap.org/tos/", "https://openfreemap.org/quick_start/"):
+        st, ct, body, _ = get(u, accept="text/html")
+        text = re.sub(r"\s+", " ", H.unescape(re.sub(r"(?s)<(script|style).*?</\1>|<[^>]+>", " ", body)))
+        say(f"- `{u}` -> {st}, {len(text)} chars")
+        say("  > " + text[:3500])
+    for u in ("https://tiles.openfreemap.org/styles/liberty", "https://tiles.openfreemap.org/styles/positron"):
+        req = Request(u, headers={"User-Agent": UA, "Origin": "null"})
+        try:
+            with urlopen(req, timeout=30) as r:
+                js = json.loads(r.read())
+                say(f"- `{u}` -> {r.status}, CORS {r.headers.get('Access-Control-Allow-Origin')}, sources {list(js.get('sources', {}))}, {len(js.get('layers', []))} layers")
+                src = next(iter(js.get("sources", {}).values()), {})
+                tj = src.get("url")
+                if tj:
+                    with urlopen(Request(tj, headers={"User-Agent": UA, "Origin": "null"}), timeout=30) as r2:
+                        t = json.loads(r2.read())
+                        say(f"  - tilejson {tj}: tiles {t.get('tiles')}, attribution {t.get('attribution')!r}, CORS {r2.headers.get('Access-Control-Allow-Origin')}")
+                        tu = t.get("tiles", [""])[0].replace("{z}", "8").replace("{x}", "202").replace("{y}", "126")
+                        with urlopen(Request(tu, headers={"User-Agent": UA, "Origin": "null"}), timeout=30) as r3:
+                            say(f"  - tile {tu}: {r3.status} {r3.headers.get('Content-Type')} {len(r3.read())} bytes, CORS {r3.headers.get('Access-Control-Allow-Origin')}")
+        except HTTPError as e:
+            say(f"- `{u}` -> {e.code}")
+        except Exception as e:
+            say(f"- `{u}` -> {type(e).__name__}: {e}")
+    say()
+
+
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p):
         if part.__name__[-1] not in only:
             continue
         try:
