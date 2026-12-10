@@ -22,7 +22,11 @@
      estimated. Her calls, 10 Dec 2026, in place of the "typical price / a
      year's income" ratio shown from 8 Dec. Income is the newest
      survey not after the period picked. No parliament seats (her call):
-     NAPIC sales cannot be placed in a seat. */
+     NAPIC sales cannot be placed in a seat.
+   - her call, 10 Dec 2026: the area can also be picked on a map (plain
+     outlines from the Map page's docs/map-areas.json, loaded through
+     MAP.outlines() so they come down once). The list stays; the map follows it.
+     Klang Valley | Johor only moves the map. */
 const MK = (() => {
   const $id = id => document.getElementById(id);
   const km = n => n === null || n === undefined ? '–' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'm' : Math.round(n / 1000) + 'k';
@@ -73,6 +77,7 @@ const MK = (() => {
     body.appendChild(mine());
     body.appendChild(el('h3', '', 'Prices by area'));
     const ctl = el('div'); ctl.id = 'mkctl'; body.appendChild(ctl);
+    body.appendChild(pickerBox());
     const k = el('div', 'mkkpis'); k.id = 'mkkpis'; body.appendChild(k);
     body.appendChild(el('h3', '', 'Typical price per sq ft, by quarter'));
     body.appendChild(el('p', 'note', 'Median RM psf of built-up (landed) or unit area (high-rise). Pale bars have fewer than 20 sales: read them loosely.'));
@@ -95,9 +100,79 @@ const MK = (() => {
     const ss = el('div', 'mkscroll'), st = el('table'); st.id = 'mkschemes'; ss.appendChild(st); body.appendChild(ss);
     const mb = el('button', 'mkmore'); mb.id = 'mkmore'; mb.hidden = true; body.appendChild(mb);
     body.appendChild(todo());
-    controls(); figures();
+    controls(); figures(); picker();
   }
-  function figures() { writeHash(); kpis(); chart(); types(); income(); schemes(); }
+  function figures() { writeHash(); kpis(); chart(); types(); income(); schemes(); pickerShow(); }
+
+  /* ---------- the area picker map ---------- */
+  let pm = null, pmLayer = null, pmRegion = null, pmFor = null;
+  // Each region opens on where the projects are (the rest is a zoom out away);
+  // a picked area outside that is always brought into view.
+  const REGIONS = [['kv', 'Klang Valley', ['Kuala Lumpur', 'Selangor', 'Putrajaya'],
+                    k => /^(Kuala Lumpur|Putrajaya)\|/.test(k) || /^Selangor\|(Petaling|Hulu Langat|Gombak|Klang|Sepang)$/.test(k)],
+                   ['jh', 'Johor', ['Johor'], k => /^Johor\|(Johor Bahru · |Kulai$)/.test(k)]];
+  const regionOf = area => (REGIONS.find(r => r[2].includes(area.split('|')[0])) || REGIONS[0])[0];
+  const pickKey = k => k.startsWith('Putrajaya|') ? 'Putrajaya|*' : k;   // Putrajaya is one area
+  function pickerBox() {
+    const box = el('div', 'mkmapbox'); box.id = 'mkmapbox'; box.hidden = true;
+    const top = el('div', 'mkmaptop'); top.id = 'mkmaptop';
+    const m = el('div'); m.id = 'mkmap';
+    box.appendChild(top); box.appendChild(m);
+    return box;
+  }
+  function pmStyle(f) {
+    const k = f.properties.key, on = pickKey(k) === S.area || S.area === k.split('|')[0] + '|*';
+    return on ? { color: '#111827', weight: 2, fillColor: '#2a78d6', fillOpacity: .55 }
+              : { color: '#8a94a3', weight: 1, fillColor: '#dfe6ef', fillOpacity: .75 };
+  }
+  function picker() {
+    if (pm) { pm.remove(); pm = null; }
+    if (typeof MAP === 'undefined' || !MAP.outlines || !DATA.map) return;
+    MAP.outlines().then(A => {
+      const host = $id('mkmap');
+      if (!host || pm || tracker !== 'market') return;
+      $id('mkmapbox').hidden = false;
+      // On a phone one finger keeps scrolling the page; + and - zoom.
+      const touch = matchMedia('(pointer: coarse)').matches;
+      pm = L.map(host, { scrollWheelZoom: false, dragging: !touch, touchZoom: !touch, doubleClickZoom: false,
+                         boxZoom: false, keyboard: false, zoomSnap: .25 });
+      pm.attributionControl.setPrefix(false).addAttribution('Areas: <a href="https://www.geoboundaries.org" target="_blank" rel="noopener">geoBoundaries</a>');
+      pmLayer = L.geoJSON(A.geo, { style: pmStyle, onEachFeature: (f, lyr) => {
+        const k = f.properties.key, [st, a] = k.split('|');
+        lyr.bindTooltip(st === 'Putrajaya' ? 'Putrajaya' : label(st, a), { sticky: !touch, direction: 'top' });
+        lyr.on('click', () => { S.area = pickKey(k); S.show = 30; controls(); figures(); });
+        lyr.on('mouseover', () => lyr.setStyle({ weight: 2.5, color: '#111827' }));
+        lyr.on('mouseout', () => pmLayer.resetStyle(lyr));
+      } }).addTo(pm);
+      pmRegion = pmFor = null; pickerShow();
+    }, () => {});
+  }
+  function fitRegion(withPick) {
+    const [, , , core] = REGIONS.find(r => r[0] === pmRegion);
+    const ls = pmLayer.getLayers().filter(l => core(l.feature.properties.key) || (withPick && pmStyle(l.feature).weight === 2));
+    if (ls.length) pm.fitBounds(L.featureGroup(ls).getBounds(), { padding: [8, 8], animate: false });
+  }
+  function pickerShow() {
+    if (!pm || !pmLayer) return;
+    pmLayer.setStyle(pmStyle);
+    pmLayer.eachLayer(l => { if (pmStyle(l.feature).weight === 2) l.bringToFront(); });
+    const r = regionOf(S.area);
+    if (pmFor !== S.area) {                       // a new pick: show it, unless it is already in view
+      const inView = pmRegion === r && pmLayer.getLayers().filter(l => pmStyle(l.feature).weight === 2)
+        .every(l => pm.getBounds().contains(l.getBounds()));
+      pmFor = S.area;
+      if (!inView) { pmRegion = r; pm.invalidateSize(); fitRegion(true); }
+    }
+    const top = $id('mkmaptop'); top.textContent = '';
+    top.appendChild(el('span', '', 'Or tap an area on the map'));
+    const box = el('div', 'mkchips');
+    REGIONS.forEach(([k, t]) => {
+      const b = el('button', 'mkchip' + (pmRegion === k ? ' on' : ''), t);
+      b.onclick = () => { pmRegion = k; fitRegion(false); pickerShow(); };
+      box.appendChild(b);
+    });
+    top.appendChild(box);
+  }
 
   function controls() {
     const h = $id('mkctl'); h.textContent = '';

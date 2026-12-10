@@ -67,6 +67,10 @@ const MAP = (() => {
   }
   const getJSON = (url, v) => fetch(url + '?v=' + encodeURIComponent(v || ''), { credentials: 'same-origin' })
     .then(r => { if (!r.ok) throw new Error(url + ': ' + r.status); return r.json(); });
+  /* The outlines, fetched once for the Map page and the Market page's picker. */
+  let aP = null;
+  const areasJSON = () => aP || (aP = getJSON('map-areas.json', (DATA.map || {}).av).catch(e => { aP = null; throw e; }));
+  function outlines() { return Promise.all([loadCSS(FILES.leafletCss), loadJS(FILES.leaflet), areasJSON()]).then(r => r[2]); }
   /* The key comes from the sign-in Worker (Cloudflare secret GOOGLE_MAPS_KEY).
      No Worker (a local copy) or no secret: no key, and the free map is used. */
   function keyOf() {
@@ -103,7 +107,7 @@ const MAP = (() => {
       $q('#mpload').hidden = false;
       $q('#mpload').textContent = 'Loading the map…';
       const M = DATA.map || {};
-      ready = Promise.all([loadCSS(FILES.leafletCss), loadJS(FILES.leaflet), getJSON('map.json', M.v), getJSON('map-areas.json', M.av), keyOf()])
+      ready = Promise.all([loadCSS(FILES.leafletCss), loadJS(FILES.leaflet), getJSON('map.json', M.v), areasJSON(), keyOf()])
         .then(([, , d, a, key]) => { D = d; A = a; gmKey = key; show(); build(); })
         .catch(e => { ready = null; $q('#mpload').textContent = 'The map could not load: ' + e.message + '. Try again in a moment.'; throw e; });
     }
@@ -757,5 +761,5 @@ const MAP = (() => {
     if (!map || tracker !== 'map') return;
     fit(); if (innerWidth <= 760) sheet(sheetAt); map.invalidateSize(); labels();
   }
-  return { open, readHash, resize };
+  return { open, readHash, resize, outlines };
 })();

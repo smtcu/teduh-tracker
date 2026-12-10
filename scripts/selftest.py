@@ -834,6 +834,12 @@ if BD:
     if _sh.which("node"):
         ck(_sp.run(["node", "--check", os.path.join(ROOT, "scripts", "map.js")], capture_output=True).returncode == 0,
            "map.js parses")
+    with open(os.path.join(ROOT, "scripts", "map.js"), encoding="utf-8") as fh:
+        mjs = fh.read()
+    with open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8") as fh:
+        kjs = fh.read()
+    ck("MAP.outlines()" in kjs and re.search(r"return \{[^}]*\boutlines\b[^}]*\};", mjs) is not None,
+       "map.js hands the area outlines to the Market page's picker (MAP.outlines)")
 
 print()
 if FAILS:
