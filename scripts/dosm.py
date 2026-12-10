@@ -3,11 +3,19 @@
 
 OpenDOSM's Household Income Survey (HIES) by state and district, for the four
 states the Market page covers: Kuala Lumpur, Selangor, Putrajaya and Johor.
-The Market page shows it next to NAPIC's prices for the same district, as
-"typical home price / a year's household income" with the median-multiple
-bands (Demographia; also used by Khazanah Research Institute for Malaysia):
-3.0 or under affordable, 3.1-4.0 moderately, 4.1-5.0 seriously, over 5.0
-severely unaffordable.
+The Market page shows each area's household income (median and mean),
+spending and poverty, and which B40 / M40 / T20 group its median household
+is in. Her call, 10 Dec 2026: income and group, no "typical price / a
+year's income" ratio (it was on the page from 8 Dec with the median-multiple
+bands, and was taken off).
+
+- B40 / M40 / T20 come from DOSM's income percentiles (hies_state_percentile,
+  hies_malaysia_percentile), which exist by state and for Malaysia only --
+  never by district. B40 = up to the 40th percentile's maximum, M40 = the
+  41st's minimum to the 80th's maximum, T20 = from the 81st's minimum; each
+  group's mean is the mean of its percentiles' means (each percentile is a
+  hundredth of the households). Malaysia 2022: B40 up to RM 5,251, mean
+  RM 3,401, as DOSM publishes.
 
 - Survey years: 2019, 2022, 2024 by district (2020 by state only, not used). The next
   survey is expected every 2-3 years, so `due` asks DOSM once a month and the
@@ -26,6 +34,7 @@ import json
 import os
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,27 +43,68 @@ INCOME = os.path.join(DATA, "dosm_income.json")
 SOURCE = os.path.join(DATA, "dosm_source.json")
 API = "https://api.data.gov.my/data-catalogue"
 UA = "Mozilla/5.0 (compatible; teduh-tracker)"
-SETS = ["hh_income_state", "hh_income_district", "hh_poverty_district", "hies_state", "hies_district"]
+SETS = ["hh_income_state", "hh_income_district", "hh_poverty_district", "hies_state", "hies_district",
+        "hies_state_percentile", "hies_malaysia_percentile"]
+NATIONAL = {"hies_malaysia_percentile"}          # no state column: Malaysia as a whole
+BY_STATE = {"hies_state_percentile"}             # 400 rows per state and year: asked for one state at a time
+LIMIT = 20000
 STATES = {"W.P. Kuala Lumpur": "Kuala Lumpur", "Selangor": "Selangor",
           "W.P. Putrajaya": "Putrajaya", "Johor": "Johor"}
 DISTRICTS = {"Ulu Langat": "Hulu Langat", "Ulu Selangor": "Hulu Selangor",
              "W.P. Kuala Lumpur": "Kuala Lumpur", "W.P. Putrajaya": "Putrajaya"}
 FIRST_YEAR = 2019          # the first year with district figures
-BANDS = [[3.0, "Affordable"], [4.0, "Moderately unaffordable"], [5.0, "Seriously unaffordable"],
-         [None, "Severely unaffordable"]]
+GROUPS = {"b40": (1, 40), "m40": (41, 80), "t20": (81, 100)}
+
+
+def get(ds, state=None):
+    url = f"{API}?id={ds}&limit={LIMIT}"
+    if state:
+        url += "&filter=" + urllib.parse.quote(f"{state}@state")
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        rows = json.load(r)
+    if len(rows) >= LIMIT:            # DOSM cut the reply short: never build on part of it
+        raise RuntimeError(f"{ds}: {len(rows)} rows, the most one request returns -- some may be missing")
+    time.sleep(1)
+    return rows
 
 
 def fetch():
-    """Every row of each dataset in the four states, as DOSM gives them."""
+    """Every row of each dataset in the four states (and Malaysia), as DOSM gives them."""
     out = {}
     for ds in SETS:
-        req = urllib.request.Request(f"{API}?id={ds}&limit=20000", headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            rows = json.load(r)
-        out[ds] = [x for x in rows if x.get("state") in STATES]
+        if ds in NATIONAL:
+            out[ds] = get(ds)
+        elif ds in BY_STATE:
+            out[ds] = [x for st in STATES for x in get(ds, st) if x.get("state") == st]
+        else:
+            out[ds] = [x for x in get(ds) if x.get("state") in STATES]
         if not out[ds]:
             raise RuntimeError(f"{ds}: no rows for the four states")
-        time.sleep(1)
+    return out
+
+
+def groups(raw):
+    """B40 / M40 / T20 a month, by state and for Malaysia:
+    {place: {year: {"b40": {"max", "mean"}, "m40": {"min", "max", "mean"}, "t20": {"min", "mean"}}}}.
+    A year missing any percentile is left out rather than guessed."""
+    cells = {}
+    for ds in ("hies_state_percentile", "hies_malaysia_percentile"):
+        for r in raw.get(ds, []):
+            place = "Malaysia" if ds in NATIONAL else STATES.get(r.get("state"))
+            if not place or int(r["date"][:4]) < FIRST_YEAR or r.get("income") is None:
+                continue
+            cells.setdefault((place, r["date"][:4]), {})[(r["variable"], int(r["percentile"]))] = r["income"]
+    out = {}
+    for (place, y), t in sorted(cells.items()):
+        try:
+            mean = {g: round(sum(t[("mean", p)] for p in range(a, b + 1)) / (b - a + 1)) for g, (a, b) in GROUPS.items()}
+            out.setdefault(place, {})[y] = {
+                "b40": {"max": round(t[("maximum", 40)]), "mean": mean["b40"]},
+                "m40": {"min": round(t[("minimum", 41)]), "max": round(t[("maximum", 80)]), "mean": mean["m40"]},
+                "t20": {"min": round(t[("minimum", 81)]), "mean": mean["t20"]}}
+        except KeyError:
+            continue
     return out
 
 
@@ -106,7 +156,7 @@ def build(raw):
                 cell["state_level"] = True
 
     all_years = sorted({y for v in districts.values() for y in v if "median" in v[y]})
-    return {"years": all_years, "bands": BANDS,
+    return {"years": all_years, "groups": groups(raw),
             "states": {k: dict(sorted(v.items())) for k, v in sorted(states.items())},
             "districts": {k: dict(sorted(v.items())) for k, v in sorted(districts.items())}}
 

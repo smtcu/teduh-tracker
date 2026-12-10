@@ -1142,12 +1142,12 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-market .mkopts a{font-size:13px;font-weight:650;padding:5px 11px;border-radius:10px;border:1px solid var(--border);text-decoration:none;color:var(--ink-2)}
 #sec-market .mkopts a.yes{border-color:var(--blue);color:var(--blue)}
 #sec-market .mkhint{font-size:12px;color:var(--muted)}
-#sec-market .ib1{background:color-mix(in srgb,#199e70 16%,transparent)}
-#sec-market .ib2{background:color-mix(in srgb,#c98500 18%,transparent)}
-#sec-market .ib3{background:color-mix(in srgb,var(--orange) 20%,transparent)}
-#sec-market .ib4{background:color-mix(in srgb,#d0402b 26%,transparent)}
-#sec-market .mkbands{display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;margin:6px 0 8px}
-#sec-market .mkbands span{padding:2px 9px;border-radius:7px}
+#sec-market .mkgp{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:700;line-height:20px;letter-spacing:0;text-transform:none;margin-left:8px;vertical-align:3px}
+#sec-market td .mkgp{margin-left:0;vertical-align:0}
+#sec-market td .mkgp + .sm{margin-left:6px}
+#sec-market .mkgp.b40{background:color-mix(in srgb,var(--orange) 22%,transparent)}
+#sec-market .mkgp.m40{background:color-mix(in srgb,var(--blue) 18%,transparent)}
+#sec-market .mkgp.t20{background:color-mix(in srgb,#199e70 22%,transparent)}
 #sec-market tr.isel td{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--blue) 10%,transparent);font-weight:700}
 #sec-market #mkinc tr[data-k]{cursor:pointer}
 #sec-market #mkinc th{cursor:pointer}

@@ -708,8 +708,19 @@ if DSM:
     ck(kl.get("2024", {}).get("median") == 10802 and kl["2024"].get("state_level"), "dosm: KL's missing 2024 district row takes the state's, marked")
     ck("2020" not in kl, "dosm: 2020 (state only) never fills a district")
     ck(DSM.build(raw) == b, "dosm: the same figures build the same file")
+    # B40 / M40 / T20 from percentiles: Malaysia 2022 as DOSM publishes it (B40 up to RM 5,251, mean RM 3,401).
+    pr = {"hies_malaysia_percentile": [{"date": "2022-01-01", "variable": v, "percentile": p,
+                                        "income": (5251.0 if p == 40 else 5300.0 if p == 41 else 11819.0 if p in (80, 81) else 1000.0 * p) if v != "mean" else (3401.0 if p <= 40 else 7971.0 if p <= 80 else 19054.0)}
+                                       for v in ("minimum", "maximum", "mean", "median") for p in range(1, 101)]}
+    gm = DSM.groups(pr).get("Malaysia", {}).get("2022", {})
+    ck(gm.get("b40") == {"max": 5251, "mean": 3401} and gm.get("m40", {}).get("min") == 5300 and gm.get("t20") == {"min": 11819, "mean": 19054},
+       "dosm: B40 / M40 / T20 bands and averages come out of the percentiles")
+    ck(not DSM.groups({"hies_malaysia_percentile": [r for r in pr["hies_malaysia_percentile"] if (r["variable"], r["percentile"]) != ("mean", 100)]}),
+       "dosm: a year missing a percentile gets no groups, never a guess")
     inc = DSM.load()
     if inc:
+        ck(all(st in inc.get("groups", {}) for st in ("Kuala Lumpur", "Selangor", "Putrajaya", "Johor", "Malaysia")),
+           "dosm_income.json has B40 / M40 / T20 for the four states and Malaysia")
         try:
             with open(os.path.join(ROOT, "data", "napic_market.json"), encoding="utf-8") as fh:
                 nd = json.load(fh).get("districts", inc["districts"])

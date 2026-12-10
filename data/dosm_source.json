@@ -5,7 +5,9 @@
   "hh_income_district",
   "hh_poverty_district",
   "hies_state",
-  "hies_district"
+  "hies_district",
+  "hies_state_percentile",
+  "hies_malaysia_percentile"
  ],
  "read": "2026-12-08",
  "years": [

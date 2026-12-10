@@ -13,18 +13,19 @@
      new-file page (like Resolve), and the push rebuilds the site.
    - DOSM household income (scripts/dosm.py) is a section of this page and
      follows the area picker: KL and Johor Bahru mukims take their district's
-     figure, since DOSM goes no finer. "Typical price / a year's income" uses
-     the median-multiple bands (her call: keep them). Income is the newest
-     survey not after the period picked, so 2024 prices meet 2024 income and
-     the latest quarters say how far apart the two are. No parliament seats
-     (her call): NAPIC sales cannot be placed in a seat. */
+     figure, since DOSM goes no finer. It shows income (median and mean),
+     spending, poverty and the B40 / M40 / T20 group the area's median
+     household is in -- her call, 10 Dec 2026, in place of the "typical
+     price / a year's income" ratio shown from 8 Dec. Income is the newest
+     survey not after the period picked. No parliament seats (her call):
+     NAPIC sales cannot be placed in a seat. */
 const MK = (() => {
   const $id = id => document.getElementById(id);
   const km = n => n === null || n === undefined ? '–' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'm' : Math.round(n / 1000) + 'k';
   const dmy = s => s ? s.slice(0, 10).split('-').reverse().join('.') : '';
   const BK = [['all', 'All homes'], ['high', 'High-rise'], ['landed', 'Landed'], ['low', 'Low-cost']];
   let D = null, loading = false, failed = false;
-  const blank = () => ({ area: 'Kuala Lumpur|*', bk: 'all', per: 'latest', q: '', show: 30, cf: 'all', ct: '', cshow: 10, isort: 'r_all', idir: -1 });
+  const blank = () => ({ area: 'Kuala Lumpur|*', bk: 'all', per: 'latest', q: '', show: 30, cf: 'all', ct: '', cshow: 10, isort: 'inc', idir: -1 });
   let S = blank();
   const label = (st, a) => a === '*' ? 'All of ' + st
     : st === 'Kuala Lumpur' && a !== 'KL City Centre' ? 'Mukim ' + a + ', KL' : a.replace(' · ', ' · Mukim ');
@@ -203,10 +204,20 @@ const MK = (() => {
   }
 
   /* ---------- DOSM household income, for the area picked ---------- */
+  /* The area's income and its B40 / M40 / T20 group (her call, 10 Dec 2026).
+     DOSM publishes the groups by state and for Malaysia only, so an area's
+     group is the band of its own state that its median household falls in;
+     the national group is given beside it. */
   const SHORT = { 'Kuala Lumpur': 'KL', 'Putrajaya': 'Putrajaya' };
-  const band = r => r === null ? '' : r <= 3 ? 'ib1' : r <= 4 ? 'ib2' : r <= 5 ? 'ib3' : 'ib4';
-  const r1 = r => r === null ? '–' : r.toFixed(1);
-  const BANDN = { ib1: 'Affordable', ib2: 'Moderately unaffordable', ib3: 'Seriously unaffordable', ib4: 'Severely unaffordable' };
+  const GRP = { b40: ['B40', 'bottom 40%'], m40: ['M40', 'middle 40%'], t20: ['T20', 'top 20%'] };
+  const GORD = { b40: 1, m40: 2, t20: 3 };
+  const bandsOf = (place, y) => ((D.income.groups || {})[place] || {})[y] || null;
+  function groupOf(place, y, v) {
+    const g = bandsOf(place, y); if (!g || v === null || v === undefined) return null;
+    return v <= g.b40.max ? 'b40' : v < g.t20.min ? 'm40' : 't20';
+  }
+  const gRange = (g, k) => k === 'b40' ? 'up to RM ' + nf(g.b40.max) : k === 'm40' ? 'RM ' + nf(g.m40.min) + ' – ' + nf(g.m40.max) : 'RM ' + nf(g.t20.min) + ' and above';
+  const pill = (k, title) => { const p = el('span', 'mkgp ' + (k || ''), k ? GRP[k][0] : '–'); if (title) p.title = title; return p; };
   function distOf(area) {                       // the DOSM district an area sits in; null = the whole state
     const [st, a] = area.split('|');
     if (st === 'Kuala Lumpur' || st === 'Putrajaya') return st + '|' + st;
@@ -224,7 +235,6 @@ const MK = (() => {
     const p = ((D.stats[st + '|*'] || {})[b] || {}).per; const x = p && p[S.per];
     return x ? [x.n, x.p] : null;
   }
-  function ratio(pr, inc) { return pr && inc && pr[0] >= 20 ? Math.round(pr[1] / (inc * 12) * 10) / 10 : null; }
   function chg(a, b) {
     if (!a || !b) return el('span', 'thin', '–');
     const p = (b / a - 1) * 100; return el('span', p >= 0 ? 'up' : 'dn', (p >= 0 ? '+' : '') + p.toFixed(1) + '%');
@@ -236,51 +246,67 @@ const MK = (() => {
     const first = I.years[0];
     const rec = (dk ? I.districts[dk] : I.states[st]) || {}, now = y && rec[y] || {};
     const where = dk ? dk.split('|')[1] + (dk.split('|')[0] === dk.split('|')[1] ? '' : ' district') : 'all of ' + st;
-    box.appendChild(el('h3', '', 'Household income and affordability'));
+    box.appendChild(el('h3', '', 'Household income'));
     const n = el('p', 'note');
     n.textContent = 'DOSM Household Income Survey (' + I.years.join(', ') + ') for ' + where + '.'
       + (S.area.includes('Johor Bahru · ') || (st === 'Kuala Lumpur' && !S.area.endsWith('|*')) ? ' DOSM goes no finer than the district, so every mukim here shows the same income.' : '')
       + (now.state_level ? ' DOSM has no ' + y + ' district row here; the state’s figure is used — the same area.' : '')
-      + (y ? ' Prices: ' + perLabel + '; income: ' + y + ' survey.' + (S.per === 'latest' || +S.per > +y ? ' Incomes have risen since ' + y + ', so the ratios read a little high.' : '') : ' No survey before this period.')
+      + (y ? ' Showing the ' + y + ' survey, the newest not after the period picked: ' + perLabel + '.' : ' No survey before this period.')
       + (I.read ? ' Read from OpenDOSM ' + dmy(I.read) + '.' : '');
     box.appendChild(n);
     const k = el('div', 'mkkpis');
-    const kk = (a, b, c, cls) => { const d = kpi(a, b, c); if (cls) d.classList.add(cls); k.appendChild(d); return d; };
-    const sinceNode = el('div', 's');
-    if (y && y !== first) { sinceNode.appendChild(document.createTextNode('since ' + first + ': ')); sinceNode.appendChild(chg((rec[first] || {}).median, now.median)); }
-    else sinceNode.textContent = 'the first survey by district';
-    const t1 = kk('Median household income' + (y ? ', ' + y : ''), now.median ? 'RM ' + nf(now.median) : '–', '');
-    t1.querySelector('.s') ? t1.querySelector('.s').replaceWith(sinceNode) : t1.appendChild(sinceNode);
-    kk('Mean household spending', now.spend ? 'RM ' + nf(now.spend) : '–', now.spend && now.mean ? Math.round(now.spend / now.mean * 100) + '% of mean income (RM ' + nf(now.mean) + ')' : 'not in this survey year');
-    kk('Absolute poverty', now.poverty !== undefined ? now.poverty + '%' : '–', 'of households');
-    [['all', 'Price ÷ income, all homes'], ['high', 'High-rise'], ['landed', 'Landed']].forEach(([b, t]) => {
-      const pr = priceOf(dk, st, b), r = ratio(pr, now.median);
-      kk(t, r === null ? '–' : r1(r) + '×', !pr ? 'no sales'
-        : r === null ? 'RM ' + km(pr[1]) + ' typical · ' + nf(pr[0]) + ' sales' + (pr[0] < 20 ? ' (too few)' : '')
-        : b !== 'all' ? BANDN[band(r)] + ' · RM ' + km(pr[1]) + ' typical · ' + nf(pr[0]) + ' sales'
-        : BANDN[band(r)] + ': the typical home (RM ' + km(pr[1]) + ') costs ' + r1(r) + ' years of the median household’s whole income (RM '
-          + nf(now.median * 12) + ' a year) · ' + nf(pr[0]) + ' sales', band(r));
-    });
+    const g = y ? bandsOf(st, y) : null, gk = y ? groupOf(st, y, now.median) : null, gn = y ? groupOf('Malaysia', y, now.median) : null;
+    const t1 = kpi('Median household income' + (y ? ', ' + y : ''), now.median ? 'RM ' + nf(now.median) : '–', '');
+    if (gk) t1.querySelector('.v').appendChild(pill(gk));
+    const s1 = el('div', 's');
+    s1.appendChild(document.createTextNode(now.median ? 'a month' + (now.mean ? ' · average (mean) RM ' + nf(now.mean) : '') : 'not in this survey year'));
+    if (y && y !== first && now.median && (rec[first] || {}).median) { s1.appendChild(document.createTextNode(' · since ' + first + ': ')); s1.appendChild(chg(rec[first].median, now.median)); }
+    t1.appendChild(s1); k.appendChild(t1);
+    k.appendChild(kpi('Income group', gk ? GRP[gk][0] + ' · ' + GRP[gk][1] : '–', gk
+      ? 'The median household is in ' + st + '’s ' + GRP[gk][0] + ' (' + gRange(g, gk) + ' a month). Nationally: ' + (gn === gk ? 'also ' : '') + (gn ? GRP[gn][0] : '–') + '.'
+      : 'DOSM has no groups for this survey'));
+    k.appendChild(kpi('Mean household spending', now.spend ? 'RM ' + nf(now.spend) : '–', now.spend && now.mean ? Math.round(now.spend / now.mean * 100) + '% of mean income (RM ' + nf(now.mean) + ')' : 'not in this survey year'));
+    k.appendChild(kpi('Absolute poverty', now.poverty !== undefined ? now.poverty + '%' : '–', 'of households'));
     box.appendChild(k);
-    const bl = el('div', 'mkbands');
-    [['ib1', '3.0 or under: affordable'], ['ib2', '3.1–4.0: moderately unaffordable'], ['ib3', '4.1–5.0: seriously unaffordable'], ['ib4', 'over 5.0: severely unaffordable']]
-      .forEach(([c, t]) => bl.appendChild(el('span', c, t)));
-    box.appendChild(bl);
-    box.appendChild(el('p', 'note', 'Typical home price (NAPIC median) ÷ a year’s median household income (DOSM, × 12). Bands: the median multiple (Demographia), also used for Malaysia by Khazanah Research Institute. A ratio needs at least 20 sales.'));
     if (!y) return;
+    // B40 / M40 / T20 for the state and for Malaysia; the area's group is highlighted.
+    const gm = bandsOf('Malaysia', y);
+    if (g) {
+      box.appendChild(el('h3', '', 'Household income groups · ' + y + ' survey'));
+      const t = el('table'); t.id = 'mkgrp';
+      const hr = el('tr');
+      [['Group', 'l'], [st + ', a month', ''], ['Average', ''], ['Malaysia, a month', 'hidem']].forEach(([txt, cls]) => hr.appendChild(el('th', cls, txt)));
+      const th = el('thead'); th.appendChild(hr); t.appendChild(th);
+      const tb = el('tbody');
+      ['b40', 'm40', 't20'].forEach(key => {
+        const r = el('tr', key === gk ? 'isel' : '');
+        const c = el('td', 'l'); c.appendChild(pill(key)); c.appendChild(el('span', 'sm', GRP[key][1])); r.appendChild(c);
+        r.appendChild(el('td', '', gRange(g, key)));
+        r.appendChild(el('td', '', 'RM ' + nf(g[key].mean)));
+        r.appendChild(el('td', 'hidem', gm ? gRange(gm, key) : '–'));
+        tb.appendChild(r);
+      });
+      t.appendChild(tb); const sc = el('div', 'mkscroll'); sc.appendChild(t); box.appendChild(sc);
+      box.appendChild(el('p', 'note', 'DOSM gives the groups by state and for Malaysia, not by district.'
+        + (gk ? ' Highlighted: the group this area’s median household (RM ' + nf(now.median) + ') is in.' : '')
+        + ' Average = the mean income of the group’s households.'
+        + (gm ? ' Malaysia: B40 up to RM ' + nf(gm.b40.max) + ', T20 from RM ' + nf(gm.t20.min) + '.' : '')));
+    }
     // Every district, for comparison; tap one to move the page there.
     const rows = Object.entries(I.districts).map(([key, v]) => {
-      const c = v[y] || {}, o = { key, st: key.split('|')[0], d: key.split('|')[1], inc: c.median || null, sl: !!c.state_level,
-        ch: c.median && (v[first] || {}).median ? c.median / v[first].median : null };
-      ['all', 'high', 'landed'].forEach(b => { const pr = priceOf(key, o.st, b); o['p_' + b] = pr ? pr[1] : null; o['n_' + b] = pr ? pr[0] : 0; o['r_' + b] = ratio(pr, o.inc); });
+      const c = v[y] || {}, o = { key, st: key.split('|')[0], d: key.split('|')[1], inc: c.median || null, mean: c.mean || null, sl: !!c.state_level,
+        ch: y !== first && c.median && (v[first] || {}).median ? c.median / v[first].median : null };
+      o.grp = groupOf(o.st, y, o.inc); o.gn = groupOf('Malaysia', y, o.inc);
+      o.go = o.grp ? GORD[o.grp] * 1e6 + o.inc : null;
+      const pr = priceOf(key, o.st, 'all'); o.p_all = pr ? pr[1] : null; o.n_all = pr ? pr[0] : 0;
       return o;
     });
     const sk = S.isort, dir = S.idir;
     rows.sort((a, b) => { const x = a[sk], z = b[sk]; if (x === null) return 1; if (z === null) return -1; return (x > z ? 1 : x < z ? -1 : 0) * dir; });
-    box.appendChild(el('h3', '', 'Every district · ' + perLabel));
+    box.appendChild(el('h3', '', 'Every district · ' + y + ' survey'));
     const t = el('table'); t.id = 'mkinc';
     const hr = el('tr');
-    [['d', 'District', 'l'], ['inc', 'Income ' + y], ['ch', 'Since ' + first, 'hidem'], ['p_all', 'Typical price', 'hidem'], ['r_all', 'All homes'], ['r_high', 'High-rise'], ['r_landed', 'Landed'], ['n_all', 'Sales', 'hidem']]
+    [['d', 'District', 'l'], ['inc', 'Income'], ['go', 'Group'], ['mean', 'Mean', 'hidem'], ['ch', 'Since ' + first, 'hidem'], ['p_all', 'Typical price', 'hidem'], ['n_all', 'Sales', 'hidem']]
       .forEach(([key, txt, cls]) => {
         const h = el('th', cls || '', txt + (key === sk ? (dir > 0 ? ' ▲' : ' ▼') : ''));
         h.onclick = () => { if (S.isort === key) S.idir = -S.idir; else { S.isort = key; S.idir = key === 'd' ? 1 : -1; } income(); };
@@ -292,9 +318,10 @@ const MK = (() => {
       const r = el('tr', o.key === dk ? 'isel' : ''); r.dataset.k = o.key;
       const nm = el('td', 'l', o.d); if (o.d !== o.st) nm.appendChild(el('span', 'sm', SHORT[o.st] || o.st)); r.appendChild(nm);
       r.appendChild(el('td', '', o.inc ? nf(o.inc) + (o.sl ? '*' : '') : '–'));
+      const gc = el('td'); gc.appendChild(pill(o.grp, o.grp ? GRP[o.grp][0] + ' of ' + o.st + (o.gn ? ' · nationally ' + GRP[o.gn][0] : '') : '')); r.appendChild(gc);
+      r.appendChild(el('td', 'hidem', o.mean ? nf(o.mean) : '–'));
       const c = el('td', 'hidem'); c.appendChild(chg(o.ch ? 1 : null, o.ch)); r.appendChild(c);
       r.appendChild(el('td', 'hidem', o.p_all ? nf(o.p_all) : '–'));
-      ['all', 'high', 'landed'].forEach(b => { const c = el('td', band(o['r_' + b]), r1(o['r_' + b])); if (o['r_' + b] !== null) c.title = BANDN[band(o['r_' + b])]; r.appendChild(c); });
       r.appendChild(el('td', o.n_all < 20 ? 'thin hidem' : 'hidem', nf(o.n_all)));
       r.onclick = () => {
         const [s2, d2] = o.key.split('|');
@@ -304,7 +331,8 @@ const MK = (() => {
       tb.appendChild(r);
     });
     t.appendChild(tb); const sc = el('div', 'mkscroll'); sc.appendChild(t); box.appendChild(sc);
-    box.appendChild(el('p', 'note', 'Tap a heading to sort, a district to show it on this page (Johor Bahru opens its busiest mukim).'
+    box.appendChild(el('p', 'note', 'Income: median a month. Group: the B40 / M40 / T20 band of the district’s own state that its median household is in. Typical price: NAPIC, all homes, ' + perLabel + '. '
+      + 'Tap a heading to sort, a district to show it on this page (Johor Bahru opens its busiest mukim).'
       + (rows.some(o => o.sl) ? ' * the state’s figure: DOSM has no ' + y + ' district row for it.' : '')));
   }
 

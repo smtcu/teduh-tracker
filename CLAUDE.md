@@ -648,14 +648,20 @@ hh_poverty_district, hies_state / _district) for the four states; it follows
 the area picker. KL and JB mukims take their district's figure (DOSM goes no
 finer); KL and Putrajaya have no 2024 district row, so the state's stands in,
 marked. Names are NAPIC's (DOSM's Ulu Langat = Hulu Langat).
-"Typical price / a year's income" = NAPIC median price / (median monthly
-income x 12), shown only with 20+ sales, coloured by the median-multiple bands
-(Demographia, used for Malaysia by KRI): <=3 affordable, 3.1-4 moderately,
-4.1-5 seriously, >5 severely unaffordable. Income is the newest survey not
-after the period picked, so the 2024 chip compares like with like; the page
-says how far apart the years are. NAPIC's build keeps a whole-district price
-block (`districts` in napic_market.json) for this, since its areas split KL
-and JB into mukims. watch-launches.yml asks DOSM once a month (`dosm.py due`);
+**No price / income ratio** (her call, 10 Dec 2026: it was shown 8-10 Dec
+with the median-multiple bands and taken off). Instead each area shows its
+income (median and mean), spending, poverty and its **B40 / M40 / T20
+group**: the band of its own state that its median household falls in.
+DOSM publishes the bands by state and for Malaysia only (income percentiles,
+`hies_state_percentile` / `hies_malaysia_percentile`, read one state at a
+time), never by district, so the page says so and gives the national group
+beside it. B40 = up to p40's maximum, M40 = p41's minimum to p80's maximum,
+T20 = from p81's minimum; a group's average is the mean of its percentiles'
+means (Malaysia 2022: B40 up to RM 5,251, average RM 3,401, as DOSM
+publishes). Income is the newest survey not after the period picked.
+NAPIC's whole-district price block (`districts` in napic_market.json) still
+feeds the "Typical price" column of the every-district table.
+watch-launches.yml asks DOSM once a month (`dosm.py due`);
 the output is sorted, so unchanged figures commit only dosm_source.json.
 
 The TEDUH price panel built the same day (scripts/prices.py,
