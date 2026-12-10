@@ -1145,6 +1145,8 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-market .mkgp{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:700;line-height:20px;letter-spacing:0;text-transform:none;margin-left:8px;vertical-align:3px}
 #sec-market td .mkgp{margin-left:0;vertical-align:0}
 #sec-market td .mkgp + .sm{margin-left:6px}
+#sec-market td.ihit{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--blue) 12%,transparent);font-weight:700}
+#sec-market td.nw{white-space:nowrap}
 #sec-market .mkgp.b40{background:color-mix(in srgb,var(--orange) 22%,transparent)}
 #sec-market .mkgp.m40{background:color-mix(in srgb,var(--blue) 18%,transparent)}
 #sec-market .mkgp.t20{background:color-mix(in srgb,#199e70 22%,transparent)}

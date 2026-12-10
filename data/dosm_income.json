@@ -19,6 +19,11 @@
     "t20": {
      "min": 10880,
      "mean": 17442
+    },
+    "national": {
+     "b40": 34,
+     "m40": 46,
+     "t20": 20
     }
    },
    "2022": {
@@ -34,6 +39,11 @@
     "t20": {
      "min": 11926,
      "mean": 18340
+    },
+    "national": {
+     "b40": 35,
+     "m40": 45,
+     "t20": 20
     }
    },
    "2024": {
@@ -49,6 +59,11 @@
     "t20": {
      "min": 13567,
      "mean": 19852
+    },
+    "national": {
+     "b40": 33,
+     "m40": 42,
+     "t20": 25
     }
    }
   },
@@ -66,6 +81,11 @@
     "t20": {
      "min": 16640,
      "mean": 28683
+    },
+    "national": {
+     "b40": 8,
+     "m40": 45,
+     "t20": 47
     }
    },
    "2022": {
@@ -81,6 +101,11 @@
     "t20": {
      "min": 16779,
      "mean": 30195
+    },
+    "national": {
+     "b40": 14,
+     "m40": 46,
+     "t20": 40
     }
    },
    "2024": {
@@ -96,6 +121,11 @@
     "t20": {
      "min": 17052,
      "mean": 31721
+    },
+    "national": {
+     "b40": 15,
+     "m40": 48,
+     "t20": 37
     }
    }
   },
@@ -160,6 +190,11 @@
     "t20": {
      "min": 16330,
      "mean": 28573
+    },
+    "national": {
+     "b40": 11,
+     "m40": 45,
+     "t20": 44
     }
    },
    "2022": {
@@ -175,6 +210,11 @@
     "t20": {
      "min": 18324,
      "mean": 30701
+    },
+    "national": {
+     "b40": 13,
+     "m40": 50,
+     "t20": 37
     }
    },
    "2024": {
@@ -190,6 +230,11 @@
     "t20": {
      "min": 19032,
      "mean": 27605
+    },
+    "national": {
+     "b40": 14,
+     "m40": 43,
+     "t20": 43
     }
    }
   },
@@ -207,6 +252,11 @@
     "t20": {
      "min": 14440,
      "mean": 24943
+    },
+    "national": {
+     "b40": 22,
+     "m40": 45,
+     "t20": 33
     }
    },
    "2022": {
@@ -222,6 +272,11 @@
     "t20": {
      "min": 15735,
      "mean": 26633
+    },
+    "national": {
+     "b40": 16,
+     "m40": 47,
+     "t20": 37
     }
    },
    "2024": {
@@ -237,6 +292,11 @@
     "t20": {
      "min": 16051,
      "mean": 28091
+    },
+    "national": {
+     "b40": 12,
+     "m40": 52,
+     "t20": 36
     }
    }
   }
@@ -245,7 +305,9 @@
   "Johor": {
    "2019": {
     "median": 6427,
-    "mean": 8013
+    "mean": 8013,
+    "above_state": 50,
+    "above_malaysia": 54
    },
    "2020": {
     "median": 5690,
@@ -256,20 +318,26 @@
     "mean": 8517,
     "spend": 5342,
     "poverty": 4.6,
-    "gini": 0.366
+    "gini": 0.366,
+    "above_state": 50,
+    "above_malaysia": 54
    },
    "2024": {
     "median": 7712,
     "mean": 9484,
     "spend": 5927,
     "poverty": 2.5,
-    "gini": 0.348
+    "gini": 0.348,
+    "above_state": 50,
+    "above_malaysia": 54
    }
   },
   "Kuala Lumpur": {
    "2019": {
     "median": 10549,
-    "mean": 13257
+    "mean": 13257,
+    "above_state": 50,
+    "above_malaysia": 78
    },
    "2020": {
     "median": 9093,
@@ -280,20 +348,26 @@
     "mean": 13325,
     "spend": 7823,
     "poverty": 1.4,
-    "gini": 0.38
+    "gini": 0.38,
+    "above_state": 50,
+    "above_malaysia": 73
    },
    "2024": {
     "median": 10802,
     "mean": 13985,
     "spend": 8178,
     "poverty": 1.0,
-    "gini": 0.375
+    "gini": 0.375,
+    "above_state": 50,
+    "above_malaysia": 72
    }
   },
   "Putrajaya": {
    "2019": {
     "median": 9983,
-    "mean": 12840
+    "mean": 12840,
+    "above_state": 49,
+    "above_malaysia": 76
    },
    "2020": {
     "median": 9743,
@@ -304,20 +378,26 @@
     "mean": 13473,
     "spend": 8897,
     "poverty": 0.1,
-    "gini": 0.368
+    "gini": 0.368,
+    "above_state": 50,
+    "above_malaysia": 72
    },
    "2024": {
     "median": 10769,
     "mean": 13846,
     "spend": 9186,
     "poverty": 0.2,
-    "gini": 0.324
+    "gini": 0.324,
+    "above_state": 50,
+    "above_malaysia": 72
    }
   },
   "Selangor": {
    "2019": {
     "median": 8210,
-    "mean": 10827
+    "mean": 10827,
+    "above_state": 50,
+    "above_malaysia": 67
    },
    "2020": {
     "median": 7300,
@@ -328,14 +408,18 @@
     "mean": 12233,
     "spend": 6770,
     "poverty": 1.5,
-    "gini": 0.361
+    "gini": 0.361,
+    "above_state": 50,
+    "above_malaysia": 72
    },
    "2024": {
     "median": 10726,
     "mean": 13296,
     "spend": 7266,
     "poverty": 0.9,
-    "gini": 0.332
+    "gini": 0.332,
+    "above_state": 50,
+    "above_malaysia": 72
    }
   }
  },
@@ -344,224 +428,288 @@
    "2019": {
     "median": 6504,
     "mean": 7392,
-    "poverty": 2.9
+    "poverty": 2.9,
+    "above_state": 50,
+    "above_malaysia": 55
    },
    "2022": {
     "median": 6347,
     "mean": 7419,
     "poverty": 5.1,
     "spend": 4570,
-    "gini": 0.338
+    "gini": 0.338,
+    "above_state": 45,
+    "above_malaysia": 50
    },
    "2024": {
     "median": 7555,
     "mean": 9006,
     "poverty": 2.4,
     "spend": 5153,
-    "gini": 0.316
+    "gini": 0.316,
+    "above_state": 49,
+    "above_malaysia": 53
    }
   },
   "Johor|Johor Bahru": {
    "2019": {
     "median": 7342,
     "mean": 9315,
-    "poverty": 3.3
+    "poverty": 3.3,
+    "above_state": 58,
+    "above_malaysia": 61
    },
    "2022": {
     "median": 8232,
     "mean": 9869,
     "poverty": 3.7,
     "spend": 6139,
-    "gini": 0.358
+    "gini": 0.358,
+    "above_state": 60,
+    "above_malaysia": 63
    },
    "2024": {
     "median": 8977,
     "mean": 10975,
     "poverty": 1.9,
     "spend": 6764,
-    "gini": 0.35
+    "gini": 0.35,
+    "above_state": 59,
+    "above_malaysia": 62
    }
   },
   "Johor|Kluang": {
    "2019": {
     "median": 4933,
     "mean": 5953,
-    "poverty": 5.0
+    "poverty": 5.0,
+    "above_state": 34,
+    "above_malaysia": 40
    },
    "2022": {
     "median": 5204,
     "mean": 6461,
     "poverty": 7.2,
     "spend": 4399,
-    "gini": 0.354
+    "gini": 0.354,
+    "above_state": 34,
+    "above_malaysia": 39
    },
    "2024": {
     "median": 6158,
     "mean": 6616,
     "poverty": 5.7,
     "spend": 4748,
-    "gini": 0.292
+    "gini": 0.292,
+    "above_state": 36,
+    "above_malaysia": 42
    }
   },
   "Johor|Kota Tinggi": {
    "2019": {
     "median": 5475,
     "mean": 6982,
-    "poverty": 6.0
+    "poverty": 6.0,
+    "above_state": 40,
+    "above_malaysia": 46
    },
    "2022": {
     "median": 6227,
     "mean": 7529,
     "poverty": 5.0,
     "spend": 4498,
-    "gini": 0.343
+    "gini": 0.343,
+    "above_state": 44,
+    "above_malaysia": 48
    },
    "2024": {
     "median": 6284,
     "mean": 8106,
     "poverty": 4.2,
     "spend": 4949,
-    "gini": 0.379
+    "gini": 0.379,
+    "above_state": 37,
+    "above_malaysia": 43
    }
   },
   "Johor|Kulai": {
    "2019": {
     "median": 7536,
     "mean": 8602,
-    "poverty": 3.2
+    "poverty": 3.2,
+    "above_state": 59,
+    "above_malaysia": 63
    },
    "2022": {
     "median": 7460,
     "mean": 9177,
     "poverty": 0.4,
     "spend": 5646,
-    "gini": 0.337
+    "gini": 0.337,
+    "above_state": 54,
+    "above_malaysia": 58
    },
    "2024": {
     "median": 8406,
     "mean": 10296,
     "poverty": 0.1,
     "spend": 6254,
-    "gini": 0.319
+    "gini": 0.319,
+    "above_state": 55,
+    "above_malaysia": 58
    }
   },
   "Johor|Mersing": {
    "2019": {
     "median": 3896,
     "mean": 4937,
-    "poverty": 12.1
+    "poverty": 12.1,
+    "above_state": 22,
+    "above_malaysia": 29
    },
    "2022": {
     "median": 4445,
     "mean": 5426,
     "poverty": 12.7,
     "spend": 4032,
-    "gini": 0.339
+    "gini": 0.339,
+    "above_state": 26,
+    "above_malaysia": 31
    },
    "2024": {
     "median": 5335,
     "mean": 6014,
     "poverty": 6.7,
     "spend": 4274,
-    "gini": 0.263
+    "gini": 0.263,
+    "above_state": 27,
+    "above_malaysia": 34
    }
   },
   "Johor|Muar": {
    "2019": {
     "median": 5963,
     "mean": 7540,
-    "poverty": 4.1
+    "poverty": 4.1,
+    "above_state": 45,
+    "above_malaysia": 50
    },
    "2022": {
     "median": 5724,
     "mean": 7572,
     "poverty": 6.1,
     "spend": 4740,
-    "gini": 0.394
+    "gini": 0.394,
+    "above_state": 39,
+    "above_malaysia": 44
    },
    "2024": {
     "median": 7334,
     "mean": 8401,
     "poverty": 2.1,
     "spend": 5541,
-    "gini": 0.306
+    "gini": 0.306,
+    "above_state": 47,
+    "above_malaysia": 51
    }
   },
   "Johor|Pontian": {
    "2019": {
     "median": 5585,
     "mean": 6776,
-    "poverty": 5.8
+    "poverty": 5.8,
+    "above_state": 41,
+    "above_malaysia": 47
    },
    "2022": {
     "median": 5616,
     "mean": 6913,
     "poverty": 5.1,
     "spend": 4535,
-    "gini": 0.361
+    "gini": 0.361,
+    "above_state": 38,
+    "above_malaysia": 43
    },
    "2024": {
     "median": 5685,
     "mean": 7011,
     "poverty": 2.0,
     "spend": 4856,
-    "gini": 0.341
+    "gini": 0.341,
+    "above_state": 31,
+    "above_malaysia": 38
    }
   },
   "Johor|Segamat": {
    "2019": {
     "median": 5595,
     "mean": 6431,
-    "poverty": 2.9
+    "poverty": 2.9,
+    "above_state": 42,
+    "above_malaysia": 47
    },
    "2022": {
     "median": 5318,
     "mean": 6578,
     "poverty": 7.4,
     "spend": 4426,
-    "gini": 0.34
+    "gini": 0.34,
+    "above_state": 35,
+    "above_malaysia": 40
    },
    "2024": {
     "median": 6451,
     "mean": 7348,
     "poverty": 3.1,
     "spend": 4870,
-    "gini": 0.292
+    "gini": 0.292,
+    "above_state": 38,
+    "above_malaysia": 44
    }
   },
   "Johor|Tangkak": {
    "2019": {
     "median": 5561,
     "mean": 6659,
-    "poverty": 3.7
+    "poverty": 3.7,
+    "above_state": 41,
+    "above_malaysia": 47
    },
    "2022": {
     "median": 5622,
     "mean": 7093,
     "poverty": 6.9,
     "spend": 4198,
-    "gini": 0.371
+    "gini": 0.371,
+    "above_state": 38,
+    "above_malaysia": 43
    },
    "2024": {
     "median": 6374,
     "mean": 7524,
     "poverty": 4.0,
     "spend": 4673,
-    "gini": 0.306
+    "gini": 0.306,
+    "above_state": 38,
+    "above_malaysia": 43
    }
   },
   "Kuala Lumpur|Kuala Lumpur": {
    "2019": {
     "median": 10549,
     "mean": 13257,
-    "poverty": 0.2
+    "poverty": 0.2,
+    "above_state": 50,
+    "above_malaysia": 78
    },
    "2022": {
     "median": 10234,
     "mean": 13325,
     "poverty": 1.4,
     "spend": 7823,
-    "gini": 0.38
+    "gini": 0.38,
+    "above_state": 50,
+    "above_malaysia": 73
    },
    "2024": {
     "median": 10802,
@@ -569,21 +717,27 @@
     "spend": 8178,
     "poverty": 1.0,
     "gini": 0.375,
-    "state_level": true
+    "state_level": true,
+    "above_state": 50,
+    "above_malaysia": 72
    }
   },
   "Putrajaya|Putrajaya": {
    "2019": {
     "median": 9983,
     "mean": 12840,
-    "poverty": 0.4
+    "poverty": 0.4,
+    "above_state": 49,
+    "above_malaysia": 76
    },
    "2022": {
     "median": 10056,
     "mean": 13473,
     "poverty": 0.1,
     "spend": 8897,
-    "gini": 0.368
+    "gini": 0.368,
+    "above_state": 50,
+    "above_malaysia": 72
    },
    "2024": {
     "median": 10769,
@@ -591,196 +745,252 @@
     "spend": 9186,
     "poverty": 0.2,
     "gini": 0.324,
-    "state_level": true
+    "state_level": true,
+    "above_state": 50,
+    "above_malaysia": 72
    }
   },
   "Selangor|Gombak": {
    "2019": {
     "median": 8501,
     "mean": 11536,
-    "poverty": 0.4
+    "poverty": 0.4,
+    "above_state": 52,
+    "above_malaysia": 69
    },
    "2022": {
     "median": 10180,
     "mean": 13523,
     "poverty": 2.4,
     "spend": 6673,
-    "gini": 0.392
+    "gini": 0.392,
+    "above_state": 51,
+    "above_malaysia": 73
    },
    "2024": {
     "median": 10777,
     "mean": 14168,
     "poverty": 2.1,
     "spend": 7326,
-    "gini": 0.366
+    "gini": 0.366,
+    "above_state": 50,
+    "above_malaysia": 72
    }
   },
   "Selangor|Hulu Langat": {
    "2019": {
     "median": 8361,
     "mean": 10252,
-    "poverty": 0.6
+    "poverty": 0.6,
+    "above_state": 51,
+    "above_malaysia": 68
    },
    "2022": {
     "median": 11210,
     "mean": 13386,
     "poverty": 0.5,
     "spend": 6289,
-    "gini": 0.326
+    "gini": 0.326,
+    "above_state": 58,
+    "above_malaysia": 77
    },
    "2024": {
     "median": 11404,
     "mean": 13822,
     "poverty": 0.1,
     "spend": 6758,
-    "gini": 0.219
+    "gini": 0.219,
+    "above_state": 57,
+    "above_malaysia": 76
    }
   },
   "Selangor|Hulu Selangor": {
    "2019": {
     "median": 6249,
     "mean": 7598,
-    "poverty": 1.5
+    "poverty": 1.5,
+    "above_state": 33,
+    "above_malaysia": 53
    },
    "2022": {
     "median": 7678,
     "mean": 8779,
     "poverty": 1.7,
     "spend": 4604,
-    "gini": 0.297
+    "gini": 0.297,
+    "above_state": 34,
+    "above_malaysia": 59
    },
    "2024": {
     "median": 8485,
     "mean": 9499,
     "poverty": 0.4,
     "spend": 5425,
-    "gini": 0.299
+    "gini": 0.299,
+    "above_state": 27,
+    "above_malaysia": 59
    }
   },
   "Selangor|Klang": {
    "2019": {
     "median": 7888,
     "mean": 9980,
-    "poverty": 1.7
+    "poverty": 1.7,
+    "above_state": 47,
+    "above_malaysia": 65
    },
    "2022": {
     "median": 8203,
     "mean": 10278,
     "poverty": 2.2,
     "spend": 6622,
-    "gini": 0.347
+    "gini": 0.347,
+    "above_state": 38,
+    "above_malaysia": 63
    },
    "2024": {
     "median": 8837,
     "mean": 10912,
     "poverty": 1.0,
     "spend": 6927,
-    "gini": 0.299
+    "gini": 0.299,
+    "above_state": 32,
+    "above_malaysia": 61
    }
   },
   "Selangor|Kuala Langat": {
    "2019": {
     "median": 6950,
     "mean": 8375,
-    "poverty": 2.4
+    "poverty": 2.4,
+    "above_state": 39,
+    "above_malaysia": 58
    },
    "2022": {
     "median": 10093,
     "mean": 11048,
     "poverty": 0.3,
     "spend": 5621,
-    "gini": 0.277
+    "gini": 0.277,
+    "above_state": 50,
+    "above_malaysia": 73
    },
    "2024": {
     "median": 10583,
     "mean": 11714,
     "poverty": 0.3,
     "spend": 6123,
-    "gini": 0.16
+    "gini": 0.16,
+    "above_state": 48,
+    "above_malaysia": 71
    }
   },
   "Selangor|Kuala Selangor": {
    "2019": {
     "median": 5855,
     "mean": 7866,
-    "poverty": 3.5
+    "poverty": 3.5,
+    "above_state": 30,
+    "above_malaysia": 49
    },
    "2022": {
     "median": 7644,
     "mean": 9410,
     "poverty": 2.8,
     "spend": 5543,
-    "gini": 0.346
+    "gini": 0.346,
+    "above_state": 34,
+    "above_malaysia": 59
    },
    "2024": {
     "median": 8046,
     "mean": 10584,
     "poverty": 1.8,
     "spend": 5974,
-    "gini": 0.35
+    "gini": 0.35,
+    "above_state": 25,
+    "above_malaysia": 56
    }
   },
   "Selangor|Petaling": {
    "2019": {
     "median": 8993,
     "mean": 12145,
-    "poverty": 1.1
+    "poverty": 1.1,
+    "above_state": 55,
+    "above_malaysia": 71
    },
    "2022": {
     "median": 9618,
     "mean": 12760,
     "poverty": 1.6,
     "spend": 7721,
-    "gini": 0.392
+    "gini": 0.392,
+    "above_state": 47,
+    "above_malaysia": 70
    },
    "2024": {
     "median": 10688,
     "mean": 14422,
     "poverty": 1.0,
     "spend": 8210,
-    "gini": 0.387
+    "gini": 0.387,
+    "above_state": 49,
+    "above_malaysia": 72
    }
   },
   "Selangor|Sabak Bernam": {
    "2019": {
     "median": 4454,
     "mean": 6042,
-    "poverty": 4.7
+    "poverty": 4.7,
+    "above_state": 18,
+    "above_malaysia": 35
    },
    "2022": {
     "median": 5533,
     "mean": 6930,
     "poverty": 5.3,
     "spend": 5128,
-    "gini": 0.321
+    "gini": 0.321,
+    "above_state": 18,
+    "above_malaysia": 42
    },
    "2024": {
     "median": 6941,
     "mean": 8033,
     "poverty": 2.7,
     "spend": 5621,
-    "gini": 0.268
+    "gini": 0.268,
+    "above_state": 18,
+    "above_malaysia": 49
    }
   },
   "Selangor|Sepang": {
    "2019": {
     "median": 8937,
     "mean": 12254,
-    "poverty": 0.7
+    "poverty": 0.7,
+    "above_state": 55,
+    "above_malaysia": 71
    },
    "2022": {
     "median": 12608,
     "mean": 13673,
     "poverty": 0.0,
     "spend": 6976,
-    "gini": 0.229
+    "gini": 0.229,
+    "above_state": 67,
+    "above_malaysia": 82
    },
    "2024": {
     "median": 11131,
     "mean": 15906,
     "poverty": 0.1,
     "spend": 7676,
-    "gini": 0.332
+    "gini": 0.332,
+    "above_state": 54,
+    "above_malaysia": 74
    }
   }
  }

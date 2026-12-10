@@ -717,10 +717,19 @@ if DSM:
        "dosm: B40 / M40 / T20 bands and averages come out of the percentiles")
     ck(not DSM.groups({"hies_malaysia_percentile": [r for r in pr["hies_malaysia_percentile"] if (r["variable"], r["percentile"]) != ("mean", 100)]}),
        "dosm: a year missing a percentile gets no groups, never a guess")
+    t = {("minimum", p): 100.0 * p for p in range(2, 101)}
+    t.update({("maximum", p): 100.0 * p + 99 for p in range(1, 100)})
+    ck(abs(DSM.share_below(t, 4050) - 39.5) < 0.01 and int(DSM.share_below(t, 4150)) == 40 and DSM.share_below(t, 99999) == 99,
+       "dosm: share_below reads the percentile an income falls in (4,050 is half way through the 40th: 39.5% earn no more)")
     inc = DSM.load()
     if inc:
         ck(all(st in inc.get("groups", {}) for st in ("Kuala Lumpur", "Selangor", "Putrajaya", "Johor", "Malaysia")),
            "dosm_income.json has B40 / M40 / T20 for the four states and Malaysia")
+        ck(all(sum(g.get("national", {"x": 100}).values()) == 100 for st, ys in inc.get("groups", {}).items() for g in ys.values()),
+           "dosm_income.json: each state's B40 + M40 + T20 by the national lines adds to 100%")
+        ck(all("above_state" in c and "above_malaysia" in c for ys in inc["districts"].values() for y, c in ys.items()
+               if "median" in c and y in inc.get("groups", {}).get("Malaysia", {})),
+           "dosm_income.json: every district median has its place in its state and in Malaysia")
         try:
             with open(os.path.join(ROOT, "data", "napic_market.json"), encoding="utf-8") as fh:
                 nd = json.load(fh).get("districts", inc["districts"])

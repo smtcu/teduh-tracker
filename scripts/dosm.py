@@ -9,6 +9,14 @@ is in. Her call, 10 Dec 2026: income and group, no "typical price / a
 year's income" ratio (it was on the page from 8 Dec with the median-multiple
 bands, and was taken off).
 
+- Exact figures only (her call, 10 Dec 2026). For each district: the whole
+  per cent of households in its state and in Malaysia that its median
+  household out-earns (`above_state`, `above_malaysia`); for each state: the
+  per cent of its households on each side of Malaysia's B40 / T20 lines
+  (`groups[state][year]["national"]`). Both are read off DOSM's percentile
+  ranges, so they are exact to within one percentile. A district's own
+  B40 / M40 / T20 split is not published and is not estimated: a fitted
+  income curve, tried on the states, missed the real split by up to 8 points.
 - B40 / M40 / T20 come from DOSM's income percentiles (hies_state_percentile,
   hies_malaysia_percentile), which exist by state and for Malaysia only --
   never by district. B40 = up to the 40th percentile's maximum, M40 = the
@@ -82,10 +90,9 @@ def fetch():
     return out
 
 
-def groups(raw):
-    """B40 / M40 / T20 a month, by state and for Malaysia:
-    {place: {year: {"b40": {"max", "mean"}, "m40": {"min", "max", "mean"}, "t20": {"min", "mean"}}}}.
-    A year missing any percentile is left out rather than guessed."""
+def percentiles(raw):
+    """{(place, year): {(variable, percentile): income}} for the states and Malaysia.
+    DOSM leaves the 1st percentile's minimum and the 100th's maximum blank."""
     cells = {}
     for ds in ("hies_state_percentile", "hies_malaysia_percentile"):
         for r in raw.get(ds, []):
@@ -93,8 +100,32 @@ def groups(raw):
             if not place or int(r["date"][:4]) < FIRST_YEAR or r.get("income") is None:
                 continue
             cells.setdefault((place, r["date"][:4]), {})[(r["variable"], int(r["percentile"]))] = r["income"]
+    return {k: v for k, v in cells.items() if all(("minimum", p) in v and ("maximum", p - 1) in v for p in range(2, 101))}
+
+
+def share_below(t, income):
+    """Per cent of households earning no more than `income`, read off DOSM's
+    percentile ranges -- exact to within the one percentile it falls in,
+    straight-line inside it."""
+    for p in range(1, 101):
+        lo, hi = t.get(("minimum", p), 0), t.get(("maximum", p), float("inf"))
+        if income < lo:
+            return p - 1
+        if income <= hi:
+            return p - 1 + ((income - lo) / (hi - lo) if hi not in (lo, float("inf")) else 0)
+    return 100
+
+
+def groups(raw, cuts=None):
+    """B40 / M40 / T20 a month, by state and for Malaysia:
+    {place: {year: {"b40": {"max", "mean"}, "m40": {"min", "max", "mean"}, "t20": {"min", "mean"},
+                    "national": {"b40", "m40", "t20"}}}}.
+    "national" (states only) is the per cent of the state's households on each
+    side of Malaysia's lines; M40 is what is left, so the three add to 100.
+    A year missing any percentile is left out rather than guessed."""
+    cuts = percentiles(raw) if cuts is None else cuts
     out = {}
-    for (place, y), t in sorted(cells.items()):
+    for (place, y), t in sorted(cuts.items()):
         try:
             mean = {g: round(sum(t[("mean", p)] for p in range(a, b + 1)) / (b - a + 1)) for g, (a, b) in GROUPS.items()}
             out.setdefault(place, {})[y] = {
@@ -103,7 +134,23 @@ def groups(raw):
                 "t20": {"min": round(t[("minimum", 81)]), "mean": mean["t20"]}}
         except KeyError:
             continue
+    for (place, y), t in cuts.items():
+        nat = cuts.get(("Malaysia", y))
+        if place == "Malaysia" or not nat or y not in out.get(place, {}):
+            continue
+        b = round(share_below(t, nat[("maximum", 40)]))
+        top = round(100 - share_below(t, nat[("maximum", 80)]))
+        out[place][y]["national"] = {"b40": b, "m40": 100 - b - top, "t20": top}
     return out
+
+
+def placed(cell, cuts, state, y):
+    """Where a median household sits: the whole per cent of households in its
+    state and in Malaysia that earn less ("earns more than X%")."""
+    for key, place in (("above_state", state), ("above_malaysia", "Malaysia")):
+        t = cuts.get((place, y))
+        if t and cell.get("median") is not None:
+            cell[key] = int(share_below(t, cell["median"]))
 
 
 def num(v):
@@ -153,8 +200,15 @@ def build(raw):
                     cell.setdefault(k, v)
                 cell["state_level"] = True
 
+    cuts = percentiles(raw)
+    for key, years in districts.items():
+        for y, cell in years.items():
+            placed(cell, cuts, key.split("|")[0], y)
+    for st, years in states.items():
+        for y, cell in years.items():
+            placed(cell, cuts, st, y)
     all_years = sorted({y for v in districts.values() for y in v if "median" in v[y]})
-    return {"years": all_years, "groups": groups(raw),
+    return {"years": all_years, "groups": groups(raw, cuts),
             "states": {k: dict(sorted(v.items())) for k, v in sorted(states.items())},
             "districts": {k: dict(sorted(v.items())) for k, v in sorted(districts.items())}}
 

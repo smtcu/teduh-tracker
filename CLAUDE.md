@@ -650,8 +650,14 @@ finer); KL and Putrajaya have no 2024 district row, so the state's stands in,
 marked. Names are NAPIC's (DOSM's Ulu Langat = Hulu Langat).
 **No price / income ratio** (her call, 10 Dec 2026: it was shown 8-10 Dec
 with the median-multiple bands and taken off). Instead each area shows its
-income (median and mean), spending, poverty and its **B40 / M40 / T20
-group**: the band of its own state that its median household falls in.
+income (median and mean), spending, poverty, and **where its median
+household sits**: the per cent of households in Malaysia and in its state it
+out-earns (`above_malaysia`, `above_state`) with the B40 / M40 / T20 band of
+each, plus the state's households split by Malaysia's lines
+(`groups[state][year]["national"]`). **Exact figures only** (her call, 10 Dec
+2026): a district's own B40 / M40 / T20 split is not published, and a fitted
+income curve tried on the states missed the real split by up to 8 points, so
+it is not estimated.
 DOSM publishes the bands by state and for Malaysia only (income percentiles,
 `hies_state_percentile` / `hies_malaysia_percentile`, each read whole --
 DOSM's `filter=` came back without two of the five places), never by district, so the page says so and gives the national group
