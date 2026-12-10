@@ -653,8 +653,8 @@ with the median-multiple bands and taken off). Instead each area shows its
 income (median and mean), spending, poverty and its **B40 / M40 / T20
 group**: the band of its own state that its median household falls in.
 DOSM publishes the bands by state and for Malaysia only (income percentiles,
-`hies_state_percentile` / `hies_malaysia_percentile`, read one state at a
-time), never by district, so the page says so and gives the national group
+`hies_state_percentile` / `hies_malaysia_percentile`, each read whole --
+DOSM's `filter=` came back without two of the five places), never by district, so the page says so and gives the national group
 beside it. B40 = up to p40's maximum, M40 = p41's minimum to p80's maximum,
 T20 = from p81's minimum; a group's average is the mean of its percentiles'
 means (Malaysia 2022: B40 up to RM 5,251, average RM 3,401, as DOSM
