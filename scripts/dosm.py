@@ -34,7 +34,6 @@ import json
 import os
 import sys
 import time
-import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -46,8 +45,12 @@ UA = "Mozilla/5.0 (compatible; teduh-tracker)"
 SETS = ["hh_income_state", "hh_income_district", "hh_poverty_district", "hies_state", "hies_district",
         "hies_state_percentile", "hies_malaysia_percentile"]
 NATIONAL = {"hies_malaysia_percentile"}          # no state column: Malaysia as a whole
-BY_STATE = {"hies_state_percentile"}             # 400 rows per state and year: asked for one state at a time
 LIMIT = 20000
+# hies_state_percentile is 400 rows per state and survey: 19,200 for 2019-2024,
+# 25,600 once a fourth survey is out. Asking one state at a time with DOSM's
+# filter= (tried 10 Dec 2026) came back without two of the five places, so
+# the whole set is asked for.
+LIMITS = {"hies_state_percentile": 60000}
 STATES = {"W.P. Kuala Lumpur": "Kuala Lumpur", "Selangor": "Selangor",
           "W.P. Putrajaya": "Putrajaya", "Johor": "Johor"}
 DISTRICTS = {"Ulu Langat": "Hulu Langat", "Ulu Selangor": "Hulu Selangor",
@@ -56,14 +59,13 @@ FIRST_YEAR = 2019          # the first year with district figures
 GROUPS = {"b40": (1, 40), "m40": (41, 80), "t20": (81, 100)}
 
 
-def get(ds, state=None):
-    url = f"{API}?id={ds}&limit={LIMIT}"
-    if state:
-        url += "&filter=" + urllib.parse.quote(f"{state}@state")
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=60) as r:
+def get(ds):
+    limit = LIMITS.get(ds, LIMIT)
+    req = urllib.request.Request(f"{API}?id={ds}&limit={limit}", headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=90) as r:
         rows = json.load(r)
-    if len(rows) >= LIMIT:            # DOSM cut the reply short: never build on part of it
+    print(f"  {ds}: {len(rows)} rows")
+    if len(rows) >= limit:            # DOSM cut the reply short: never build on part of it
         raise RuntimeError(f"{ds}: {len(rows)} rows, the most one request returns -- some may be missing")
     time.sleep(1)
     return rows
@@ -73,12 +75,8 @@ def fetch():
     """Every row of each dataset in the four states (and Malaysia), as DOSM gives them."""
     out = {}
     for ds in SETS:
-        if ds in NATIONAL:
-            out[ds] = get(ds)
-        elif ds in BY_STATE:
-            out[ds] = [x for st in STATES for x in get(ds, st) if x.get("state") == st]
-        else:
-            out[ds] = [x for x in get(ds) if x.get("state") in STATES]
+        rows = get(ds)
+        out[ds] = rows if ds in NATIONAL else [x for x in rows if x.get("state") in STATES]
         if not out[ds]:
             raise RuntimeError(f"{ds}: no rows for the four states")
     return out
@@ -211,6 +209,7 @@ def main(argv):
         save(income)
         print(f"DOSM income: {len(income['districts'])} districts, survey years {', '.join(income['years'])}"
               + ("; unchanged." if before == income else "; figures changed."))
+        print("B40 / M40 / T20: " + "; ".join(f"{k} {', '.join(v)}" for k, v in income["groups"].items()))
         return 0
     print(__doc__)
     return 2
