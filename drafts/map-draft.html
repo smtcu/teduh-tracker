@@ -755,7 +755,9 @@ select{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background
 .alab div small{display:block;color:#5d6676;font-size:10px}
 .kp div.w{grid-column:1/-1}
 .kp div.w small+small{margin-top:3px}
-.kp .band{font-size:12px;vertical-align:2px;margin-left:4px}
+.kp .gp{font-size:12px;vertical-align:2px;margin-left:6px}
+.gp{display:inline-block;border-radius:5px;padding:0 6px;font-size:11px;font-weight:600;line-height:18px}
+.gp.b40{background:#fdecd6;color:#8a4b00}.gp.m40{background:#e3eefb;color:#1b55a3}.gp.t20{background:#ddf2e8;color:#0f6a49}
 .grp{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .grp th{text-align:left;font-size:11px;font-weight:600;color:var(--mute);padding:5px 8px;border-bottom:1px solid var(--line)}
 .grp td{padding:5px 8px;border-bottom:1px solid #eef1f5}
@@ -784,7 +786,7 @@ select{padding:4px 8px;border:1px solid var(--line);border-radius:8px;background
 <li><b>Real:</b> project figures from the branch's test build (8 Dec 2026); locations TEDUH holds for each project (read 10 Dec 2026, 740 of 839 codes); NAPIC prices and DOSM income as on the Market page; district shapes from geoBoundaries (geoBoundaries, citypopulation.de, Creative Commons Attribution 3.0 License).</li>
 <li><b>Not yet:</b> "Price from" exists for only 6 projects in this draft (the price panel's weekly read isn't live). "Open project" works for the 6 projects in the project-page draft. "Set the pin" links are shown but go nowhere.</li>
 <li><b>Street map:</b> OpenFreeMap (light "Positron" style), free with commercial use allowed and no key. OpenStreetMap's own tile server blocked the first draft. If streets don't show, tap Plain under Layers and tell me.</li>
-<li><b>Decided:</b> green for Sold out; projects outside the four states stay on the map; the area panel leads with its figures.</li>
+<li><b>Decided:</b> green for Sold out; projects outside the four states stay on the map; the area panel leads with its figures; no price ÷ income on the map, the area's household income and its B40 / M40 / T20 group instead.</li>
 <li><b>To decide:</b> how dark the shading is over the streets.</li>
 </ul></details>
 <div id="wrap">
@@ -1160,23 +1162,28 @@ const passes = (p, skip) => {
 const onMap = () => D.projects.filter(p => p.ll);
 const view = () => onMap().filter(p => passes(p) && (!S.area || p.area === S.area));
 
-/* ---- shading: psf / income / price ÷ income ---- */
-const BAND4 = [[3, 'Affordable', '#199e70'], [4, 'Moderately unaffordable', '#c98500'], [5, 'Seriously unaffordable', '#eb6834'], [1e9, 'Severely unaffordable', '#d0402b']];
-const bandOf = r => BAND4.findIndex(b => r <= b[0] + 1e-9);
+/* ---- shading: psf / income ---- */
+/* B40 / M40 / T20: DOSM publishes the bands by state only (from its income
+   percentiles), so an area's group is the band of its state that its median
+   household falls in. */
+const GRP = {b40: ['B40', 'bottom 40%'], m40: ['M40', 'middle 40%'], t20: ['T20', 'top 20%']};
+function groupOf(state, y, v) {
+  const g = (D.groups[state] || {})[y]; if (!g || v == null) return null;
+  return v <= g.b40[0] ? 'b40' : v < g.t20[0] ? 'm40' : 't20';
+}
+const grpRange = (g, k) => k === 'b40' ? 'up to RM ' + fmt(g.b40[0]) : k === 'm40' ? 'RM ' + fmt(g.m40[0]) + ' – ' + fmt(g.m40[1]) : 'RM ' + fmt(g.t20[0]) + ' and above';
+const gpill = (k, title) => k ? `<span class="gp ${k}"${title ? ` title="${title}"` : ''}>${GRP[k][0]}</span>` : '';
 const incYear = () => { const y = S.per === 'latest' ? 9999 : +S.per; return D.incomeYears.filter(x => x <= y).pop() || D.incomeYears[0]; };
 function areaVal(a) {
   const st = ((D.stats[a.key] || {})[S.b] || {}).per;
   const s = st ? st[S.per] : null;
   const inc = (D.income[a.dist] || {})[incYear()];
-  if (S.shade === 'psf') return s ? {v: s.psf, n: s.n, s} : null;
   if (S.shade === 'income') return inc ? {v: inc.median, n: 99, inc} : null;
-  if (!s || !inc || s.n < 20) return s ? {v: null, n: s.n, s, inc} : null;
-  return {v: s.p / (inc.median * 12), n: s.n, s, inc};
+  return s ? {v: s.psf, n: s.n, s} : null;
 }
 const BLUES = ['#e3eefb', '#b9d3f3', '#86b3e9', '#4f8fdc', '#2a78d6', '#1b55a3'];
 let breaks = [];
 function makeBreaks() {
-  if (S.shade === 'afford') { breaks = []; return; }
   // Income is by district, so KL's and JB's mukims count once each.
   const seen = new Set();
   const vs = D.areas.filter(a => { const k = S.shade === 'income' ? a.dist : a.key; if (seen.has(k)) return false; seen.add(k); return true; })
@@ -1185,12 +1192,13 @@ function makeBreaks() {
 }
 function colourOf(x) {
   if (!x || x.v == null) return null;
-  if (S.shade === 'afford') return BAND4[bandOf(x.v)][2];
   let i = 0; while (i < breaks.length && x.v > breaks[i]) i++;
   return BLUES[i];
 }
-const shadeLabel = () => ({psf: 'Typical RM psf', income: 'Median household income', afford: 'Typical price ÷ a year\'s income'})[S.shade];
-const valText = x => x == null || x.v == null ? 'not enough sales' : S.shade === 'psf' ? 'RM ' + fmt(x.v) + ' psf' : S.shade === 'income' ? 'RM ' + fmt(x.v) + ' a month' : x.v.toFixed(1) + '×';
+const shadeLabel = () => ({psf: 'Typical RM psf', income: 'Household income'})[S.shade];
+const grpText = (a, v) => { const k = groupOf(a.state, incYear(), v); return k ? ' · ' + GRP[k][0] : ''; };
+const valText = (x, a) => x == null || x.v == null ? (S.shade === 'income' ? 'no income figure' : 'not enough sales')
+  : S.shade === 'psf' ? 'RM ' + fmt(x.v) + ' psf' : 'RM ' + fmt(x.v) + ' a month (median)' + grpText(a, x.v);
 
 /* ---- map ---- */
 const map = L.map('map', {zoomControl: true, preferCanvas: true}).setView([3.0, 102.4], 8);
@@ -1217,7 +1225,7 @@ const areaLayer = L.geoJSON(D.geo, {
   onEachFeature: (f, lyr) => {
     const a = D.areas.find(x => x.key === f.properties.key);
     shapes[f.properties.key] = lyr;
-    lyr.bindTooltip(() => a.label + ' · ' + valText(areaVal(a)), {sticky: true, className: 'dl'});
+    lyr.bindTooltip(() => a.label + ' · ' + valText(areaVal(a), a), {sticky: true, className: 'dl'});
     lyr.on('click', e => { L.DomEvent.stopPropagation(e); pickArea(S.area === a.key ? null : a.key, true); });
   }
 }).addTo(map);
@@ -1234,14 +1242,14 @@ function labels() {
     const w = p2.x - p1.x, h = p2.y - p1.y;
     if (w < 46 || h < 22) continue;
     const x = areaVal(a);
-    const v = x && x.v != null ? shortVal(x) : '–';
+    const v = x && x.v != null ? shortVal(x, a) : '–';
     const html = (w > 100 && h > 40 ? `<small>${a.label}</small>` : '') + `<b>${v}</b>`;
     labelLayer.addLayer(L.marker(a.lab, {pane: 'labels', interactive: false, keyboard: false,
       icon: L.divIcon({className: 'alab', html: `<div>${html}</div>`, iconSize: [0, 0]})}));
   }
 }
 map.on('zoomend', labels);
-const shortVal = x => S.shade === 'psf' ? fmt(x.v) + ' psf' : S.shade === 'income' ? 'RM ' + fmt(x.v) : x.v.toFixed(1) + '×';
+const shortVal = (x, a) => S.shade === 'psf' ? fmt(x.v) + ' psf' : 'RM ' + fmt(x.v) + grpText(a, x.v);
 function restyle() {
   makeBreaks();
   areaLayer.eachLayer(l => {
@@ -1308,16 +1316,16 @@ function figs(a) {
   const inc = (D.income[a.dist] || {})[incYear()];
   const ps = onMap().filter(p => p.area === a.key && passes(p));
   return {s, inc, price: s ? s.p : null, psf: s ? s.psf : null, n: s ? s.n : 0, income: inc ? inc.median : null,
-          ratio: s && inc && s.n >= 20 ? s.p / (inc.median * 12) : null, projects: ps.length,
+          mean: inc ? inc.mean : null, grp: groupOf(a.state, incYear(), inc ? inc.median : null), projects: ps.length,
           unsold: ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0)};
 }
-const ASORTS = [['shade', 'Same as the shading'], ['price', 'Typical price'], ['psf', 'RM psf'], ['income', 'Household income'],
-                ['ratio', 'Price ÷ income'], ['projects', 'Your projects'], ['unsold', 'Your unsold units'], ['name', 'Name A–Z']];
+const ASORTS = [['shade', 'Same as the shading'], ['price', 'Typical price'], ['psf', 'RM psf'], ['income', 'Household income (median)'],
+                ['mean', 'Household income (mean)'], ['projects', 'Your projects'], ['unsold', 'Your unsold units'], ['name', 'Name A–Z']];
 function alist() {
   const sel = $('#asort');
   if (!sel.options.length) { for (const [k, t] of ASORTS) { const o = el('option', '', 'Sort: ' + t); o.value = k; sel.append(o); } sel.onchange = () => { S.asort = sel.value; alist(); hash(); }; }
   sel.value = S.asort;
-  const key = S.asort === 'shade' ? {psf: 'psf', income: 'income', afford: 'ratio'}[S.shade] : S.asort;
+  const key = S.asort === 'shade' ? {psf: 'psf', income: 'income'}[S.shade] : S.asort;
   const homes = {all: 'all homes', high: 'high-rise', landed: 'landed'}[S.b];
   $('#anote').innerHTML = `Tap an area, here or on the map, for its prices, income, spending and poverty. Prices: NAPIC, ${homes}, ${D.periods.find(p => p[0] === S.per)[1]}. Income: DOSM ${incYear()} survey.`;
   const rows = D.areas.map(a => [a, figs(a)]).sort((x, y) => {
@@ -1328,12 +1336,12 @@ function alist() {
   const ul = $('#alist'); ul.innerHTML = '';
   for (const [a, f] of rows) {
     const c = colourOf(areaVal(a)) || '#fff';
-    const big = key === 'price' ? rm(f.price) : key === 'psf' ? (f.psf ? 'RM ' + fmt(f.psf) + ' psf' : '–') : key === 'income' ? (f.income ? 'RM ' + fmt(f.income) : '–') :
-      key === 'ratio' ? (f.ratio ? f.ratio.toFixed(1) + '×' : '–') : key === 'projects' ? fmt(f.projects) + ' projects' : key === 'unsold' ? fmt(f.unsold) + ' unsold' : rm(f.price);
+    const big = key === 'price' ? rm(f.price) : key === 'psf' ? (f.psf ? 'RM ' + fmt(f.psf) + ' psf' : '–') : key === 'income' ? (f.income ? 'RM ' + fmt(f.income) + ' ' + gpill(f.grp) : '–') :
+      key === 'mean' ? (f.mean ? 'RM ' + fmt(f.mean) + ' ' + gpill(f.grp) : '–') : key === 'projects' ? fmt(f.projects) + ' projects' : key === 'unsold' ? fmt(f.unsold) + ' unsold' : rm(f.price);
     const li = el('li', S.area === a.key ? 'sel' : '');
     li.innerHTML = `<span class="dt" style="background:${c};border:1px solid #9aa3af"></span><div><div class="nm">${a.label}</div>
       <div class="sub">${a.mukim ? (a.state === 'Johor' ? 'Mukim, Johor Bahru' : 'Mukim, KL') : 'District, ' + a.state} · ${f.n ? fmt(f.n) + ' sales' : 'no sales'}</div>
-      <div class="sub">${rm(f.price)}${f.psf ? ' · RM ' + fmt(f.psf) + ' psf' : ''} · income ${f.income ? 'RM ' + fmt(f.income) : '–'}${f.ratio ? ` · <span class="band b${bandOf(f.ratio) + 1}" title="${BAND4[bandOf(f.ratio)][1]}">${f.ratio.toFixed(1)}× ${BAND4[bandOf(f.ratio)][1].split(' ')[0].toLowerCase()}</span>` : ''} · ${fmt(f.projects)} of yours</div></div>
+      <div class="sub">${rm(f.price)}${f.psf ? ' · RM ' + fmt(f.psf) + ' psf' : ''} · income ${f.income ? 'RM ' + fmt(f.income) + ' ' + gpill(f.grp, f.grp ? GRP[f.grp][0] + ' of ' + a.state + ' (' + GRP[f.grp][1] + ')' : '') : '–'} · ${fmt(f.projects)} of yours</div></div>
       <div class="fig"><b>${big}</b></div>`;
     li.onclick = () => pickArea(a.key);
     ul.append(li);
@@ -1358,7 +1366,7 @@ function layers() {
   box.append(r0);
   box.append(sw('Project pins', 'pins'));
   const r1 = el('div', 'row'); r1.append(sw('Shade areas by', 'fill'));
-  r1.append(seg([['psf', 'RM psf'], ['income', 'Income'], ['afford', 'Price ÷ income']], S.shade, k => { S.shade = k; restyle(); render(); }));
+  r1.append(seg([['psf', 'RM psf'], ['income', 'Household income']], S.shade, k => { S.shade = k; restyle(); render(); }));
   box.append(r1);
   if (S.shade !== 'income') {
     const r2 = el('div', 'row'); r2.append(el('span', 'lab', 'Homes'), seg([['all', 'All'], ['high', 'High-rise'], ['landed', 'Landed']], S.b, k => { S.b = k; restyle(); render(); }));
@@ -1374,16 +1382,14 @@ function legend() {
   let h = '';
   if (S.pins) h += Object.entries(ST).map(([k, v]) => `<span><i class="dot" style="background:${v[2]}"></i>${v[0]}</span>`).join('') + '<span style="flex-basis:100%;height:0"></span>';
   if (S.fill) {
-    if (S.shade === 'afford') h += BAND4.map((b, i) => `<span><i style="background:${b[2]}"></i>${['3 or less', '3.1–4', '4.1–5', 'over 5'][i]} ${b[1].toLowerCase()}</span>`).join('');
-    else { const f = S.shade === 'psf' ? v => 'RM ' + fmt(v) : v => 'RM ' + fmt(v);
+    { const f = v => 'RM ' + fmt(v);
       h += BLUES.map((c, i) => `<span><i style="background:${c}"></i>${i === 0 ? 'under ' + f(breaks[0]) : i === BLUES.length - 1 ? f(breaks[i - 1]) + '+' : f(breaks[i - 1]) + '–' + f(breaks[i])}</span>`).join(''); }
     h += '<span><i style="background:#fff;border:1px dashed #6b7280"></i>no figure</span>';
   }
   lg.innerHTML = h;
   const n = document.querySelector('#layers .note') || el('p', 'note');
   n.innerHTML = !S.fill ? '' : S.shade === 'psf' ? `NAPIC recorded sales, ${D.periods.find(p => p[0] === S.per)[1]}. Pale = under 20 sales. KL and Johor Bahru by mukim, the rest by district. Built-up psf for landed, the unit's own area for high-rise.`
-    : S.shade === 'income' ? `DOSM median monthly household income, ${incYear()} survey. KL and Johor Bahru mukims take their district's figure.`
-    : `NAPIC typical price ÷ (DOSM median monthly income × 12), ${incYear()} income. Shown only with 20+ sales. Bands as on the Market page.`;
+    : `DOSM median monthly household income, ${incYear()} survey. KL and Johor Bahru mukims take their district's figure. B40 / M40 / T20 = the group of its state that the area's median household falls in (DOSM gives the groups by state only).`;
   lg.after(n);
 }
 function filters() {
@@ -1462,27 +1468,27 @@ function distPanel() {
   const y = incYear(), inc = (D.income[a.dist] || {})[y];
   const per = D.periods.find(p => p[0] === S.per)[1];
   const cell = (t, v, sub, w) => `<div${w ? ' class="w"' : ''}><small>${t}</small><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  /* Price ÷ income in words: the band named in full and what the number means. */
-  const ratioOf = b => { const x = s(b); return !x || !inc || x.n < 20 ? null : {r: x.p / (inc.median * 12), p: x.p}; };
-  const bandName = r => BAND4[bandOf(r)][1];
-  const rt = o => o ? o.r.toFixed(1) + '×' : '–';
-  const ra = ratioOf('all'), rh = ratioOf('high'), rl = ratioOf('landed');
-  const ratioCell = `<div class="w"><small>Price ÷ a year's income</small><b>${ra ? rt(ra) + `<span class="band b${bandOf(ra.r) + 1}">${bandName(ra.r)}</span>` : '–'}</b>
-    <small>${ra ? `The typical home sold here (${rm(ra.p)}) costs ${ra.r.toFixed(1)} years of the typical household's whole income (RM ${fmt(inc.median * 12)} a year).` : 'Needs at least 20 sales and an income figure.'}</small>
-    <small>High-rise ${rt(rh)}${rh ? ', ' + bandName(rh.r).toLowerCase() : ''} · landed ${rt(rl)}${rl ? ', ' + bandName(rl.r).toLowerCase() : ''}${!rh || !rl ? ' (– = under 20 sales)' : ''}</small>
-    <small>Scale: 3 or less affordable · 3.1–4 moderately · 4.1–5 seriously · over 5 severely unaffordable</small></div>`;
   const ps = view();
   const since = () => { const y0 = D.incomeYears[0], i0 = (D.income[a.dist] || {})[y0]; if (!inc || !i0 || y === y0) return '';
     const c = (inc.median / i0.median - 1) * 100; return ` · ${c >= 0 ? '+' : ''}${c.toFixed(0)}% since ${y0}`; };
+  /* The area's household income and the B40 / M40 / T20 group its median household is in. */
+  const incomeCell = () => {
+    if (!inc) return cell('Household income', '–', 'no DOSM figure for ' + y, true);
+    const g = (D.groups[a.state] || {})[y], k = groupOf(a.state, y, inc.median), kn = groupOf('Malaysia', y, inc.median);
+    const src = a.mukim ? `${a.dist.split('|')[1]} district figure (DOSM goes no finer)` : 'district figure';
+    return `<div class="w"><small>Household income · ${a.label} · ${y} survey</small>
+      <b>RM ${fmt(inc.median)} a month${gpill(k)}</b>
+      <small>Typical (median) household${since()}. Average (mean): RM ${fmt(inc.mean)}. ${inc.state_level ? `State figure (DOSM has no ${y} district row)` : src[0].toUpperCase() + src.slice(1)}.</small>
+      ${k ? `<small>${GRP[k][0]} = ${a.state}'s ${GRP[k][1]}, ${grpRange(g, k)} a month.${kn ? ` Nationally: ${kn === k ? 'also ' : ''}${GRP[kn][0]}.` : ''}</small>` : ''}</div>`;
+  };
   box.innerHTML = `<h3><span class="grow">${a.mukim ? 'Mukim' : 'District'} · ${a.state}</span><a href="#" id="dx">Close</a></h3><h2>${a.label}</h2>
     <div class="kp">${cell('Typical high-rise sale', s('high') ? rm(s('high').p) : '–', s('high') ? `RM ${fmt(s('high').psf)} psf · ${fmt(s('high').n)} sales` : 'no sales')}
     ${cell('Typical landed sale', s('landed') ? rm(s('landed').p) : '–', s('landed') ? `RM ${fmt(s('landed').psf)} psf · ${fmt(s('landed').n)} sales` : 'no sales')}
-    ${ratioCell}
-    ${cell('Median household income', inc ? 'RM ' + fmt(inc.median) : '–', inc ? `a month · ${y} survey${a.mukim ? ', ' + a.dist.split('|')[1] + ' district' : ''}${inc.state_level ? ', state figure' : ''}${since()}` : '')}
+    ${incomeCell()}
     ${cell('Household spending', inc && inc.spend ? 'RM ' + fmt(inc.spend) : '–', inc && inc.spend ? 'a month, mean · ' + y + ' survey' : 'not in the ' + y + ' survey')}
     ${cell('Households in poverty', inc && inc.poverty != null ? inc.poverty.toFixed(1) + '%' : '–', inc && inc.poverty != null ? 'below the poverty line · ' + y : '')}
     ${cell('Middle half of sales', s(S.b) ? rm(s(S.b).p25) + ' – ' + rm(s(S.b).p75) : '–', s(S.b) ? `${({all: 'all homes', high: 'high-rise', landed: 'landed'})[S.b]} · ${fmt(s(S.b).n)} sales` : 'no sales')}
-    ${cell('Your projects here', fmt(ps.length), `${fmt(ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0))} unsold · ${fmt(ps.reduce((t, p) => t + Math.max(0, p.wNew), 0))} sold this week`, true)}</div>
+    ${cell('Your projects here', fmt(ps.length), `${fmt(ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0))} unsold · ${fmt(ps.reduce((t, p) => t + Math.max(0, p.wNew), 0))} sold this week`)}</div>
     ${groupsTable(a, inc, y)}
     <p class="note">${per}. <a href="#" onclick="return false" title="Opens the Market page on this area">Full figures on the Market page →</a></p>`;
   $('#dx').onclick = e => { e.preventDefault(); pickArea(null); };
@@ -1502,7 +1508,7 @@ function groupsTable(a, inc, y) {
     ${row('b40', 'B40 <small>bottom 40%</small>', 'up to ' + r(g.b40[0]), g.b40[1])}
     ${row('m40', 'M40 <small>middle 40%</small>', r(g.m40[0]) + ' – ' + fmt(g.m40[1]), g.m40[2])}
     ${row('t20', 'T20 <small>top 20%</small>', r(g.t20[0]) + ' and above', g.t20[1])}</table>
-    <p class="note">${a.state}'s bands: DOSM gives the groups by state only, not by district.${med != null ? ` This ${a.mukim ? 'mukim' : 'district'}'s median household (${r(med)}${a.mukim ? ', ' + a.dist.split('|')[1] + ' figure' : ''}) is in ${a.state}'s ${at.toUpperCase()}.` : ''}${n ? ` Nationally: B40 up to ${r(n.b40[0])}, T20 from ${r(n.t20[0])}.` : ''}</p>`;
+    <p class="note">${a.state}'s bands: DOSM gives the groups by state only, not by district. Highlighted: the group this area's median household is in.${n ? ` Nationally: B40 up to ${r(n.b40[0])}, T20 from ${r(n.t20[0])}.` : ''}</p>`;
 }
 function tag() {
   const n = D.projects.filter(p => !p.ll && passes(p)).length;
@@ -1514,8 +1520,8 @@ function hash() {
 }
 function readHash() {
   const q = new URLSearchParams((location.hash.split('?')[1]) || '');
-  if (q.get('shade')) S.shade = q.get('shade'); if (q.get('homes')) S.b = q.get('homes'); if (q.get('per')) S.per = q.get('per');
-  if (q.get('sort')) S.sort = q.get('sort'); if (q.get('tab')) S.tab = q.get('tab'); if (q.get('asort')) S.asort = q.get('asort'); if (q.get('area')) S.area = q.get('area');
+  if (q.get('shade')) S.shade = q.get('shade') === 'income' ? 'income' : 'psf'; if (q.get('homes')) S.b = q.get('homes'); if (q.get('per')) S.per = q.get('per');
+  if (q.get('sort')) S.sort = q.get('sort'); if (q.get('tab')) S.tab = q.get('tab'); if (q.get('asort') && ASORTS.some(o => o[0] === q.get('asort'))) S.asort = q.get('asort'); if (q.get('area')) S.area = q.get('area');
   for (const k in S.f) if (q.get(k)) q.get(k).split(',').forEach(v => S.f[k].add(v));
 }
 
