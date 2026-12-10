@@ -608,7 +608,7 @@ PropertyGuru, iProperty, EdgeProp listings, Bursa and six developer sites
 tested 29 Oct 2026 with scripts/probe_sources.py (Shang Height's address was
 wrong then; shangheight.com is untested).
 
-## The Market page -- NAPIC (built 8 Dec 2026, on the branch, not live yet)
+## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 
 Her calls, 8 Dec 2026: NAPIC (JPPH) recorded home sales get **their own page**
 (`#market`, next to Analysis), because NAPIC is about areas, not her projects;
@@ -681,10 +681,12 @@ watch-launches.yml asks DOSM once a month (`dosm.py due`);
 the output is sorted, so unchanged figures commit only dosm_source.json.
 
 The TEDUH price panel built the same day (scripts/prices.py,
-scripts/fetch_details.py; panel only, no table columns -- her call) is on the
-same branch, also not live.
+scripts/fetch_details.py; panel only, no table columns -- her call) went live
+with it on 10 Dec 2026. Its prices fill on the first scrape after that
+(data/teduh_prices.csv), built % and handover over the following week, as
+fetch_details.py reads a seventh of the codes each run.
 
-## The Map page (built 10 Dec 2026, on the branch, not live yet)
+## The Map page (built and live 10 Dec 2026)
 
 Her calls, 10 Dec 2026, after the map draft of 8-10 Dec: a **Map** page next
 to Market, on **Google Maps**; tap an area for its figures; a **circle**
