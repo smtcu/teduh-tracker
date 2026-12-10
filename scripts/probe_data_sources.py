@@ -1266,7 +1266,9 @@ def part_s():
             continue
         tables = {}
         for info in z.infolist():
-            rows = list(csv.DictReader(io.StringIO(z.read(info).decode("utf-8-sig", "replace"))))
+            if info.filename.startswith("__MACOSX") or not info.filename.endswith(".txt"):
+                continue
+            rows = list(csv.DictReader(io.StringIO(z.read(info).decode("utf-8-sig", "replace"), newline="")))
             tables[info.filename] = rows
             say(f"- `{info.filename}`: {len(rows):,} rows; columns {list(rows[0]) if rows else []}")
         for f in ("agency.txt", "feed_info.txt"):
@@ -1280,6 +1282,10 @@ def part_s():
                 f"type {r.get('route_type')} colour {r.get('route_color')!r}; "
                 f"{len(used)} shapes ({', '.join(f'{u}: {shapes.get(u, 0)} pts' for u in used[:4])})")
         stops = tables.get("stops.txt", [])
+        for r in stops[:2]:
+            say(f"  - stops.txt: `{short(json.dumps(r, ensure_ascii=False), 300)}`")
+        for r in tables.get("routes.txt", [])[:8]:
+            say(f"  - routes.txt: `{json.dumps(r, ensure_ascii=False)}`")
         say(f"- stations: {len(stops)}; e.g. " + "; ".join(f"{r.get('stop_name')} ({r.get('stop_lat')}, {r.get('stop_lon')})" for r in stops[:5]))
         keep[name] = {k: tables.get(k, []) for k in ("agency.txt", "feed_info.txt", "routes.txt", "stops.txt", "shapes.txt")}
         keep[name]["trips"] = sorted({(x.get("route_id"), x.get("direction_id"), x.get("shape_id")) for x in trips})
