@@ -17,6 +17,11 @@ SPA date, the handover (vacant possession) date under the SPA, and an
 approved extension with the new date. On the site the tracker table shows a
 project's latest handover across its codes, the panel lists each phase.
 
+The same reply carries TEDUH's map pin for the project (`lat`, `lng`), so
+each read also refreshes data/teduh_pins.csv for the Map page (10 Dec 2026),
+at no extra request. A code read without a pin keeps a row with blank lat /
+lng, so the page can say "TEDUH has no location" rather than "not read".
+
 Network manners are fill_apdl.py's (fetch()): one request at a time, slowing
 on 429. A code TEDUH cannot answer keeps its last reading; the step never
 fails the run, and BUDGET_S stops it early on a bad day.
@@ -35,6 +40,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "teduh_detail.csv")
 FIELDS = ["code", "read", "built", "status", "first_spa", "handover",
           "extension", "handover_new"]
+PINS = os.path.join(ROOT, "data", "teduh_pins.csv")
+PIN_FIELDS = ["code", "lat", "lng", "read"]
 SHARE = 7            # a seventh of the codes each run: each about once a week
 BUDGET_S = 8 * 60    # stop asking after this many seconds; the rest wait
 TODAY = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")
@@ -65,6 +72,27 @@ def parse(detail):
     }
 
 
+def pin(detail):
+    """TEDUH's map pin from one project-page reply: (lat, lng) as text, blank
+    when TEDUH has none. The Map page checks it is in Malaysia and in the
+    project's own state."""
+    out = []
+    for k in ("lat", "lng"):
+        try:
+            v = float(str(detail.get(k) or "").strip())
+        except ValueError:
+            v = 0.0
+        out.append(f"{v:.6f}" if v else "")
+    return tuple(out) if all(out) else ("", "")
+
+
+def read_pins():
+    if not os.path.exists(PINS):
+        return {}
+    with open(PINS, newline="", encoding="utf-8") as f:
+        return {r["code"]: r for r in csv.DictReader(f)}
+
+
 def main():
     args = sys.argv[1:]
     with open(os.path.join(ROOT, "projects.csv"), newline="", encoding="utf-8") as f:
@@ -85,6 +113,7 @@ def main():
     print(f"{len(codes)} codes; {sum(c not in have for c in codes)} never read; "
           f"reading {len(take)} today.", flush=True)
 
+    pins = read_pins()
     state = {"pause": FA.PAUSE}
     started, done, missed = time.time(), 0, []
     for code in take:
@@ -99,6 +128,8 @@ def main():
                 break
             continue
         have[code] = {"code": code, "read": TODAY, **parse(detail)}
+        lat, lng = pin(detail)
+        pins[code] = {"code": code, "lat": lat, "lng": lng, "read": TODAY}
         done += 1
 
     print(f"Read {done}; no answer for {len(missed)}"
@@ -113,6 +144,12 @@ def main():
         for c in sorted(have):
             if c in codes:                     # drop codes no longer tracked
                 w.writerow({k: have[c].get(k, "") for k in FIELDS})
+    with open(PINS, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=PIN_FIELDS)
+        w.writeheader()
+        for c in sorted(pins):
+            if c in codes:
+                w.writerow({k: pins[c].get(k, "") for k in PIN_FIELDS})
 
 
 if __name__ == "__main__":

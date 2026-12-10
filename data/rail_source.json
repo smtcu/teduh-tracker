@@ -1,0 +1,7 @@
+{
+ "feeds": {
+  "rapid-rail-kl": "https://api.data.gov.my/gtfs-static/prasarana?category=rapid-rail-kl",
+  "ktmb": "https://api.data.gov.my/gtfs-static/ktmb"
+ },
+ "read": "2026-12-10"
+}

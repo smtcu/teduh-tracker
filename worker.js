@@ -17,6 +17,17 @@
  * (Settings -> Variables and Secrets, SITE_USER and SITE_PASSWORD) and never
  * stored in this repository. The cookie is signed with a key made from those
  * two values, so changing the password in Cloudflare signs every device out.
+ *
+ * Since 10 Dec 2026 (the Map page, her call to use Google Maps):
+ *
+ *   /maps-key.js  the Google Maps key, for signed-in pages only. It is read
+ *                 from the secret GOOGLE_MAPS_KEY (Settings -> Variables and
+ *                 Secrets, set by her in Cloudflare), so it is never in this
+ *                 repository. With no key set the Map page uses the free map.
+ *   /lib/...      the map's libraries (Leaflet and friends). Their file names
+ *                 carry their version, so browsers may keep them a month
+ *                 instead of fetching ~1 MB on every visit. Still behind the
+ *                 sign-in ("private": no shared cache keeps them).
  */
 
 const SESSION_SECONDS = 60 * 60; // one hour
@@ -258,9 +269,20 @@ export default {
       return redirect(`/login?next=${back}${cookie ? "&expired=1" : ""}`);
     }
 
+    if (path === "/maps-key.js") {
+      // A browser key restricted to this site's address in Google Cloud; it
+      // has to reach the browser to draw the map, so it is only ever handed
+      // to a signed-in page, never written into the repository.
+      const key = tidy(env.GOOGLE_MAPS_KEY);
+      return new Response("window.GMAPS_KEY=" + JSON.stringify(key) + ";\n", {
+        headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store", ...NO_INDEX },
+      });
+    }
+
     const response = await env.ASSETS.fetch(request);
     const out = new Response(response.body, response);
-    out.headers.set("Cache-Control", "no-store");
+    const lib = path.startsWith("/lib/") && response.ok;
+    out.headers.set("Cache-Control", lib ? "private, max-age=2592000, immutable" : "no-store");
     out.headers.set("X-Robots-Tag", "noindex, nofollow");
     return out;
   },

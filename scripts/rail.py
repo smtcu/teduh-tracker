@@ -53,6 +53,14 @@ KTM_NAME = {"ETS": "KTM ETS", "SH": "KTM Intercity Shuttle", "ERT": "KTM Ekspres
 KEEP = {"KL", "KLCC", "PWTC", "UPM", "UKM", "USJ", "SS", "IOI", "BK5", "JB", "CIQ", "UOB", "CBP", "SA",
         "MRT", "LRT", "BRT", "KTM", "TRX"}
 SPECIAL = {"UITM": "UiTM", "USJ7": "USJ 7", "REDONE": "redONE"}
+# KTM shortens and misspells some names; the stations' own signs read these.
+# Kept to what is certain: BTS, Mid Valley and Kentonmen are shared with
+# Rapid KL stations of those names, and KD19 (the Port Klang Line's end) is
+# Pelabuhan Klang.
+SHORT = {"Kg": "Kampung", "Kg.": "Kampung", "Sg": "Sungai", "Bdr": "Bandar", "Jln": "Jalan"}
+RENAME = {"Batu Kentomenn": "Batu Kentonmen", "Kentomen": "Kentonmen",
+          "Bandar Tasek Selatan": "Bandar Tasik Selatan", "Perhentian Midvalley": "Mid Valley",
+          "Pel Klang Sel": "Pelabuhan Klang"}
 
 
 def nice(name):
@@ -65,6 +73,12 @@ def nice(name):
         w = m.group(0)
         return SPECIAL.get(w, w if w in KEEP else w.capitalize())
     return re.sub(r"[A-Z0-9']+", fix, name)
+
+
+def station(name):
+    """A station's name as its sign reads: nice(), then KTM's short forms."""
+    name = " ".join(SHORT.get(w, w) for w in nice(name).split(" "))
+    return RENAME.get(name, name)
 
 
 def tables(raw):
@@ -136,7 +150,7 @@ def build(feeds):
         if not ids:
             print(f"  WARN rail: stop {s['stop_id']} {s['stop_name']} is on no known line ({s.get('route_id')})")
             continue
-        stations.append({"name": nice(s["stop_name"]), "ll": [la, lo], "lines": sorted("rapid-" + i for i in ids)})
+        stations.append({"name": station(s["stop_name"]), "ll": [la, lo], "lines": sorted("rapid-" + i for i in ids)})
     # ---- KTM: no shapes. The stations of each route's longest trip, in order.
     k = feeds["ktmb"]
     stop = {s["stop_id"]: s for s in k.get("stops.txt", [])}
@@ -166,7 +180,7 @@ def build(feeds):
         s = stop[sid]
         la, lo = num(s["stop_lat"]), num(s["stop_lon"])
         if la is not None and lo is not None:
-            stations.append({"name": nice(s["stop_name"]), "ll": [la, lo], "lines": sorted(ids)})
+            stations.append({"name": station(s["stop_name"]), "ll": [la, lo], "lines": sorted(ids)})
     lines.sort(key=lambda x: x["id"])
     stations.sort(key=lambda x: (x["name"], x["ll"], x["lines"]))
     return {"lines": lines, "stations": stations}

@@ -13,7 +13,7 @@ Run it locally the same way CI does:
 
     python scripts/selftest.py
 """
-import csv, json, os, re, sys
+import csv, glob, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
@@ -39,7 +39,8 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "fill_places", "prices", "fetch_details", "napic", "dosm"]:
+             "fill_places", "prices", "fetch_details", "napic", "dosm",
+             "rail", "map_data", "map_areas"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -747,6 +748,92 @@ if BD:
     if _sh.which("node"):
         ck(_sp.run(["node", "--check", os.path.join(ROOT, "scripts", "market.js")], capture_output=True).returncode == 0,
            "market.js parses")
+
+# --------------------------------------------------------------------------
+section("Map page")
+# --------------------------------------------------------------------------
+RL, MD = mods.get("rail"), mods.get("map_data")
+if RL:
+    ck(RL.nice("DATO' MENTERI - SA SENTRAL") == "Dato' Menteri - SA Sentral" and RL.nice("UITM SHAH ALAM") == "UiTM Shah Alam",
+       "rail: Rapid KL's capitals become the names on the signs")
+    ck(RL.station("Bdr Tasek Selatan") == "Bandar Tasik Selatan" and RL.station("Kg Raja Uda") == "Kampung Raja Uda",
+       "rail: KTM's short forms are written out, so a shared station reads as one name")
+    ck(RL.STOP_ROUTE.get("MRT") == "KGL", "rail: a stop filed under 'MRT' is on the Kajang Line (KGL)")
+    toy = {"lines": [{"id": "a", "name": "Line A"}, {"id": "b", "name": "Line B"}],
+           "stations": [{"name": "X", "ll": [3.0, 101.0], "lines": ["a"]},
+                        {"name": "X", "ll": [3.001, 101.001], "lines": ["b"]},
+                        {"name": "Far", "ll": [3.5, 101.5], "lines": ["a"]}]}
+    n = RL.nearest([3.0, 101.01], toy)
+    ck(n and n["name"] == "X" and n["lines"] == ["Line A", "Line B"] and n["km"] == 1.0,
+       "rail: nearest() names every line at an interchange, in km")
+    ck(RL.nearest([3.2, 101.2], toy) is None, "rail: nothing within 5 km is no station, never a far one")
+    rj = RL.load()
+    if rj:
+        ids = {x["id"] for x in rj["lines"]}
+        ck(len(rj["lines"]) >= 5 and len(rj["stations"]) >= 100, "rail.json has the lines and stations")
+        ck(all(set(s_["lines"]) <= ids for s_ in rj["stations"]), "rail.json: every station's lines are drawn")
+        ck(all(re.fullmatch(r"#[0-9A-F]{6}", x["colour"]) for x in rj["lines"]), "rail.json: every line has its colour")
+if MD:
+    sq = {"type": "Polygon", "coordinates": [[[101.0, 3.0], [101.1, 3.0], [101.1, 3.1], [101.0, 3.1], [101.0, 3.0]],
+                                             [[101.04, 3.04], [101.06, 3.04], [101.06, 3.06], [101.04, 3.06], [101.04, 3.04]]]}
+    ck(MD.contains(sq, [3.02, 101.02]) and not MD.contains(sq, [3.05, 101.05]) and not MD.contains(sq, [3.2, 101.05]),
+       "map: a point is inside a shape, not inside its hole, not outside it")
+    ck(abs(MD.km_to_edge(sq, [3.05, 101.11]) - 1.11) < 0.02, "map: km_to_edge measures to the nearest side, not corner")
+    ck(MD.parse_pin("3.1325, 101.7240") == ([3.1325, 101.724], "") and MD.parse_pin("101.724, 3.1325")[0] == [3.1325, 101.724],
+       "map: her pin reads as Google Maps copies it, and swapped numbers are put right")
+    ck(MD.parse_pin("3.1325,101.724\nsite office")[1] == "site office" and MD.parse_pin("40.7, -74.0") is None
+       and MD.parse_pin("near the LRT") is None, "map: a pin's note is kept; a point outside Malaysia is no pin")
+    tp = {"1-1": {"lat": "3.08", "lng": "101.08"}, "2-1": {"lat": "", "lng": ""}, "3-1": {"lat": "101.08", "lng": "3.08"},
+          "4-1": {"lat": "1.5", "lng": "103.7"}}
+    st = {"Selangor": sq}
+    ck(MD.place("1-1", "Selangor", tp, {"1-1": ([3.02, 101.02], "")}, st)[:2] == ([3.02, 101.02], "you"),
+       "map: her pin wins over TEDUH's")
+    ck(MD.place("1-1", "Selangor", tp, {}, st)[:2] == ([3.08, 101.08], "teduh"), "map: TEDUH's pin inside its state is drawn")
+    ck(MD.place("3-1", "Selangor", tp, {}, st)[0] == [3.08, 101.08], "map: TEDUH's swapped lat and lng are put right")
+    ck(MD.place("2-1", "Selangor", tp, {}, st)[2] == "TEDUH has no location"
+       and "not read yet" in MD.place("9-1", "Selangor", tp, {}, st)[2], "map: no pin says why")
+    ck(MD.place("4-1", "Selangor", tp, {}, st)[2] == "TEDUH's pin is outside Selangor", "map: a pin in the wrong state is not drawn")
+    tp["5-1"] = {"lat": "3.05", "lng": "101.105"}
+    ck(MD.place("5-1", "Selangor", tp, {}, st)[1] == "teduh", "map: a pin within 1 km of its state's border is drawn")
+    for path in sorted(glob.glob(os.path.join(ROOT, "data", "map_pins", "*"))):
+        code = os.path.basename(path)
+        if code.startswith("."):
+            continue
+        ck(MD.parse_pin(open(path, encoding="utf-8").read()) is not None, f"data/map_pins/{code}: reads as 'lat, lng' in Malaysia")
+        ck(code in {c.strip() for r in csv.DictReader(open(os.path.join(ROOT, "projects.csv"), encoding="utf-8"))
+                    for c in (r.get("code") or "").split(",")}, f"data/map_pins/{code}: is a tracked code")
+    shp = MD.read_json(MD.AREAS)
+    ck(bool(shp), "docs/map-areas.json is there (scripts/map_areas.py makes it)")
+    if shp:
+        keys = {f["properties"]["key"] for f in shp["geo"]["features"]}
+        ck(keys == {a["key"] for a in shp["areas"]}, "map-areas.json: every area has a shape and every shape an area")
+        try:
+            with open(os.path.join(ROOT, "data", "napic_market.json"), encoding="utf-8") as fh:
+                mka = json.load(fh).get("areas", {})
+        except (OSError, ValueError):
+            mka = {}
+        miss = [st_ + "|" + a for st_, names in mka.items() for a in names if st_ + "|" + a not in keys]
+        ck(not miss, "map-areas.json: every Market area has a shape" + (f" (missing {miss[:3]})" if miss else ""))
+    ms = MD.read_json(MD.STATES) or {}
+    used = {r.get("state", "").split("/")[0].strip() for r in csv.DictReader(open(os.path.join(ROOT, "data", "project_places.csv"), encoding="utf-8"))} - {""} \
+        if os.path.exists(os.path.join(ROOT, "data", "project_places.csv")) else set()
+    ck(not (used - set(ms)), "map_states.json has every state a project is in" + (f" (missing {sorted(used - set(ms))})" if used - set(ms) else ""))
+if BD:
+    ck(BD.TEMPLATE.count("__MAP_JS__") == 1, "the page has one place for map.js")
+    for aid in ["sec-map", "mpmap", "mpwrap", "mppanel", "mplist", "mpalist", "mpcircle", "mpsv", "mptag", "mplayers"]:
+        ck(f'id="{aid}"' in BD.TEMPLATE, f"the page has #{aid}, which map.js looks up")
+    with open(os.path.join(ROOT, "scripts", "map.js"), encoding="utf-8") as fh:
+        ck("</script" not in fh.read().lower(), "map.js cannot close the page's script tag early")
+    for lib in ["leaflet-1.9.4.js", "leaflet-1.9.4.css", "leaflet-googlemutant-0.16.0.js", "maplibre-gl-5.24.1.js",
+                "maplibre-gl-5.24.1.css", "leaflet-maplibre-gl-0.1.4.js"]:
+        ck(os.path.exists(os.path.join(ROOT, "docs", "lib", lib)), f"docs/lib/{lib} is there for the Map page")
+    with open(os.path.join(ROOT, "worker.js"), encoding="utf-8") as fh:
+        wj = fh.read()
+    ck('"/maps-key.js"' in wj and "GOOGLE_MAPS_KEY" in wj and wj.index('if (path === "/maps-key.js")') > wj.index("sessionIsValid(cookie, user, pass)"),
+       "worker.js serves the Google Maps key to signed-in pages only")
+    if _sh.which("node"):
+        ck(_sp.run(["node", "--check", os.path.join(ROOT, "scripts", "map.js")], capture_output=True).returncode == 0,
+           "map.js parses")
 
 print()
 if FAILS:

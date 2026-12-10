@@ -15,6 +15,7 @@ import prelaunch_images as PI                 # the picture-id recipe her "Remov
 import prices as PX                            # website-only price panel (8 Dec 2026)
 import napic as NP                             # NAPIC market page (8 Dec 2026)
 import dosm as DS                              # DOSM income on the Market page
+import map_data as MD                          # the Map page (10 Dec 2026)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS = os.path.join(ROOT, "docs")
@@ -1101,6 +1102,120 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 .askf .ghost{flex:0 0 auto;background:var(--blue);border-color:var(--blue);color:#fff}
 #homeask{margin:0 0 22px;max-width:760px}
 #sec-analysis .chips{display:flex}
+/* Map page (10 Dec 2026; see scripts/map.js) */
+#sec-map{padding:10px}
+#mpwrap{position:relative;display:flex;height:640px;border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:14px;line-height:1.4}
+#mpmap{flex:1;min-width:0;background:#e9edf2;z-index:0}
+#mpmap.mpdraw,#mpmap.mpdraw .leaflet-interactive{cursor:crosshair}
+#mppanel{width:380px;flex:none;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+#mphandle{display:none}
+#mpscroll{overflow-y:auto;flex:1;min-height:0;padding:0 0 30px;-webkit-overflow-scrolling:touch}
+#sec-map .mpsec{border-bottom:1px solid var(--grid);padding:10px 14px}
+#sec-map h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;align-items:center;gap:8px;font-weight:750}
+#sec-map h3 .grow{flex:1}
+#sec-map h3.click{cursor:pointer}
+#sec-map .mpcount{font-size:15px}
+#sec-map .mpcount b{font-size:18px}
+#sec-map .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}
+#sec-map .lab{font-size:12px;color:var(--muted);min-width:62px}
+#sec-map .chip{border:1px solid var(--border);background:var(--surface);color:var(--ink-2);border-radius:16px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+#sec-map .chip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+#sec-map .chip.sm{font-size:12px;padding:3px 9px}
+#sec-map .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+#sec-map .seg button{border:0;background:var(--surface);color:var(--ink-2);padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;border-right:1px solid var(--border)}
+#sec-map .seg button:last-child{border-right:0}
+#sec-map .seg button.on{background:var(--ink);color:var(--surface)}
+#sec-map .mpsw{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin:4px 0}
+#sec-map .mpsw input{width:16px;height:16px;margin:0}
+#sec-map .legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted);margin-top:6px}
+#sec-map .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px}
+#sec-map .legend i.dot{border-radius:50%}
+#sec-map .legend i.ln{height:0;width:16px;border-radius:0;border-top:4px solid var(--c);vertical-align:3px}
+#sec-map .legend i.ln.dash{border-top-style:dashed;border-top-width:3px}
+#sec-map .legend .br{flex-basis:100%;height:0}
+#sec-map .note{font-size:12px;color:var(--muted);margin:6px 0 0}
+#sec-map .dim{opacity:.6}
+#sec-map .warn{color:#d0402b}
+#sec-map .fgroups{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#sec-map .fbody{margin-top:8px}
+#sec-map .ticked{font-size:12px;color:var(--muted);margin-top:6px}
+#sec-map .ticked a{margin-left:6px}
+#sec-map input[type=search]{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:14px;background:var(--surface);color:var(--ink)}
+#sec-map select{padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;max-width:100%}
+#sec-map .mpdist{background:color-mix(in srgb,var(--blue) 6%,var(--surface))}
+#sec-map .mpdist h2{margin:0;font-size:17px}
+#sec-map .kp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+#sec-map .kp>div{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 8px}
+#sec-map .kp small{display:block;color:var(--muted);font-size:11px}
+#sec-map .kp b{font-size:15px}
+#sec-map .kp div.w{grid-column:1/-1}
+#sec-map .kp div.w small+small{margin-top:3px}
+#sec-map .kp .pos{display:flex;flex-direction:column;gap:3px;margin:5px 0 3px;font-size:13px;color:var(--ink)}
+#sec-map .kp .pos b,#sec-map .kp small b{font-size:inherit;display:inline;font-weight:700}
+#sec-map .kp .pos .gp{margin:0 4px 0 0}
+#sec-map .gp{display:inline-block;border-radius:5px;padding:0 6px;font-size:11px;font-weight:650;line-height:18px}
+#sec-map .gp.b40{background:#fdecd6;color:#8a4b00}#sec-map .gp.m40{background:#e3eefb;color:#1b55a3}#sec-map .gp.t20{background:#ddf2e8;color:#0f6a49}
+#sec-map .grp{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;border:1px solid var(--border)}
+#sec-map .grp caption{caption-side:top;text-align:left;font-size:12px;font-weight:650;padding:0 0 4px;color:var(--ink)}
+#sec-map .grp th{text-align:left;font-size:11px;font-weight:650;color:var(--muted);padding:5px 8px;border-bottom:1px solid var(--border);background:none;position:static}
+#sec-map .grp td{padding:5px 8px;border-bottom:1px solid var(--grid)}
+#sec-map .grp td:last-child,#sec-map .grp th:last-child{text-align:right}
+#sec-map .grp td.hit{background:color-mix(in srgb,var(--blue) 14%,transparent);font-weight:650}
+#sec-map .mplist{list-style:none;margin:0;padding:0}
+#sec-map .mplist li{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--grid);cursor:pointer}
+#sec-map .mplist li:hover,#sec-map .mplist li.sel{background:color-mix(in srgb,var(--blue) 7%,transparent)}
+#sec-map .mplist .dt{width:10px;height:10px;border-radius:50%}
+#sec-map .mpalist li{grid-template-columns:12px 1fr auto}
+#sec-map .mpalist .dt{width:12px;height:12px;border-radius:3px;border:1px solid #9aa3af}
+#sec-map .mplist .nm{font-weight:650;font-size:13px}
+#sec-map .mplist .sub{font-size:12px;color:var(--muted)}
+#sec-map .mplist .fig{text-align:right;font-size:12px;white-space:nowrap}
+#sec-map .mplist .fig b{font-size:13px}
+#sec-map .mpnomap li{grid-template-columns:1fr auto;cursor:default}
+#sec-map .bar{height:4px;background:var(--grid);border-radius:2px;margin-top:3px;overflow:hidden}
+#sec-map .bar i{display:block;height:100%}
+#sec-map .mpmore{display:block;margin:8px 14px;padding:7px;text-align:center;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--blue);font:inherit;cursor:pointer;width:calc(100% - 28px)}
+#sec-map .mptabs{display:flex;padding:8px 14px;border-bottom:1px solid var(--grid)}
+#sec-map .mptabs button{flex:1;border:1px solid var(--border);background:var(--surface);color:var(--ink-2);padding:7px 6px;font:inherit;font-size:14px;cursor:pointer}
+#sec-map .mptabs button:first-child{border-radius:8px 0 0 8px}#sec-map .mptabs button:last-child{border-radius:0 8px 8px 0;border-left:0}
+#sec-map .mptabs button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+#sec-map .mptag{position:absolute;left:10px;bottom:22px;z-index:500;background:rgba(255,255,255,.93);color:#1d2430;border:1px solid #dde2ea;border-radius:8px;padding:4px 8px;font-size:12px;max-width:60%;pointer-events:none}
+#sec-map .mptip{font-size:12px;padding:3px 7px}
+#sec-map .mplab{background:none;border:0}
+#sec-map .mplab div{transform:translate(-50%,-50%);display:inline-block;background:rgba(255,255,255,.88);border-radius:6px;padding:1px 6px;font-size:11px;line-height:1.25;text-align:center;white-space:nowrap;color:#1d2430;box-shadow:0 1px 2px rgba(0,0,0,.15);pointer-events:none}
+#sec-map .mplab div b{font-size:12px}
+#sec-map .mplab div small{display:block;color:#5d6676;font-size:10px}
+#sec-map .mptool{display:block;background:#fff;color:#1d2430;border:2px solid rgba(0,0,0,.2);border-radius:6px;padding:5px 9px;font:600 12.5px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;box-shadow:none;min-width:30px}
+#sec-map .mptool.on{background:#111827;color:#fff}
+#sec-map .pc{min-width:230px;color:#1d2430}
+#sec-map .pc h4{margin:0 0 2px;font-size:15px}
+#sec-map .pc .sub{color:#5d6676;font-size:12px;margin-bottom:6px}
+#sec-map .pc table{border-collapse:collapse;width:100%;font-size:13px}
+#sec-map .pc td{padding:2px 0;vertical-align:top;border:0;background:none}
+#sec-map .pc td:first-child{padding-right:12px;white-space:nowrap;color:#3d4553}
+#sec-map .pc td:last-child{text-align:right;font-weight:650}
+#sec-map .pc td small{font-weight:400;color:#5d6676}
+#sec-map .pc .st{display:inline-block;border-radius:5px;padding:0 6px;font-size:12px;color:#fff;margin-bottom:4px}
+#sec-map .pc .acts .go{display:block;margin-top:8px;text-align:center;background:#111827;color:#fff;border-radius:7px;padding:7px;text-decoration:none;font-weight:650}
+#sec-map .pc .acts2{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12.5px}
+#sec-map .pc .pinby{font-size:11px;color:#5d6676;margin-top:6px}
+#sec-map .mpradii{margin:2px 0 4px}
+#mpsv{position:absolute;inset:0;z-index:1200;background:#111;display:flex;flex-direction:column}
+#mpwrap[hidden],#mpsv[hidden]{display:none}
+#mpsv .svbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;background:#fff;color:#1d2430;font-size:13px}
+#mpsv .svbar button{margin-left:auto;font:inherit;padding:5px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer}
+#mpsv #mpsvpano{flex:1;min-height:0;color:#fff}
+#mpsv #mpsvpano .note{color:#ddd;padding:16px}
+@media (max-width:760px){
+  #sec-map{padding:0;border-radius:12px;overflow:hidden}
+  #mpwrap{display:block;border:0;border-radius:0}
+  #mpmap{position:absolute;inset:0}
+  #mppanel{position:absolute;left:0;right:0;bottom:0;width:auto;border-left:0;border-top:1px solid var(--border);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.12);z-index:1000;height:var(--sheet,132px);transition:height .2s}
+  #mppanel.drag{transition:none}
+  #mphandle{display:block;padding:7px 0 3px;cursor:grab;touch-action:none}
+  #mphandle i{display:block;width:40px;height:5px;border-radius:3px;background:#c7ccd4;margin:0 auto}
+  #sec-map .mptag{bottom:calc(var(--sheet,132px) + 10px)}
+}
 /* Market page (NAPIC, 8 Dec 2026) */
 #sec-market h3{font-size:15px;font-weight:750;margin:22px 0 4px}
 #sec-market .mkctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
@@ -1655,6 +1770,36 @@ table.pct tr.live td.l{color:var(--orange)}
   <div id="mkbody"><p class="note">Loading NAPIC's figures…</p></div>
 </div>
 
+<div class="card" id="sec-map" hidden>
+  <p class="note" id="mpload">Loading the map…</p>
+  <div id="mpwrap" hidden>
+    <div id="mpmap"></div>
+    <div class="mptag" id="mptag"></div>
+    <div id="mpsv" hidden></div>
+    <aside id="mppanel">
+      <div id="mphandle"><i></i></div>
+      <div id="mpscroll">
+        <div class="mpsec mpdist" id="mpdist" hidden></div>
+        <div class="mpsec mpdist" id="mpcircle" hidden></div>
+        <div class="mpsec"><div class="mpcount" id="mpcount"></div></div>
+        <div class="mpsec" id="mplayers"></div>
+        <div class="mptabs" id="mptabs"></div>
+        <div id="mptabAreas">
+          <div class="mpsec"><h3><span class="grow">Areas</span><select id="mpasort" aria-label="Sort the areas"></select></h3><p class="note" id="mpanote"></p></div>
+          <ul class="mplist mpalist" id="mpalist"></ul>
+        </div>
+        <div id="mptabProjects" hidden>
+          <div class="mpsec" id="mpfilters"></div>
+          <div class="mpsec"><h3><span class="grow">Projects</span><select id="mpsort" aria-label="Sort the projects"></select></h3></div>
+          <ul class="mplist" id="mplist"></ul>
+          <button class="mpmore" id="mpmore" type="button" hidden></button>
+          <div class="mpsec"><h3 id="mpnmh" class="click"></h3><div id="mpnmbody" hidden><p class="note">TEDUH has no location for these, or its pin falls outside the project's state. To set one: in Google Maps, press and hold the spot and copy the two numbers it shows; tap <b>Set the pin</b>, paste them as the file's first line and tap Commit. Your pin always wins over TEDUH's; the site updates in a few minutes.</p><ul class="mplist mpnomap" id="mpnomap"></ul></div></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
 <div class="card" id="sec-dl">
   <h2>Download Data</h2>
   <p class="note">To download the lists generated from the trackers daily. The weekly PDFs and Excel Sheets include the four areas and the 13 developers, which will be refreshed every Friday.</p>
@@ -1740,7 +1885,7 @@ const TRACKERS = DATA.trackers && DATA.trackers.length ? DATA.trackers : (() => 
 })();
 /* '' is the home page. The tracker lives in the address (#johor), so the
    phone's back button returns to Home and a bookmark reopens the same tracker. */
-const KEYS = new Set(TRACKERS.map(t => t.key).concat('prelaunch', 'analysis', 'market'));
+const KEYS = new Set(TRACKERS.map(t => t.key).concat('prelaunch', 'analysis', 'market', 'map'));
 const fromHash = () => {
   let h = location.hash.slice(1).split('?')[0];
   try { h = decodeURIComponent(h); } catch (e) {}
@@ -1750,7 +1895,7 @@ let tracker = fromHash();
 /* The tracker, Pre-launch or Analysis page last left, with its address (so its
    filters, sort or analysis come back too). Home is skipped: it is a menu. */
 let lastView = null, shownHash = location.hash;
-const viewLabel = k => k === 'prelaunch' ? 'Pre-launch' : k === 'analysis' ? 'Analysis' : k === 'market' ? 'Market' : (TRACKERS.find(t => t.key === k) || {}).label || k;
+const viewLabel = k => k === 'prelaunch' ? 'Pre-launch' : k === 'analysis' ? 'Analysis' : k === 'market' ? 'Market' : k === 'map' ? 'Map' : (TRACKERS.find(t => t.key === k) || {}).label || k;
 function route(key) {
   if (key === tracker) return;
   if (tracker) lastView = { key: tracker, hash: location.hash };
@@ -1917,7 +2062,7 @@ function setSelect(on) { SELECT = on; TICKS.clear(); render(); }
 function cmpbar(msg) {
   const host = $('#cmpbar'); if (!host) return;
   host.textContent = '';
-  const onTracker = tracker && tracker !== 'prelaunch' && tracker !== 'analysis' && tracker !== 'market';
+  const onTracker = tracker && tracker !== 'prelaunch' && tracker !== 'analysis' && tracker !== 'market' && tracker !== 'map';
   host.hidden = !(SELECT && onTracker);
   if (host.hidden) return;
   const n = TICKS.size;
@@ -1963,6 +2108,7 @@ function readView() {
   clearView();
   if (tracker === 'analysis') { AN.reset(); AN.readHash(); return; }
   if (tracker === 'market') { MK.readHash(); return; }
+  if (tracker === 'map') { MAP.readHash(); return; }
   const i = location.hash.indexOf('?');
   if (i < 0 || !tracker) return;
   const u = new URLSearchParams(location.hash.slice(i + 1));
@@ -2192,6 +2338,7 @@ let topOnly = false;           /* opens showing everything; the section-bar togg
 let tableMore = false;         /* Top view: whether the collapsed table rows are open */
 let FOCUS = null;              /* pkey of a picked search result, shown in every section */
 let pickedKey = null;          /* weekly-chart selection, by key so filters can't shift it */
+let JUMP = null;               /* the search box's jump to a project, set below; the Map page uses it */
 /* A filter pauses the Top view: the top 3 of the tracker may not be in the
    filtered list at all, and "#1" always means #1 of the whole tracker. */
 const topOn = () => topOnly && !filtered();
@@ -2254,7 +2401,7 @@ function trackerBar() {
     if (nCheck) { const s = el('span', 'plus check', '+' + nCheck); s.title = 'Needs your check'; hp.appendChild(s); }
     b.appendChild(hp);
     b.appendChild(el('span', 'hs', kind === 'area'
-      ? n + ' area trackers + Pre-launch + Analysis' + (DATA.napic ? ' + Market' : '') : n + ' developer trackers'));
+      ? n + ' area trackers + Pre-launch + Analysis' + (DATA.napic ? ' + Market' : '') + (DATA.map ? ' + Map' : '') : n + ' developer trackers'));
     b.setAttribute('aria-expanded', String(homeOpen === kind));
     b.onclick = () => {
       homeOpen = homeOpen === kind ? '' : kind;
@@ -2312,6 +2459,14 @@ function trackerBar() {
         m.title = 'Recorded sale prices from NAPIC, by area';
         m.setAttribute('aria-pressed', String(tracker === 'market'));
         m.onclick = () => { route('market'); pickedKey = null; FOCUS = null; render(); scrollTo(0, 0); };
+        btns.appendChild(m);
+      }
+      if (DATA.map) {
+        /* Map (10 Dec 2026): her projects as pins over the Market page's areas. */
+        const m = el('button', 'ghost'); m.appendChild(el('span', 'tn', 'Map'));
+        m.title = 'Every project on a map, with area prices, household income and the rail lines';
+        m.setAttribute('aria-pressed', String(tracker === 'map'));
+        m.onclick = () => { route('map'); pickedKey = null; FOCUS = null; render(); scrollTo(0, 0); };
         btns.appendChild(m);
       }
     }
@@ -3668,7 +3823,8 @@ function secnav() {
     TRACKERS.filter(t => (t.kind || 'area') === kind).forEach(t => { const o = el('option', '', t.label); o.value = t.key; g.appendChild(o); });
     if (kind === 'area') { const o = el('option', '', 'Pre-launch'); o.value = 'prelaunch'; g.appendChild(o);
       const a = el('option', '', 'Analysis'); a.value = 'analysis'; g.appendChild(a);
-      if (DATA.napic) { const m = el('option', '', 'Market'); m.value = 'market'; g.appendChild(m); } }
+      if (DATA.napic) { const m = el('option', '', 'Market'); m.value = 'market'; g.appendChild(m); }
+      if (DATA.map) { const m = el('option', '', 'Map'); m.value = 'map'; g.appendChild(m); } }
     if (g.children.length) sel.appendChild(g);
   });
   sel.value = tracker;
@@ -3681,7 +3837,7 @@ function secnav() {
     r.onclick = () => { AN.reset(); history.replaceState(null, '', '#analysis'); render(); scrollTo(0, 0); };
     host.insertBefore(r, sel);            /* before the menu, so a phone sees it without scrolling the bar */
   }
-  if (tracker === 'prelaunch' || tracker === 'analysis' || tracker === 'market') return;
+  if (tracker === 'prelaunch' || tracker === 'analysis' || tracker === 'market' || tracker === 'map') return;
   const an = el('button', 'ghost home', 'Analyse this tracker');
   an.title = 'Open Analysis for the ' + viewLabel(tracker) + ' tracker: top projects, pace, launches';
   an.onclick = () => openAnalysis(AN.forTracker(tracker));
@@ -3741,16 +3897,18 @@ function fchip() {
 }
 
 function render() {
-  const home = !tracker, pre = tracker === 'prelaunch', ana = tracker === 'analysis', mkt = tracker === 'market';
+  const home = !tracker, pre = tracker === 'prelaunch', ana = tracker === 'analysis', mkt = tracker === 'market', mp = tracker === 'map';
   $('#home').hidden = !home;
-  $('#mainview').hidden = home || pre || ana || mkt;
+  $('#mainview').hidden = home || pre || ana || mkt || mp;
   $('#sec-analysis').hidden = !ana;
   $('#sec-market').hidden = !mkt;
+  $('#sec-map').hidden = !mp;
   $('#sec-prelaunch').hidden = !pre;
   if (home) { $('#secnav').hidden = true; trackerBar(); fchip(); return; }
   if (pre) { secnav(); prelaunchView(); fchip(); return; }
   if (ana) { secnav(); AN.open(); fchip(); return; }
   if (mkt) { secnav(); MK.open(); fchip(); return; }
+  if (mp) { secnav(); MAP.open(); fchip(); return; }
   secnav(); sortFilterBar(); table(); insight(); picker(); weekly(); kpis(); movers(); sellthru(); bytype(); trends(); fchip();
 }
 
@@ -3810,6 +3968,7 @@ function render() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
+  JUMP = jump;                         /* the Map page's "Open in <tracker>" lands the same way */
   const show = () => {
     const s = q.value.trim().toLowerCase();
     box.textContent = '';
@@ -3855,6 +4014,7 @@ function render() {
 
 __ANALYSIS_JS__
 __MARKET_JS__
+__MAP_JS__
 
 addEventListener('popstate', () => {
   /* The phone's back button: the page it leaves becomes the one to go back to. */
@@ -3867,6 +4027,7 @@ render();
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => {
   if (tracker === 'analysis') { AN.resize(); return; }
   if (tracker === 'market') { MK.resize(); return; }
+  if (tracker === 'map') { MAP.resize(); return; }
   if (!tracker || tracker === 'prelaunch') return;
   weekly(); movers(); sellthru(); bytype(); }, 160); });
 </script>
@@ -3912,15 +4073,44 @@ def napic_page():
             "toConfirm": len(mine["toConfirm"]), "confirmed": len(mine["confirmed"])}
 
 
+def map_page(payload):
+    """docs/map.json for the Map page (10 Dec 2026; see map_data.py and
+    scripts/map.js), and the version stamps the page fetches it by. Like the
+    Market page it loads only when Map opens. Missing outlines or a broken
+    input cost the Map page only, never the build."""
+    try:
+        with open(NP.MARKET, encoding="utf-8") as f:
+            market = json.load(f)
+    except (OSError, ValueError):
+        market = None
+    try:
+        data = MD.page(payload, market=market, income=DS.load())
+    except Exception as e:                      # noqa: BLE001 -- the rest of the site still builds
+        print(f"WARN map: Map page not built: {type(e).__name__}: {e}")
+        return None
+    if not data:
+        return None
+    body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(DOCS, "map.json"), "w", encoding="utf-8") as f:
+        f.write(body)
+    with open(MD.AREAS, "rb") as f:
+        av = hashlib.sha1(f.read()).hexdigest()[:10]
+    return {"v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10], "av": av,
+            "pins": sum(1 for p in data["projects"] if p["ll"]), "projects": len(data["projects"])}
+
+
 def main():
     os.makedirs(DOCS, exist_ok=True)
     payload = build_payload()
     payload["napic"] = napic_page()
+    payload["map"] = map_page(payload)
     html_out = TEMPLATE.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("</", "<\\/"))
     with open(os.path.join(ROOT, "scripts", "analysis.js"), encoding="utf-8") as f:
         html_out = html_out.replace("__ANALYSIS_JS__", f.read())
     with open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8") as f:
         html_out = html_out.replace("__MARKET_JS__", f.read())
+    with open(os.path.join(ROOT, "scripts", "map.js"), encoding="utf-8") as f:
+        html_out = html_out.replace("__MAP_JS__", f.read())
     html_out = html_out.replace("__SUGGEST_URL__", SUGGEST_URL.rstrip("/"))
     html_out = html_out.replace("__LOGO_V__", logo_version())
     out = os.path.join(DOCS, "index.html")
