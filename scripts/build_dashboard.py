@@ -1391,6 +1391,10 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 
 /* Sold-out rows stay in the table, greyed and tagged; the charts drop them. */
 tr.soldout td{color:var(--muted)}
+.prtag{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:20px;background:var(--goldsoft);
+  border:1px solid var(--gold);color:var(--gold);font:750 10px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  letter-spacing:.05em;vertical-align:1px;white-space:nowrap;cursor:pointer}
+.prtag:hover{background:var(--gold);color:#fff}
 .sotag{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:20px;background:var(--sunk);
   border:1px solid var(--rule);color:var(--muted);font-size:10px;font-weight:750;letter-spacing:.05em;
   text-transform:uppercase;vertical-align:1px;white-space:nowrap}
@@ -2054,6 +2058,25 @@ function nameBtn(p) {
   }
   return b;
 }
+/* The RM tag after a name (her call, 10 Dec 2026): the name opens Analysis,
+   the tag picks the project and goes to its Prices card. Shown once TEDUH's
+   prices or built % / handover have been read for it. */
+function priceTag(p) {
+  if (SELECT || !(p.price || (p.phases || []).length)) return null;
+  const b = el('button', 'prtag', 'RM');
+  b.type = 'button';
+  b.title = 'Prices, built % and handover for ' + p.name;
+  b.setAttribute('aria-label', b.title);
+  b.onclick = e => {
+    e.stopPropagation();
+    pickedKey = pkey(p); picker(); weekly();
+    /* Instant (smooth can do nothing on some engines), then clear of the
+       sticky bar at the top so the card's title shows. */
+    const c = $('#prcard'), bar = document.querySelector('.secnav');
+    if (c) window.scrollTo(0, c.getBoundingClientRect().top + scrollY - (bar ? bar.getBoundingClientRect().height : 0) - 8);
+  };
+  return b;
+}
 function tick(k, name) {
   if (TICKS.has(k)) TICKS.delete(k);
   else if (TICKS.size >= CMP_MAX) { cmpbar('Compare takes ' + CMP_MAX + ' at most. Untick one first.'); return; }
@@ -2599,6 +2622,7 @@ function table() {
     if (FOCUS && pkey(p) === FOCUS) tr.classList.add('focused');
     tr.appendChild(el('td', 'l stick', String(p.no ?? '')));
     const nm = el('td', 'l stick2 nm'); nm.appendChild(nameBtn(p));
+    const rmTag = priceTag(p); if (rmTag) nm.appendChild(rmTag);
     if (p.top) { tr.classList.add('top'); nm.appendChild(el('span', 'toptag', '#' + p.rank)); }
     if (soldOut(p)) nm.appendChild(el('span', 'sotag', 'Sold out'));
     if (staleTag(p)) nm.appendChild(staleTag(p));
@@ -2710,6 +2734,7 @@ function cards(weeks, live) {
     if (folded) { c.classList.add('more'); if (!tableMore) c.classList.add('hide'); nMore++; }
     c.dataset.proj = p.code || ('NOCODE-' + p.name);
     const hd = el('div', 'pch'), nm = el('div', 'pcn'); nm.appendChild(nameBtn(p));
+    const rmTag = priceTag(p); if (rmTag) nm.appendChild(rmTag);
     if (p.top) nm.appendChild(el('span', 'toptag', '#' + p.rank));
     if (soldOut(p)) nm.appendChild(el('span', 'sotag', 'Sold out'));
     if (staleTag(p)) nm.appendChild(staleTag(p));
@@ -3852,7 +3877,7 @@ function secnav() {
   sel2.onclick = () => setSelect(!SELECT);
   host.appendChild(sel2);
   host.appendChild(el('span', 'sep'));
-  [['#sec-table', 'Table'], ['#sec-weekly', 'Weekly sales'], ['#btcard', 'Sold/unsold'],
+  [['#sec-table', 'Table'], ['#sec-weekly', 'Weekly sales'], ['#prcard', 'Prices'], ['#btcard', 'Sold/unsold'],
    ['#sec-movers', 'Movement'], ['#sec-sellthru', 'Sell-through'], ['#sec-trends', 'Trends'],
    ['#sec-dl', 'Download Data']].forEach(([id, label]) => {
     const a = el('a', '', label);

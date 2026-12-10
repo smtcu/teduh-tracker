@@ -685,6 +685,11 @@ scripts/fetch_details.py; panel only, no table columns -- her call) went live
 with it on 10 Dec 2026. Its prices fill on the first scrape after that
 (data/teduh_prices.csv), built % and handover over the following week, as
 fetch_details.py reads a seventh of the codes each run.
+The card sits under Weekly sales and follows the project picked there. Two
+ways in, her call 10 Dec 2026: a **Prices** link in the tracker page's top bar,
+and a small gold **RM** tag after each name in the table and phone cards
+(`priceTag()`; shown once a project has prices or built % read). The name
+itself still opens Analysis.
 
 ## The Map page (built and live 10 Dec 2026)
 
