@@ -646,9 +646,12 @@ if PRX:
     ck(PRX.band_of(300000) == 1 and PRX.band_of(299999) == 0, "a price on a band edge goes to the higher band")
     pf = os.path.join(ROOT, "data", "teduh_prices.csv")
     if os.path.exists(pf):
-        for key, row in PRX.load(pf).items():
-            bs = _j.loads(row.get("bands") or "[]")
-            ck(sum(b[1] for b in bs) == int(row.get("priced") or 0), f"teduh_prices.csv {key}: bands add up to priced")
+        # load() hands the bands back already decoded.
+        prows = PRX.load(pf)
+        bad = [k for k, row in prows.items()
+               if sum(b[1] for b in (row.get("bands") or [])) != int(row.get("priced") or 0)]
+        ck(not bad, f"teduh_prices.csv: each project's bands add up to its priced units ({len(prows)} projects)"
+           + (f"; not: {bad[:5]}" if bad else ""))
 FD = mods.get("fetch_details")
 if FD:
     ck(callable(getattr(FD, "parse", None)) and callable(getattr(FD, "main", None)), "fetch_details has parse() and main()")
