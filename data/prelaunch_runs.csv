@@ -1,4 +1,4 @@
 run,label,last_run,note
-web,"Daily web watch (news, developer sites, Lowyat)",2026-12-09 07:57,"174 sources asked, 20 failed, 5 new finds"
+web,"Daily web watch (news, developer sites, Lowyat)",2026-12-10 07:58,"177 sources asked, 19 failed, 2 new finds"
 laptop,"Weekly laptop check (Facebook ads, social media)",2026-12-09,Runs A + B + C + Google and crt.sh check. Update this date at the end of each laptop session.
 google_ads,Monthly Google ads check,2026-11-27,Run D. Update this date at the end of each run.
