@@ -1,4 +1,4 @@
-name: NAPIC and DOSM market data (test run)
+name: NAPIC, DOSM and rail data (test run)
 
 # Checks scripts/napic.py end to end against NAPIC's real file: the daily
 # "has it changed" check, then the full download and rebuild of the data
@@ -13,6 +13,7 @@ on:
     paths:
       - 'scripts/napic.py'
       - 'scripts/dosm.py'
+      - 'scripts/rail.py'
       - '.github/workflows/napic-check.yml'
   workflow_dispatch:
 
@@ -49,5 +50,10 @@ jobs:
         run: |
           python scripts/dosm.py update
           git --no-pager diff --stat -- data/dosm_income.json data/dosm_source.json
+      - name: Read the rail timetables and rebuild (not committed)
+        run: |
+          python scripts/rail.py update
+          git --no-pager diff --stat -- data/rail.json data/rail_source.json
+          echo "RAILJSON $(gzip -9c data/rail.json | base64 -w0)"
       - name: Self-test with the fresh files
         run: python scripts/selftest.py
