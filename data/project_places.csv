@@ -154,6 +154,8 @@ code,state,source
 13017-50,Selangor,register
 13017-51,Selangor,register
 13074-4,Kuala Lumpur,register
+13096-5,Johor,register
+13119-2,Johor,register
 13203-1,Johor,register
 13243-26,Selangor,register
 13243-28,Selangor,register
@@ -522,6 +524,8 @@ code,state,source
 30641-2,Selangor,teduh
 30645-1,Selangor,teduh
 30667-1,Kuala Lumpur,register
+30680-1,Johor,register
+30680-2,Johor,register
 30688-1,Johor,register
 30688-2,Johor,teduh
 30688-3,Johor,teduh
@@ -565,6 +569,7 @@ code,state,source
 30897-3,Selangor,register
 30907-1,Selangor,register
 30907-2,Selangor,register
+30907-3,Selangor,teduh
 30914-1,Terengganu,register
 30937-1,Kuala Lumpur,register
 30946-1,Johor,register
@@ -626,6 +631,7 @@ code,state,source
 31310-1,Kuala Lumpur,register
 31332-1,Kuala Lumpur,register
 31356-1,Selangor,teduh
+31361-1,Kuala Lumpur,teduh
 31366-1,Johor,teduh
 31426-1,Kuala Lumpur,teduh
 31436-1,Kuala Lumpur,teduh
