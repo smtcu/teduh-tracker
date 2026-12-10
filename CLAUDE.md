@@ -92,6 +92,16 @@ data/napic_resolved/             her answers: <id> = accept | dismiss + the matc
 scripts/dosm.py                  DOSM household income for the Market page -- see Market page
 data/dosm_income.json            income, spending, poverty by district and state (2019, 2022, 2024)
 data/dosm_source.json            when DOSM was last read
+scripts/map.js                   the Map page (put into docs/index.html at build) -- see Map page
+scripts/map_data.py              docs/map.json: pins, areas, figures and rail for the Map page
+scripts/map_areas.py             area outlines -> docs/map-areas.json, data/map_states.json (by hand)
+scripts/rail.py                  rail lines and stations from data.gov.my GTFS -> data/rail.json (monthly)
+data/teduh_pins.csv              TEDUH's map pin per code (read with fetch_details.py)
+data/map_pins/                   her own pins: <code> = "lat, lng" (Set the pin)
+data/map_states.json             state outlines, to drop a pin TEDUH put in the wrong state
+data/rail.json                   rail lines and stations; rail_source.json says when read
+docs/map-areas.json              area outlines (geoBoundaries), fetched when Map opens
+docs/lib/                        Leaflet, GoogleMutant, MapLibre for the Map page (LICENSES.txt)
 scripts/selftest.py              pre-flight contract check — see below
 data/teduh_history.csv           WEEKLY series — Fridays only — drives the Excel files
 data/teduh_daily.csv             DAILY series — every run — drives the website
@@ -673,6 +683,61 @@ the output is sorted, so unchanged figures commit only dosm_source.json.
 The TEDUH price panel built the same day (scripts/prices.py,
 scripts/fetch_details.py; panel only, no table columns -- her call) is on the
 same branch, also not live.
+
+## The Map page (built 10 Dec 2026, on the branch, not live yet)
+
+Her calls, 10 Dec 2026, after the map draft of 8-10 Dec: a **Map** page next
+to Market, on **Google Maps**; tap an area for its figures; a **circle**
+around any spot; the **rail lines running today** with each project's nearest
+station; and Market's area can be picked on a map too. `scripts/map.js` is
+the page, `scripts/map_data.py` writes its `docs/map.json` (~580 KB, ~100 KB
+gzipped) at each build, fetched only when Map opens, with the libraries in
+`docs/lib/` -- the tracker pages carry none of it. Nothing here touches
+projects.csv, the Excel trackers or the PDFs.
+
+- **Pins**: one per tracked project (by its first code), at TEDUH's own
+  `lat` / `lng` from `/api/projek-swasta/{code}`. fetch_details.py's
+  rotation (each code about weekly) writes them to data/teduh_pins.csv at no
+  extra request. No pin, with the reason under "Not on map": not read yet,
+  TEDUH has no location, outside Malaysia, or more than 1 km outside the
+  project's state (data/map_states.json against project_places.csv).
+  Swapped lat / lng are put right. 691 of 839 were on the map when built.
+- **Her pin wins**: "Wrong place? Set the pin" opens GitHub's new-file page
+  for `data/map_pins/<code>` holding `lat, lng` as Google Maps copies it (a
+  note may follow a third comma or go on the next line). The push starts a
+  rebuild-only refresh. A file that is not a point in Malaysia is named in
+  the log and TEDUH's pin stays; selftest fails it too.
+- **Areas** are the Market page's (KL and JB by mukim, else district), shaded
+  by NAPIC's typical RM psf or DOSM's median income, under the Market rules
+  (exact figures, no price / income ratio). Outlines come from geoBoundaries
+  gbOpen MYS (CC BY 3.0) via `scripts/map_areas.py`, run by hand (needs
+  shapely) only if NAPIC adds an area. selftest fails when a Market area has
+  no outline.
+- **Google Maps**: Google's road map (or satellite) once her browser key is
+  the Worker secret `GOOGLE_MAPS_KEY` in Cloudflare -- she makes and sets it
+  herself, restricted in Google Cloud to the site's address and the Maps
+  JavaScript API; never ask for it. worker.js hands it out at `/maps-key.js`,
+  after the sign-in check, never cached, never in the repository. Without
+  it, or if Google refuses it (`gm_authFailure`), the free OpenFreeMap
+  street map shows; "Plain" (outlines only) always works. Street View opens
+  in the page only with Google; otherwise a Google Maps link.
+- **Circle**: 1 / 2 / 3 / 5 km round a tapped spot -- her projects inside,
+  units, unsold, sold this week. NAPIC and DOSM give no exact locations, so
+  prices and income stay by area, never by circle; the panel names the area
+  the centre is in. Distances are straight lines.
+- **Rail**: `scripts/rail.py` reads data.gov.my's GTFS Static: Rapid KL rail
+  (Prasarana, with the track) and KTMB (no track, so drawn station to
+  station, dashed). The launch watch reads it once a month (`rail.py due`);
+  it refuses to save under 5 lines or 100 stations. KTM's short and odd
+  names are written out (`SHORT`, `RENAME`: Bdr Tasek Selatan -> Bandar
+  Tasik Selatan) so a shared station reads as one; a Rapid KL stop filed
+  under route "MRT" is on the Kajang Line (`STOP_ROUTE`). Nearest station:
+  within 5 km, with every line calling within 300 m of it.
+- **Market picker**: market.js draws the same outlines under its area list
+  (`MAP.outlines()`, one download). Klang Valley | Johor only moves the map.
+- The address carries the view (`#map?c=3.148,101.698&r=2&sort=near`), so a
+  map can be shared; "Open in <tracker>" jumps to the row, and Back returns
+  to the same map.
 
 ## Suggest a project -- filling a placeholder row
 
