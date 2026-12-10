@@ -35,6 +35,7 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
           location for the first code of every tracked project.
   Part P  (map draft) base map: OpenStreetMap tile policy, OpenFreeMap.
   Part Q  (map draft) the draft opened in a browser, screenshots in the log.
+  Part R  DOSM income by percentile, for B40 / M40 / T20.
   Part I  (follow-up) OpenDOSM household income, poverty and spending for
           the four states, into the log, for the income draft.
 
@@ -1210,13 +1211,36 @@ def part_q():
     say()
 
 
+# --------------------------------------------------------------- Part R ----
+def part_r():
+    """DOSM income by percentile (for B40 / M40 / T20): hies_state_percentile
+    and hies_malaysia_percentile, KL / Selangor / Putrajaya / Johor and
+    Malaysia. One PCTDATA log line."""
+    say("## Part R -- DOSM household income by percentile")
+    keep = {}
+    for ds in ("hies_malaysia_percentile", "hies_state_percentile"):
+        st, _, body, _ = get(f"{DOSM_API}?id={ds}&limit=20000", timeout=90)
+        if st != 200:
+            say(f"- `{ds}` -> {st} {body[:200]}")
+            continue
+        rows = json.loads(body)
+        say(f"- `{ds}`: {len(rows)} rows; columns {list(rows[0]) if rows else []}")
+        for r in rows[:6]:
+            say(f"  - `{json.dumps(r, ensure_ascii=False)}`")
+        rows = [r for r in rows if r.get("state") in (None, "Malaysia", "Johor", "Selangor", "W.P. Kuala Lumpur", "W.P. Putrajaya")]
+        keep[ds] = rows
+        time.sleep(DOSM_PAUSE)
+    print("PCTDATA " + json.dumps(keep, ensure_ascii=False, separators=(",", ":")), flush=True)
+    say()
+
+
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q, part_r):
         if part.__name__[-1] not in only:
             continue
         try:
