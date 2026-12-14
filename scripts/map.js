@@ -21,7 +21,14 @@
      today from the official timetables (scripts/rail.py), with each project's
      nearest station (straight line, within 5 km). NAPIC and DOSM give no exact
      locations, so prices and income stay by area -- never by circle.
-   - a phone gets the panel as a bottom sheet: peek, half, full. */
+   - a phone gets the panel as a bottom sheet: peek, half, full.
+   - her calls, 14 Dec 2026: the page opens on Klang Valley, with Klang Valley
+     | Johor buttons on the map (REGIONS, shared with the Market page's small
+     map); tapping an area zooms into it as well as showing its figures; and
+     the search box at the top of the site searches the map while Map is open
+     (search()): her projects, areas, rail stations (zoom there with a 1 km
+     circle), trackers, and every project matching the words (developers).
+     Site data only -- no place or address search. */
 const MAP = (() => {
   const $q = s => document.querySelector(s);
   const H = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -41,9 +48,16 @@ const MAP = (() => {
                soldout: ['Sold out', '#199e70'], nocode: ['No TEDUH code', '#a4abb6'], stale: ['Older reading', '#a4abb6'] };
   const stOf = p => p.stale ? 'stale' : (ST[p.status] ? p.status : 'selling');
 
+  /* ---- Klang Valley | Johor: each framed on where her projects are (the rest
+     is a zoom out away). The Market page's small map uses the same two. ---- */
+  const REGIONS = [['kv', 'Klang Valley', ['Kuala Lumpur', 'Selangor', 'Putrajaya'],
+                    k => /^(Kuala Lumpur|Putrajaya)\|/.test(k) || /^Selangor\|(Petaling|Hulu Langat|Gombak|Klang|Sepang)$/.test(k)],
+                   ['jh', 'Johor', ['Johor'], k => /^Johor\|(Johor Bahru · |Kulai$)/.test(k)]];
+  const regionOf = key => (REGIONS.find(r => r[2].includes(String(key || '').split('|')[0])) || REGIONS[0])[0];
+
   let D = null, A = null, map = null, ready = null, sheetAt = 0, gmKey = null, gmRefused = false;
   const blank = () => ({ tab: 'areas', asort: 'shade', base: '', shade: 'psf', b: 'all', per: 'latest', pins: true, fill: true, rail: true,
-                         area: null, sort: 'pct', q: '', open: null, shown: 60, sel: null, circle: null, r: 2, drawing: false,
+                         area: null, sort: 'pct', q: '', open: null, shown: 60, sel: null, circle: null, cname: '', r: 2, drawing: false, reg: 'kv',
                          f: { tracker: new Set(), status: new Set(), kind: new Set(), state: new Set(), year: new Set(),
                               sold: new Set(), size: new Set(), price: new Set(), station: new Set() } });
   let S = blank();
@@ -207,11 +221,10 @@ const MAP = (() => {
       onEachFeature: (f, lyr) => {
         const a = A.areas.find(x => x.key === f.properties.key); if (!a) return;
         shapes[a.key] = lyr;
-        lyr.bindTooltip(() => H(a.label) + ' · ' + H(valText(areaVal(a), a)), { sticky: true, className: 'mptip' });
         lyr.on('click', e => {
           L.DomEvent.stopPropagation(e);
           if (S.drawing) { setCircle([e.latlng.lat, e.latlng.lng]); return; }
-          pickArea(S.area === a.key ? null : a.key, true);
+          if (S.area !== a.key) pickArea(a.key);
         });
       }
     }).addTo(map);
@@ -222,10 +235,32 @@ const MAP = (() => {
     pinRenderer = L.canvas({ pane: 'pins', tolerance: 6 });
     railRenderer = L.canvas({ pane: 'rail', tolerance: 4 });
     map.on('zoomend', () => { labels(); drawRail(); });
+    /* The pins and the rail are drawn on canvases above the areas, so a tap on
+       an area reaches the map, not its outline (found 14 Dec 2026: no area
+       could be tapped). The area under the tap is looked up here. Tapping the
+       picked area again keeps it (a tap that only closes a card must not drop
+       it); a tap outside every area, or Close, does. */
     map.on('click', e => {
       if (S.drawing) { setCircle([e.latlng.lat, e.latlng.lng]); return; }
+      const a = areaAt([e.latlng.lat, e.latlng.lng]);
+      if (a) { if (S.area !== a.key) pickArea(a.key); return; }
       if (S.area) pickArea(null);
     });
+    /* With a mouse, the area under the pointer is named with its figure --
+       for the same reason, looked up here rather than on the outline. */
+    if (matchMedia('(hover: hover)').matches) {
+      const tip = L.tooltip({ className: 'mptip', direction: 'top', offset: [0, -10] });
+      let hov = null;
+      const off = () => { if (hov) { map.closeTooltip(tip); hov = null; } };
+      map.on('mousemove', e => {
+        const onDrawn = [pinRenderer, railRenderer].some(r => r && r._container && r._container.classList.contains('leaflet-interactive'));
+        const a = onDrawn || S.drawing ? null : areaAt([e.latlng.lat, e.latlng.lng]);
+        if (!a) { off(); return; }
+        tip.setLatLng(e.latlng);
+        if (a !== hov) { hov = a; tip.setContent(H(a.label) + ' · ' + H(valText(areaVal(a), a))); map.openTooltip(tip); }
+      });
+      map.on('mouseout zoomstart', off);
+    }
     /* The circle tool sits under the zoom buttons. */
     const Tool = L.Control.extend({ options: { position: 'topleft' }, onAdd: () => {
       const b = L.DomUtil.create('button', 'mptool'); b.type = 'button'; b.id = 'mpctool';
@@ -235,16 +270,41 @@ const MAP = (() => {
       return b;
     } });
     map.addControl(new Tool());
+    /* Klang Valley | Johor, top right: frames the region; a pick stays picked. */
+    const Reg = L.Control.extend({ options: { position: 'topright' }, onAdd: () => {
+      const d = L.DomUtil.create('div', 'mpreg'); d.id = 'mpreg';
+      L.DomEvent.disableClickPropagation(d);
+      for (const [k, t] of REGIONS) {
+        const b = L.DomUtil.create('button', '', d); b.type = 'button'; b.dataset.r = k; b.textContent = t;
+        b.onclick = () => fitRegion(k);
+      }
+      return d;
+    } });
+    map.addControl(new Reg());
     sheetHandle();
     if (!S.base) S.base = gmKey ? 'google' : 'free';
     useBase(S.base);
     drawRail();
     if (S.circle) drawCircle();
     if (innerWidth <= 760) sheet(0);
-    if (S.circle) map.fitBounds(L.latLng(S.circle).toBounds(S.r * 2200));
-    else if (S.area && shapes[S.area]) map.fitBounds(shapes[S.area].getBounds());
-    else map.fitBounds(areaLayer.getBounds(), { padding: [10, 10] });
-    toolState();
+    if (S.circle) { S.reg = circleReg(); map.fitBounds(L.latLng(S.circle).toBounds(S.r * 2200), pad(0)); }
+    else if (S.area && shapes[S.area]) { S.reg = regionOf(S.area); map.fitBounds(shapes[S.area].getBounds(), pad(0)); }
+    else fitRegion(S.reg);
+    toolState(); regState();
+  }
+  /* Room for the phone's bottom sheet at height i (0 peek, 1 half) when framing something. */
+  const pad = i => innerWidth <= 760 ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, SHEETS()[i] + 12] } : { padding: [20, 20] };
+  const circleReg = () => S.circle && S.circle[0] < 2.6 ? 'jh' : 'kv';     // Johor is south of 2.6 N
+  function fitRegion(k) {
+    S.reg = k;
+    const core = REGIONS.find(r => r[0] === k)[3];
+    const ls = Object.keys(shapes).filter(core).map(x => shapes[x]);
+    if (ls.length) map.fitBounds(L.featureGroup(ls).getBounds(), pad(sheetAt === 2 ? 1 : sheetAt));
+    regState(); hash();
+  }
+  function regState() {
+    const d = $q('#mpreg'); if (!d) return;
+    d.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.r === S.reg));
   }
   let pinRenderer = null, railRenderer = null;
 
@@ -346,8 +406,9 @@ const MAP = (() => {
 
   /* ---- the circle: her projects within 1-5 km of a spot ---- */
   const RADII = [1, 2, 3, 5];
-  function setCircle(ll) {
+  function setCircle(ll, name) {
     S.circle = [Math.round(ll[0] * 1e5) / 1e5, Math.round(ll[1] * 1e5) / 1e5];
+    S.cname = name || ''; S.reg = circleReg(); regState();
     S.drawing = false; S.area = null; S.shown = 60; S.tab = 'projects';
     drawCircle(); toolState(); restyle(); drawPins(); render();
     $q('#mpscroll').scrollTop = 0;
@@ -360,7 +421,7 @@ const MAP = (() => {
     const c = L.circleMarker(S.circle, { pane: 'pins', radius: 4, color: '#111827', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false });
     circleLayer.addLayer(c);
   }
-  function clearCircle() { S.circle = null; S.drawing = false; circleLayer.clearLayers(); toolState(); restyle(); drawPins(); render(); }
+  function clearCircle() { S.circle = null; S.cname = ''; S.drawing = false; circleLayer.clearLayers(); toolState(); restyle(); drawPins(); render(); }
   function toolState() {
     const b = $q('#mpctool'); if (!b) return;
     b.classList.toggle('on', S.drawing);
@@ -371,9 +432,9 @@ const MAP = (() => {
     const box = $q('#mpcircle');
     if (!S.circle) { box.hidden = true; return; }
     box.hidden = false;
-    const ps = view(), here = A.areas.find(a => shapes[a.key] && inside(shapes[a.key], S.circle));
+    const ps = view(), here = areaAt(S.circle);
     const unsold = ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0);
-    box.innerHTML = `<h3><span class="grow">Circle · ${S.r} km around a spot</span><a href="#" id="mpcx">Clear</a></h3>
+    box.innerHTML = `<h3><span class="grow">Circle · ${S.r} km around ${S.cname ? H(S.cname) : 'a spot'}</span><a href="#" id="mpcx">Clear</a></h3>
       <div class="mpradii"></div>
       <div class="kp">${[['Your projects', fmt(ps.length), (nFilters() ? 'with the filters' : 'all trackers')],
         ['Units', fmt(ps.reduce((t, p) => t + p.units, 0)), fmt(ps.reduce((t, p) => t + p.sold, 0)) + ' sold'],
@@ -384,8 +445,9 @@ const MAP = (() => {
     const rr = box.querySelector('.mpradii');
     rr.append(seg(RADII.map(r => [r, r + ' km']), S.r, r => { S.r = r; drawCircle(); drawPins(); render(); }));
     $q('#mpcx').onclick = e => { e.preventDefault(); clearCircle(); };
-    if (here) $q('#mpcarea').onclick = e => { e.preventDefault(); S.circle = null; circleLayer.clearLayers(); toolState(); pickArea(here.key); };
+    if (here) $q('#mpcarea').onclick = e => { e.preventDefault(); S.circle = null; S.cname = ''; circleLayer.clearLayers(); toolState(); pickArea(here.key); };
   }
+  const areaAt = ll => A.areas.find(a => shapes[a.key] && shapes[a.key].getBounds().contains(ll) && inside(shapes[a.key], ll));
   function inside(lyr, ll) {
     const pt = [ll[1], ll[0]];
     const g = lyr.feature.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
@@ -400,7 +462,7 @@ const MAP = (() => {
   const pinLink = (p, ll) => 'https://github.com/' + DATA.repo + '/new/main/data/map_pins?filename=' + encodeURIComponent(p.code)
     + '&value=' + encodeURIComponent((ll ? ll.join(', ') : 'paste the latitude, longitude here') + '\n');
   const stationText = p => p.rail ? `${H(p.rail.name)} · ${kmf(p.rail.km)}<br><small>${p.rail.lines.map(H).join(', ')}</small>` : 'none within 5 km';
-  function openCard(p, fly) {
+  function openCard(p, fly, z) {
     S.sel = p.id;
     const c = E('div', 'pc'), stc = ST[stOf(p)];
     c.innerHTML = `<h4>${H(p.name)}</h4><div class="sub">${H(p.dev)}${p.teduh ? '<br>TEDUH: ' + H(p.teduh) : ''}<br>${H(p.codeDisp)} · ${p.trackerLabels.map(H).join(', ')}</div>
@@ -420,7 +482,7 @@ const MAP = (() => {
       <div class="pinby">${p.by === 'you' ? 'Your pin' + (p.pinNote ? ': ' + H(p.pinNote) : '') : 'TEDUH’s location'}</div>`;
     c.querySelector('[data-a=tracker]').onclick = e => { e.preventDefault(); toTracker(p); };
     c.querySelector('[data-a=sv]').onclick = e => { e.preventDefault(); streetView(p); };
-    if (fly) map.setView(p.ll, Math.max(map.getZoom(), 14), { animate: false });
+    if (fly) map.setView(p.ll, Math.max(map.getZoom(), z || 14), { animate: false });
     L.popup({ maxWidth: 300, autoPanPaddingTopLeft: [10, 10], autoPanPaddingBottomRight: [10, 20] }).setLatLng(p.ll).setContent(c).openOn(map);
     drawPins(); list(); hash();
   }
@@ -447,10 +509,11 @@ const MAP = (() => {
   }
 
   /* ---- the panel ---- */
-  function pickArea(k, fromMap) {
+  function pickArea(k) {
     S.area = k; S.shown = 60;
-    if (k) { S.circle = null; S.drawing = false; circleLayer.clearLayers(); toolState(); }
-    if (k && !fromMap && shapes[k]) map.fitBounds(shapes[k].getBounds(), { padding: [20, 20] });
+    if (k) { S.circle = null; S.cname = ''; S.drawing = false; circleLayer.clearLayers(); toolState(); }
+    // Her call, 14 Dec 2026: a tap on the map zooms in too, not only a pick from the list.
+    if (k && shapes[k]) { S.reg = regionOf(k); regState(); map.fitBounds(shapes[k].getBounds(), { ...pad(1), maxZoom: 15 }); }
     restyle(); drawPins(); render();
     if (k) $q('#mpscroll').scrollTop = 0;
     if (k && innerWidth <= 760) sheet(1);
@@ -700,6 +763,71 @@ const MAP = (() => {
       + `${S.shade === 'psf' ? 'Typical RM psf' : 'Household income'}${S.fill ? '' : ' (off)'} · ${fmt(view().length)} pins` + (n ? ` · ${n} not on map` : '');
   }
 
+  /* ---- the search box at the top of the site, while Map is open (her call,
+     14 Dec 2026). Site data only: her projects, areas, rail stations,
+     trackers, and every project matching the words (which is how a developer
+     is found -- TEDUH's SPV names rarely carry the group's name). Best match
+     first: the whole name, then its start, then the start of a word in it. ---- */
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function score(text, q) {
+    const t = norm(text); if (!t || !q) return null;
+    return t === q ? 0 : t.startsWith(q) ? 1 : (' ' + t).includes(' ' + q) ? 2 : t.includes(q) ? 3 : null;
+  }
+  const best = (q, ...xs) => xs.reduce((b, x) => { const v = score(x, q); return v != null && (b == null || v < b) ? v : b; }, null);
+  function search(raw) {
+    if (!D || !map) return null;
+    const q = norm(raw); if (q.length < 2) return [];
+    const out = [], take = (xs, n) => xs.sort((a, b) => a.sc - b.sc || a.n.localeCompare(b.n)).slice(0, n);
+    const kindOf = a => a.mukim ? (a.state === 'Johor' ? 'Mukim in Johor Bahru' : 'Mukim in KL') : a.state === 'Putrajaya' ? 'Putrajaya' : 'District in ' + a.state;
+    out.push(...take(A.areas.map(a => ({ sc: best(q, a.label), n: a.label, d: kindOf(a) + ' · zoom in, with its prices and income', go: () => goArea(a.key) }))
+      .filter(h => h.sc != null), 3));
+    if (D.rail) {
+      const col = {}; D.rail.lines.forEach(l => { col[l.id] = l.name; });
+      out.push(...take(D.rail.stations.map(st => ({ sc: best(q, st.name, st.name + ' station'), n: st.name + ' station',
+        d: st.lines.map(i => col[i] || i).join(', ') + ' · zoom in, with your projects within 1 km', go: () => goStation(st) }))
+        .filter(h => h.sc != null), 3));
+    }
+    const onm = onMap();
+    out.push(...take(D.trackers.map(t => ({ t, sc: best(q, t.label, t.key) })).filter(h => h.sc != null)
+      .map(({ t, sc }) => ({ sc, n: t.label + ' tracker', d: fmt(onm.filter(p => p.trackers.includes(t.key)).length) + ' projects on the map · show them all', go: () => goTracker(t.key) })), 2));
+    const ps = D.projects.map(p => ({ p, sc: best(q, p.name, p.teduh, ...p.codes), dv: score(p.dev, q) }))
+      .filter(h => h.sc != null || h.dv != null);
+    out.push(...take(ps.filter(h => h.sc != null).map(({ p, sc }) => ({ sc: sc + .5, n: p.name,
+      d: (p.ll ? '' : 'Not on the map (' + p.why + ') · ') + [p.teduh && norm(p.teduh) !== norm(p.name) ? p.teduh : '', p.codeDisp, p.trackerLabels[0]].filter(Boolean).join(' · '),
+      go: () => goProject(p) })), 5));
+    out.sort((a, b) => a.sc - b.sc);
+    const all = ps.filter(h => h.p.ll);
+    if (all.length > 1 || (all.length === 1 && all[0].sc == null))
+      out.push({ sc: 9, n: 'Every project matching “' + raw.trim() + '”', d: fmt(all.length) + ' on the map · names, TEDUH names, developers and codes', go: () => goMatch(raw.trim()) });
+    return out.slice(0, 10);
+  }
+  function fitPins(ps) {
+    if (ps.length) map.fitBounds(L.latLngBounds(ps.map(p => p.ll)), { ...pad(1), maxZoom: 15 });
+  }
+  function freshView(tab) {            // a search pick starts from a clean map, except the layers she chose
+    S.area = null; S.circle = null; S.cname = ''; S.drawing = false; S.shown = 60; S.sel = null; S.tab = tab;
+    circleLayer.clearLayers(); map.closePopup(); toolState();
+  }
+  function goArea(k) { freshView('areas'); pickArea(k); }   // places keep her filters; a tracker or name replaces them
+  function goStation(st) { freshView('projects'); S.r = 1; setCircle(st.ll, st.name + ' station'); map.fitBounds(L.latLng(st.ll).toBounds(S.r * 2200), pad(1)); }
+  function goTracker(k) {
+    freshView('projects'); S.q = ''; for (const x in S.f) S.f[x].clear(); S.f.tracker.add(k);
+    restyle(); drawPins(); render(); fitPins(view()); if (innerWidth <= 760) sheet(1);
+  }
+  function goMatch(text) {
+    freshView('projects'); S.q = text; for (const x in S.f) S.f[x].clear();
+    restyle(); drawPins(); render(); fitPins(view()); if (innerWidth <= 760) sheet(1);
+  }
+  function goProject(p) {
+    if (!p.ll) { toTracker(p); return; }
+    if (!passes(p) || (S.area && p.area !== S.area) || !inCircle(p)) { S.q = ''; for (const x in S.f) S.f[x].clear(); freshView(S.tab); }
+    S.reg = regionOf(p.area || p.state); regState();
+    restyle(); render();
+    if (innerWidth <= 760) sheet(0);
+    openCard(p, true, 15);
+  }
+
   /* ---- the address carries the view, so it can be bookmarked or sent ---- */
   function hash() {
     if (tracker !== 'map') return;
@@ -708,7 +836,8 @@ const MAP = (() => {
     if (S.base === 'plain' || S.base === 'satellite') u.set('base', S.base);       // the default (Google, else the free map) is not written
     if (!S.rail) u.set('rail', '0');
     if (S.area) u.set('area', S.area);
-    if (S.circle) { u.set('c', S.circle.join(',')); u.set('r', S.r); }
+    if (S.circle) { u.set('c', S.circle.join(',')); u.set('r', S.r); if (S.cname) u.set('at', S.cname); }
+    if (!S.area && !S.circle && S.reg !== b.reg) u.set('reg', S.reg);
     if (S.q) u.set('q', S.q);
     for (const [k, v] of Object.entries(S.f)) if (v.size) u.set(k, [...v].join(','));
     const h = '#map' + (u.toString() ? '?' + u.toString() : '');
@@ -727,7 +856,8 @@ const MAP = (() => {
     if (q.get('rail') === '0') S.rail = false;
     if (q.get('q')) S.q = q.get('q');
     const c = (q.get('c') || '').split(',').map(Number);
-    if (c.length === 2 && c.every(isFinite)) { S.circle = c; S.r = RADII.includes(+q.get('r')) ? +q.get('r') : 2; }
+    if (c.length === 2 && c.every(isFinite)) { S.circle = c; S.r = RADII.includes(+q.get('r')) ? +q.get('r') : 2; S.cname = q.get('at') || ''; }
+    if (REGIONS.some(r => r[0] === q.get('reg'))) S.reg = q.get('reg');
     for (const k in S.f) if (q.get(k)) q.get(k).split(',').forEach(v => S.f[k].add(v));
   }
 
@@ -761,5 +891,5 @@ const MAP = (() => {
     if (!map || tracker !== 'map') return;
     fit(); if (innerWidth <= 760) sheet(sheetAt); map.invalidateSize(); labels();
   }
-  return { open, readHash, resize, outlines };
+  return { open, readHash, resize, outlines, search, REGIONS, regionOf };
 })();

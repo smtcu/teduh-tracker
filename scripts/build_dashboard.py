@@ -901,7 +901,7 @@ button,.btn{font:inherit;color:inherit;cursor:pointer}
 #q{width:100%;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:9px 13px;min-height:40px;box-sizing:border-box}
 #q::placeholder{color:var(--muted)}
 #q:focus{outline:2px solid var(--blue);outline-offset:1px}
-.qr{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);z-index:40;overflow:hidden}
+.qr{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);z-index:1300;overflow:hidden}
 .qrow{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--grid);padding:9px 13px;font:inherit;cursor:pointer;color:var(--ink)}
 .qrow:last-child{border-bottom:0}
 .qrow:hover,.qrow:focus-visible{background:var(--hl)}
@@ -1192,6 +1192,10 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-map .mplab div small{display:block;color:#5d6676;font-size:10px}
 #sec-map .mptool{display:block;background:#fff;color:#1d2430;border:2px solid rgba(0,0,0,.2);border-radius:6px;padding:5px 9px;font:600 12.5px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;box-shadow:none;min-width:30px}
 #sec-map .mptool.on{background:#111827;color:#fff}
+#sec-map .mpreg{display:flex;border:2px solid rgba(0,0,0,.2);border-radius:6px;overflow:hidden;background:#fff}
+#sec-map .mpreg button{border:0;background:#fff;color:#1d2430;padding:5px 10px;font:600 12.5px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+#sec-map .mpreg button+button{border-left:1px solid #d5dae1}
+#sec-map .mpreg button.on{background:#111827;color:#fff}
 #sec-map .pc{min-width:230px;color:#1d2430}
 #sec-map .pc h4{margin:0 0 2px;font-size:15px}
 #sec-map .pc .sub{color:#5d6676;font-size:12px;margin-bottom:6px}
@@ -2371,6 +2375,7 @@ let tableMore = false;         /* Top view: whether the collapsed table rows are
 let FOCUS = null;              /* pkey of a picked search result, shown in every section */
 let pickedKey = null;          /* weekly-chart selection, by key so filters can't shift it */
 let JUMP = null;               /* the search box's jump to a project, set below; the Map page uses it */
+let QSCOPE = null;             /* the search box's placeholder for the page shown, set below */
 /* A filter pauses the Top view: the top 3 of the tracker may not be in the
    filtered list at all, and "#1" always means #1 of the whole tracker. */
 const topOn = () => topOnly && !filtered();
@@ -3954,6 +3959,7 @@ function fchip() {
 
 function render() {
   const home = !tracker, pre = tracker === 'prelaunch', ana = tracker === 'analysis', mkt = tracker === 'market', mp = tracker === 'map';
+  if (QSCOPE) QSCOPE();
   $('#home').hidden = !home;
   $('#mainview').hidden = home || pre || ana || mkt || mp;
   $('#sec-analysis').hidden = !ana;
@@ -4025,10 +4031,38 @@ function render() {
     }
   };
   JUMP = jump;                         /* the Map page's "Open in <tracker>" lands the same way */
+  /* On Map and Market the same box searches that page (her call, 14 Dec
+     2026): MAP.search() and MK.search() give rows of name, detail and what a
+     tap does. Everywhere else it searches the trackers, as before. */
+  const PH = q.placeholder;
+  QSCOPE = () => {
+    q.placeholder = tracker === 'map' ? 'Search the map: a project, area, rail station or developer…'
+      : tracker === 'market' ? 'Search Market: an area, one of your projects or a NAPIC development…' : PH;
+    if (q.dataset.scope !== (tracker || '')) { q.dataset.scope = tracker || ''; q.value = ''; box.hidden = true; }
+  };
+  const pageSearch = s => {
+    const pg = tracker === 'map' ? MAP : tracker === 'market' ? MK : null;
+    if (!pg) return false;
+    const hits = pg.search(s);
+    if (hits === null) box.appendChild(el('div', 'qnone', 'The page is still loading. Try again in a moment.'));
+    else hits.forEach(h => {
+      const b = el('button', 'qrow');
+      b.appendChild(el('span', 'qn', h.n));
+      b.appendChild(el('span', 'qd', h.d));
+      b.onclick = () => { q.value = ''; box.hidden = true; q.blur(); h.go(); };
+      box.appendChild(b);
+    });
+    if (hits && !hits.length) box.appendChild(el('div', 'qnone', pg === MAP
+      ? 'Nothing on the map matches. Projects, areas, rail stations, trackers and developers are searched.'
+      : 'Nothing matches. Areas, your projects and NAPIC developments are searched.'));
+    box.hidden = false;
+    return true;
+  };
   const show = () => {
     const s = q.value.trim().toLowerCase();
     box.textContent = '';
     if (s.length < 2) { box.hidden = true; return; }
+    if (pageSearch(q.value.trim())) return;
     // Horizon 27 is on two trackers but has one pre-launch card: list it once.
     const plShown = new Set();
     const hits = ALL.filter(p => hay(p).includes(s)).filter(p => {
@@ -4092,11 +4126,25 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() 
 """
 
 
-def napic_page():
+def market_places(mapped):
+    """Her projects and the Market area each is in, for the Market page's
+    search (her call, 14 Dec 2026): [name, TEDUH name, area key, tracker].
+    The area is the Map page's, from the project's pin; a project with no pin
+    falls back to its whole state ("State|*"), which the page says."""
+    out = []
+    for p in mapped or []:
+        area = p.get("area") or ((p.get("state") or "") + "|*" if p.get("state") else "")
+        if area:
+            out.append([p["name"], p.get("teduh") or "", area, (p.get("trackerLabels") or [""])[0]])
+    return out
+
+
+def napic_page(mapped=None):
     """docs/market.json for the Market page (agreed 8 Dec 2026; see napic.py),
     and the few figures the main page needs. Loaded by the page only when
     Market opens, so the tracker pages stay as light as they were. A missing
-    or broken NAPIC file costs the Market page only, never the build."""
+    or broken NAPIC file costs the Market page only, never the build.
+    `mapped` is the Map page's projects, for the page's search."""
     try:
         with open(NP.MARKET, encoding="utf-8") as f:
             market = json.load(f)
@@ -4115,6 +4163,7 @@ def napic_page():
         mine = {"toConfirm": [], "confirmed": []}
     src = NP.load_source()
     market.update(mine)
+    market["places"] = market_places(mapped)
     market["source"] = {"read": src.get("read", ""), "url": src.get("url", "")}
     income = DS.load()                          # DOSM household income; None leaves the section out
     if income:
@@ -4133,7 +4182,8 @@ def map_page(payload):
     """docs/map.json for the Map page (10 Dec 2026; see map_data.py and
     scripts/map.js), and the version stamps the page fetches it by. Like the
     Market page it loads only when Map opens. Missing outlines or a broken
-    input cost the Map page only, never the build."""
+    input cost the Map page only, never the build. Returns the stamps and the
+    projects (with their areas), which the Market page's search uses."""
     try:
         with open(NP.MARKET, encoding="utf-8") as f:
             market = json.load(f)
@@ -4143,23 +4193,24 @@ def map_page(payload):
         data = MD.page(payload, market=market, income=DS.load())
     except Exception as e:                      # noqa: BLE001 -- the rest of the site still builds
         print(f"WARN map: Map page not built: {type(e).__name__}: {e}")
-        return None
+        return None, []
     if not data:
-        return None
+        return None, []
     body = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(DOCS, "map.json"), "w", encoding="utf-8") as f:
         f.write(body)
     with open(MD.AREAS, "rb") as f:
         av = hashlib.sha1(f.read()).hexdigest()[:10]
-    return {"v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10], "av": av,
-            "pins": sum(1 for p in data["projects"] if p["ll"]), "projects": len(data["projects"])}
+    return ({"v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10], "av": av,
+             "pins": sum(1 for p in data["projects"] if p["ll"]), "projects": len(data["projects"])},
+            data["projects"])
 
 
 def main():
     os.makedirs(DOCS, exist_ok=True)
     payload = build_payload()
-    payload["napic"] = napic_page()
-    payload["map"] = map_page(payload)
+    payload["map"], mapped = map_page(payload)
+    payload["napic"] = napic_page(mapped)
     html_out = TEMPLATE.replace("__DATA__", json.dumps(payload, ensure_ascii=False).replace("</", "<\\/"))
     with open(os.path.join(ROOT, "scripts", "analysis.js"), encoding="utf-8") as f:
         html_out = html_out.replace("__ANALYSIS_JS__", f.read())

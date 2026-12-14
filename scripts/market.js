@@ -26,7 +26,13 @@
    - her call, 10 Dec 2026: the area can also be picked on a map (plain
      outlines from the Map page's docs/map-areas.json, loaded through
      MAP.outlines() so they come down once). The list stays; the map follows it.
-     Klang Valley | Johor only moves the map. */
+     Klang Valley | Johor only moves the map.
+   - her calls, 14 Dec 2026: the small map zooms into the area picked (by the
+     list, a tap or the search), with Zoom out and Klang Valley | Johor to go
+     back; and the search box at the top of the site searches this page while
+     it is open (search()): areas, her projects (each opens the area it is in,
+     from the Map page's pin, in market.json "places") and NAPIC's
+     developments (opens the area with the list narrowed to it). */
 const MK = (() => {
   const $id = id => document.getElementById(id);
   const km = n => n === null || n === undefined ? '–' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'm' : Math.round(n / 1000) + 'k';
@@ -75,7 +81,7 @@ const MK = (() => {
       + ' Resale and new homes together — NAPIC does not mark which. These are the prices homes changed hands at, not asking prices.'
       + (src.read ? ' File read ' + dmy(src.read) + '.' : '');
     body.appendChild(mine());
-    body.appendChild(el('h3', '', 'Prices by area'));
+    const ph = el('h3', '', 'Prices by area'); ph.id = 'mkareah'; body.appendChild(ph);
     const ctl = el('div'); ctl.id = 'mkctl'; body.appendChild(ctl);
     body.appendChild(pickerBox());
     const k = el('div', 'mkkpis'); k.id = 'mkkpis'; body.appendChild(k);
@@ -91,9 +97,9 @@ const MK = (() => {
     const tn = el('p', 'note'); tn.id = 'mktypenote'; body.appendChild(tn);
     const ts = el('div', 'mkscroll'), tt = el('table'); tt.id = 'mktypes'; ts.appendChild(tt); body.appendChild(ts);
     if (D.income) { const ib = el('div'); ib.id = 'mkincome'; body.appendChild(ib); }
-    body.appendChild(el('h3', '', 'Developments in this area'));
+    const dh = el('h3', '', 'Developments in this area'); dh.id = 'mkdevh'; body.appendChild(dh);
     body.appendChild(el('p', 'note', 'NAPIC’s own names, with at least 2 recorded sales. Most sold first.'));
-    const q = el('input'); q.type = 'search'; q.placeholder = 'Search a development, e.g. Mont Kiara'; q.className = 'sgin'; q.value = S.q;
+    const q = el('input'); q.type = 'search'; q.placeholder = 'Search a development, e.g. Mont Kiara'; q.className = 'sgin'; q.value = S.q; q.id = 'mkq';
     q.style.maxWidth = '420px'; q.style.width = '100%'; q.style.marginBottom = '8px';
     q.oninput = () => { S.q = q.value.trim(); S.show = 30; writeHash(); schemes(); };
     body.appendChild(q);
@@ -105,13 +111,9 @@ const MK = (() => {
   function figures() { writeHash(); kpis(); chart(); types(); income(); schemes(); pickerShow(); }
 
   /* ---------- the area picker map ---------- */
-  let pm = null, pmLayer = null, pmRegion = null, pmFor = null;
-  // Each region opens on where the projects are (the rest is a zoom out away);
-  // a picked area outside that is always brought into view.
-  const REGIONS = [['kv', 'Klang Valley', ['Kuala Lumpur', 'Selangor', 'Putrajaya'],
-                    k => /^(Kuala Lumpur|Putrajaya)\|/.test(k) || /^Selangor\|(Petaling|Hulu Langat|Gombak|Klang|Sepang)$/.test(k)],
-                   ['jh', 'Johor', ['Johor'], k => /^Johor\|(Johor Bahru · |Kulai$)/.test(k)]];
-  const regionOf = area => (REGIONS.find(r => r[2].includes(area.split('|')[0])) || REGIONS[0])[0];
+  let pm = null, pmLayer = null, pmRegion = null, pmFor = null, pmZoomed = false;
+  // Klang Valley | Johor are the Map page's (MAP.REGIONS): each opens on where
+  // the projects are, the rest a zoom out away.
   const pickKey = k => k.startsWith('Putrajaya|') ? 'Putrajaya|*' : k;   // Putrajaya is one area
   function pickerBox() {
     const box = el('div', 'mkmapbox'); box.id = 'mkmapbox'; box.hidden = true;
@@ -147,31 +149,87 @@ const MK = (() => {
       pmRegion = pmFor = null; pickerShow();
     }, () => {});
   }
-  function fitRegion(withPick) {
-    const [, , , core] = REGIONS.find(r => r[0] === pmRegion);
-    const ls = pmLayer.getLayers().filter(l => core(l.feature.properties.key) || (withPick && pmStyle(l.feature).weight === 2));
+  function fitRegion() {
+    const [, , , core] = MAP.REGIONS.find(r => r[0] === pmRegion);
+    const ls = pmLayer.getLayers().filter(l => core(l.feature.properties.key));
     if (ls.length) pm.fitBounds(L.featureGroup(ls).getBounds(), { padding: [8, 8], animate: false });
+    pmZoomed = false;
+  }
+  /* A new pick, however it was made, is zoomed into: its neighbours stay at
+     the edges for the next tap, and Zoom out goes back to the region. */
+  function fitPick() {
+    const ls = pmLayer.getLayers().filter(l => pmStyle(l.feature).weight === 2);
+    if (!ls.length) { fitRegion(); return; }
+    pm.fitBounds(L.featureGroup(ls).getBounds(), { padding: [28, 28], maxZoom: 12, animate: false });
+    pmZoomed = true;
   }
   function pickerShow() {
     if (!pm || !pmLayer) return;
     pmLayer.setStyle(pmStyle);
     pmLayer.eachLayer(l => { if (pmStyle(l.feature).weight === 2) l.bringToFront(); });
-    const r = regionOf(S.area);
-    if (pmFor !== S.area) {                       // a new pick: show it, unless it is already in view
-      const inView = pmRegion === r && pmLayer.getLayers().filter(l => pmStyle(l.feature).weight === 2)
-        .every(l => pm.getBounds().contains(l.getBounds()));
-      pmFor = S.area;
-      if (!inView) { pmRegion = r; pm.invalidateSize(); fitRegion(true); }
-    }
+    if (pmFor !== S.area) { pmFor = S.area; pmRegion = MAP.regionOf(S.area); pm.invalidateSize(); fitPick(); }
     const top = $id('mkmaptop'); top.textContent = '';
-    top.appendChild(el('span', '', 'Or tap an area on the map'));
+    top.appendChild(el('span', '', pmZoomed ? 'Tap a neighbouring area, or' : 'Or tap an area on the map'));
     const box = el('div', 'mkchips');
-    REGIONS.forEach(([k, t]) => {
-      const b = el('button', 'mkchip' + (pmRegion === k ? ' on' : ''), t);
-      b.onclick = () => { pmRegion = k; fitRegion(false); pickerShow(); };
+    if (pmZoomed) {
+      const z = el('button', 'mkchip', 'Zoom out');
+      z.onclick = () => { fitRegion(); pickerShow(); };
+      box.appendChild(z);
+    }
+    MAP.REGIONS.forEach(([k, t]) => {
+      const b = el('button', 'mkchip' + (pmRegion === k && !pmZoomed ? ' on' : ''), t);
+      b.onclick = () => { pmRegion = k; fitRegion(); pickerShow(); };
       box.appendChild(b);
     });
     top.appendChild(box);
+  }
+
+  /* ---------- the search box at the top of the site, while Market is open ---------- */
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  function score(text, q) {
+    const t = norm(text); if (!t || !q) return null;
+    return t === q ? 0 : t.startsWith(q) ? 1 : (' ' + t).includes(' ' + q) ? 2 : t.includes(q) ? 3 : null;
+  }
+  const best = (q, ...xs) => xs.reduce((b, x) => { const v = score(x, q); return v != null && (b == null || v < b) ? v : b; }, null);
+  const areaName = k => { const [st, a] = pickKey(k).split('|'); return label(st, a); };
+  function search(raw) {
+    if (!D) return null;
+    const q = norm(raw); if (q.length < 2) return [];
+    const take = (xs, n) => xs.filter(h => h.sc != null).sort((a, b) => a.sc - b.sc || a.n.localeCompare(b.n)).slice(0, n);
+    const areas = [];
+    for (const [st, list] of Object.entries(D.areas)) {
+      areas.push({ sc: best(q, st, 'All of ' + st), n: 'All of ' + st, d: 'State · its prices, and income', go: () => goArea(st + '|*') });
+      if (st !== 'Putrajaya') list.forEach(a => areas.push({ sc: best(q, a, a.split(' · ').pop()), n: label(st, a),
+        d: (st === 'Kuala Lumpur' || a.includes(' · ') ? 'Mukim' : 'District') + ' · ' + st, go: () => goArea(st + '|' + a) }));
+    }
+    const mine = (D.places || []).map(([n, t, k, tl]) => ({ sc: best(q, n, t), n, k,
+      d: 'Your project · ' + tl + ' · ' + (k.endsWith('|*') ? 'no map pin yet, so all of ' + k.split('|')[0] : 'in ' + areaName(k)),
+      go: () => goArea(k) })).filter(h => D.stats[pickKey(h.k)]);       // outside the four states: not on this page
+    const devs = [];
+    for (const [k, rows] of Object.entries(D.schemes)) rows.forEach(r => {
+      const sc = score(r[0], q);
+      if (sc != null) devs.push({ sc: sc + .5, n: r[0], d: 'NAPIC development · ' + areaName(k) + (r[4] ? ' · last sale ' + dmy(r[4]) : ''), go: () => goDev(k, r) });
+    });
+    const out = [...take(areas, 3), ...take(mine, 4), ...take(devs, 4)].sort((a, b) => a.sc - b.sc);
+    return out.slice(0, 10);
+  }
+  const toSection = id => {
+    const h = $id(id); if (!h) return;
+    const bar = document.querySelector('.secnav');
+    window.scrollTo(0, h.getBoundingClientRect().top + scrollY - (bar ? bar.getBoundingClientRect().height : 0) - 8);
+  };
+  function goArea(k) {
+    S.area = D.stats[pickKey(k)] ? pickKey(k) : 'Kuala Lumpur|*';
+    S.q = ''; S.show = 30; const i = $id('mkq'); if (i) i.value = '';
+    controls(); figures(); toSection('mkareah');
+  }
+  function goDev(k, r) {
+    S.area = pickKey(k); S.q = r[0]; S.show = 30;
+    if (S.bk !== 'all' && r[1] !== S.bk) S.bk = 'all';
+    if (!r[5][S.per]) S.per = (D.periods.find(p => r[5][p[0]]) || D.periods[0])[0];   // a period it sold in
+    const i = $id('mkq'); if (i) i.value = S.q;
+    controls(); figures(); toSection('mkdevh');
   }
 
   function controls() {
@@ -506,5 +564,5 @@ const MK = (() => {
   }
   function redrawTodo() { const o = $id('mktodo'); if (o) o.replaceWith(todo()); }
 
-  return { open, readHash, resize: () => { if (D && tracker === 'market') chart(); } };
+  return { open, readHash, search, resize: () => { if (D && tracker === 'market') chart(); } };
 })();

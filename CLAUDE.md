@@ -746,6 +746,34 @@ projects.csv, the Excel trackers or the PDFs.
   map can be shared; "Open in <tracker>" jumps to the row, and Back returns
   to the same map.
 
+**Search and zoom** (her calls, 14 Dec 2026, after "the map is too broad"):
+- Map opens on **Klang Valley**, with **Klang Valley | Johor** buttons on the
+  map (`REGIONS` in map.js, each framed on where the projects are; Market's
+  small map uses the same two through `MAP.REGIONS`). `reg=jh` in the address.
+- **Tapping an area zooms into it** as well as opening its figures, on both
+  pages; Market's small map gets Zoom out. Tapping the picked area again keeps
+  it (a tap that only closes a card must not drop it); a tap outside every
+  area, or Close, drops it.
+- **Taps on areas never reached the outlines** before this (found the same
+  day): the pins and rail are drawn on canvases in panes above the areas, so
+  Leaflet hands the tap to the map. `map.on('click')` looks up the area under
+  the tap (`areaAt()`), and the hover label is done the same way. selftest
+  checks the click handler keeps doing so.
+- **The search box at the top of the site searches the page** while Map or
+  Market is open (`MAP.search()` / `MK.search()`; elsewhere it searches the
+  trackers as before). **Site data only** -- no place or address search (her
+  call; Google's place search would need the Places API on her key).
+  - Map: her projects (pin and card; one with no pin opens in its tracker),
+    areas (zoom and figures), rail stations (zoom with a **1 km circle**,
+    named in the panel, `at=` in the address), trackers, and "Every project
+    matching ..." -- how a developer is found, since SPV names rarely carry
+    the group's name. Places keep her filters; a tracker or name replaces them.
+  - Market: areas, her projects (opens the area its pin is in -- market.json
+    `places`, written by build_dashboard.py from the Map page's projects, so
+    map_page() now runs first; no pin = the whole state, said so) and NAPIC
+    developments (opens the area with its list narrowed to that name, in a
+    period it sold in).
+
 ## Suggest a project -- filling a placeholder row
 
 The site's "Suggest a project" form calls the `teduh-workflow-trigger` Worker
@@ -791,7 +819,8 @@ sign out of Basic Auth, and iPad Safari keeps it until the app is closed.
 - The search box matches the marketing name, the **registered TEDUH name**
   (`teduh_name` from the scrape -- Trinity Sensoria is BAYU CERIA, Dawn KLCC
   is MENARA SENJA), every code, and the developer. Picking a result switches
-  tracker and selects the project.
+  tracker and selects the project. On the Map and Market pages the same box
+  searches that page instead (see the Map page's "Search and zoom").
 - Multi-code projects display as a compressed range: `10279-5 ~ 8`, via
   `code_range()` in build_dashboard.py. projects.csv still stores every code
   in full -- only the display is compressed.

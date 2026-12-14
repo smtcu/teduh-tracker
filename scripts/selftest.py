@@ -865,6 +865,30 @@ if BD:
         kjs = fh.read()
     ck("MAP.outlines()" in kjs and re.search(r"return \{[^}]*\boutlines\b[^}]*\};", mjs) is not None,
        "map.js hands the area outlines to the Market page's picker (MAP.outlines)")
+    # 14 Dec 2026: the top search box searches Map and Market while they are open,
+    # Klang Valley | Johor are shared, and a tap on the map finds the area under it.
+    ret = re.search(r"return \{([^}]*)\};\s*\}\)\(\);\s*$", mjs)
+    ck(ret is not None and all(re.search(r"\b" + k + r"\b", ret.group(1)) for k in ("search", "REGIONS", "regionOf")),
+       "map.js hands search(), REGIONS and regionOf() to the page and the Market picker")
+    ck(re.search(r"return \{[^\n]*\bsearch\b[^\n]*\};\s*\}\)\(\);\s*$", kjs) is not None and "MAP.REGIONS" in kjs and "MAP.regionOf" in kjs,
+       "market.js offers search() and takes Klang Valley | Johor from the Map page")
+    ck("pg.search(" in BD.TEMPLATE and "tracker === 'map' ? MAP : tracker === 'market' ? MK" in BD.TEMPLATE,
+       "the top search box asks the Map / Market page while it is open")
+    mc = re.search(r"map\.on\('click', e => \{(.*?)\n    \}\);", mjs, re.S)
+    ck(mc is not None and "areaAt(" in mc.group(1),
+       "a tap on the map finds the area under it (the pins' and rail's canvases sit above the outlines)")
+    rg = re.search(r"const REGIONS = (\[.*?\]\]);", mjs, re.S)
+    if rg and shp and _sh.which("node"):
+        js = "const REGIONS = " + rg.group(1) + ";\nconst K = " + json.dumps(sorted(keys)) + ";\n" \
+             "console.log(JSON.stringify(REGIONS.map(r => K.filter(r[3]).length)));"
+        rc = _sp.run(["node", "-e", js], capture_output=True, text=True)
+        n = json.loads(rc.stdout or "[]") if rc.returncode == 0 else []
+        ck(len(n) == 2 and n[0] >= 5 and n[1] >= 3, f"Klang Valley and Johor each frame their areas on the map ({n})")
+    mp = BD.market_places([{"name": "A", "teduh": "T", "area": "Selangor|Gombak", "state": "Selangor", "trackerLabels": ["Ukay"]},
+                           {"name": "B", "teduh": "", "area": None, "state": "Johor", "trackerLabels": ["Johor"]},
+                           {"name": "C", "teduh": "", "area": None, "state": "", "trackerLabels": ["X"]}])
+    ck(mp == [["A", "T", "Selangor|Gombak", "Ukay"], ["B", "", "Johor|*", "Johor"]],
+       "market_places(): a project's Market area from its pin, else its whole state, else left out")
 
 print()
 if FAILS:
