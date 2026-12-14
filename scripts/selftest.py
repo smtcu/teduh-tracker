@@ -630,6 +630,28 @@ if BD:
         ck(rc.returncode == 0, "analysis.js parses")
 
 # --------------------------------------------------------------------------
+section("Weekly sales chart axis")
+# --------------------------------------------------------------------------
+# A negative week (TEDUH turning sold units back to unsold) once drew the
+# pace line far outside the chart: the axis started at 0. weekScale() must
+# cover every value it is given, negative or not.
+if BD:
+    m = re.search(r"function weekScale\(vals\) \{.*?\n\}", BD.TEMPLATE, re.S)
+    ck(m is not None, "the page has weekScale() for the weekly chart")
+    ck("#weekly svg{overflow:hidden}" in BD.TEMPLATE, "the weekly chart cannot paint outside its box")
+    import shutil, subprocess
+    if m and shutil.which("node"):
+        cases = [[-8, 5.3, -400, -98.3, -76, -118.8, -14, -124.5, 10],   # Armani Hallson KLCC, Dec 2026
+                 [1, 4.5, 2, 4.0, 7, 3.5, 7, 4.25, 1], [0, 0, 0], [-3], [0.4, 1200]]
+        js = m.group(0) + "\nconst C = " + json.dumps(cases) + ";\n" + \
+             "console.log(JSON.stringify(C.map(v => { const s = weekScale(v);" \
+             " return s.bot <= Math.min(...v) && s.top >= Math.max(...v) && s.top > s.bot" \
+             " && s.step > 0 && (s.top - s.bot) / s.step <= 8; })));"
+        rc = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        ok = rc.returncode == 0 and all(json.loads(rc.stdout or "[]") or [False])
+        ck(ok, "weekScale() covers negative weeks and big swings (axis holds every value)")
+
+# --------------------------------------------------------------------------
 section("TEDUH prices (website only)")
 # --------------------------------------------------------------------------
 PRX = mods.get("prices")

@@ -944,6 +944,11 @@ html[data-theme="dark"] tr.found td{animation-name:rowglowd}
 .hero .v{font-size:46px}
 
 svg{display:block;overflow:visible}
+/* The weekly chart never paints outside its own box: a value off the axis
+   once drew the pace line down over the table and Prices card (Armani
+   Hallson KLCC, Dec 2026). The axis now covers every value; this is the
+   backstop. */
+#weekly svg{overflow:hidden}
 .gl{stroke:var(--grid);stroke-width:1}
 .ax{stroke:var(--rule);stroke-width:1}
 .tk{fill:var(--muted);font-size:11.5px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -3019,6 +3024,19 @@ function pkpis(p, pts) {
   add('Still unsold', ts === null ? '–' : nf(p.units - ts), 'units remaining');
 }
 
+/* The weekly chart's axis: from below the lowest value (0 if none is
+   negative) to above the highest, in clean steps (1, 2, 5, 10, 20, 50...).
+   Every value drawn -- bars and the 4-week average -- must sit inside it;
+   selftest.py runs this with negative weeks to make sure it does. */
+function weekScale(vals) {
+  const max = Math.max(1, ...vals), min = Math.min(0, ...vals);
+  const raw = Math.max(1, (max - min) / 4), mag = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 5, 10].find(m => m * mag >= raw) * mag);
+  const top = step * Math.max(1, Math.ceil(max / step));
+  const bot = min < 0 ? -step * Math.ceil(-min / step) : 0;
+  return { step, top, bot };
+}
+
 function weekly() {
   const list = pickList();
   const p = list.find(x => pkey(x) === pickedKey) || list[0];
@@ -3052,11 +3070,7 @@ function weekly() {
      inside the chart; before 14 Dec 2026 it started at 0 and the line ran
      off the bottom of the card. Four steps across the whole range. */
   const vals = pts.flatMap(d => d.avg === null || d.avg === undefined ? [d.v] : [d.v, d.avg]);
-  const max = Math.max(1, ...vals), min = Math.min(0, ...vals);
-  const raw = Math.max(1, (max - min) / 4), mag = 10 ** Math.floor(Math.log10(raw));
-  const step = Math.max(1, [1, 2, 5, 10].find(m => m * mag >= raw) * mag);   // 1, 2, 5, 10, 20, 50...
-  const top = step * Math.max(1, Math.ceil(max / step));
-  const bot = min < 0 ? -step * Math.ceil(-min / step) : 0;
+  const { step, top, bot } = weekScale(vals);
   const room = bot < 0 ? 16 : 0;               // below the axis, for a negative bar's number
   const Y = v => PT + (top - v) / (top - bot) * (plotH - room);
   const band = plotW / pts.length;
