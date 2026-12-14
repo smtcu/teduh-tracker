@@ -3046,26 +3046,39 @@ function weekly() {
   }
   const W = wide(), H = 240, PL = 44, PR = 16, PT = 22, PB = 40;
   const plotW = W - PL - PR, plotH = H - PT - PB;
-  const max = Math.max(1, ...pts.map(d => Math.max(d.v, d.avg)));
-  const step = Math.max(1, Math.ceil(max / 4));
-  const top = step * 4;
-  const Y = v => PT + (1 - v / top) * plotH;
+  /* A week can be negative: TEDUH sometimes turns sold units back to
+     unsold (Armani Hallson KLCC, 22 Nov - 4 Dec 2026: -400 in one week).
+     The axis then reaches below zero so every bar and the pace line stay
+     inside the chart; before 14 Dec 2026 it started at 0 and the line ran
+     off the bottom of the card. Four steps across the whole range. */
+  const vals = pts.flatMap(d => d.avg === null || d.avg === undefined ? [d.v] : [d.v, d.avg]);
+  const max = Math.max(1, ...vals), min = Math.min(0, ...vals);
+  const raw = Math.max(1, (max - min) / 4), mag = 10 ** Math.floor(Math.log10(raw));
+  const step = Math.max(1, [1, 2, 5, 10].find(m => m * mag >= raw) * mag);   // 1, 2, 5, 10, 20, 50...
+  const top = step * Math.max(1, Math.ceil(max / step));
+  const bot = min < 0 ? -step * Math.ceil(-min / step) : 0;
+  const room = bot < 0 ? 16 : 0;               // below the axis, for a negative bar's number
+  const Y = v => PT + (top - v) / (top - bot) * (plotH - room);
   const band = plotW / pts.length;
   const bw = Math.min(24, band * 0.5);
 
   const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, role: 'img' });
-  for (let t = 0; t <= top; t += step) {
+  for (let t = bot; t <= top; t += step) {
     svg.appendChild(sv('line', { x1: PL, y1: Y(t), x2: W - PR, y2: Y(t), class: t === 0 ? 'ax' : 'gl' }));
     const tk = sv('text', { x: PL - 9, y: Y(t) + 4, 'text-anchor': 'end', class: 'tk' });
     tk.textContent = nf(t); svg.appendChild(tk);
   }
   pts.forEach((d, i) => {
     const cx = PL + band * (i + 0.5);
-    const h = Math.max(d.v > 0 ? 3 : 0, (d.v / top) * plotH);
-    if (h > 0) svg.appendChild(sv('rect', { x: cx - bw / 2, y: Y(d.v), width: bw, height: h, rx: 4,
+    const h = Math.max(d.v ? 3 : 0, Math.abs(Y(d.v) - Y(0)));
+    if (h > 0) svg.appendChild(sv('rect', { x: cx - bw / 2, y: d.v > 0 ? Y(0) - h : Y(0), width: bw, height: h, rx: 4,
                                             fill: d.live ? 'var(--orange)' : 'var(--blue)', class: 'mark' }));
-    /* Sit the number above the bar or the pace dot, whichever is higher, so the line never covers it. */
-    const capY = d.avg === null || d.avg === undefined ? Y(d.v) - 8 : Math.min(Y(d.v) - 8, Y(d.avg) - 11);
+    /* Sit the number beyond the bar's end (above it, or below a negative
+       one), clear of the pace dot, so the line never covers it. */
+    const hasAvg = d.avg !== null && d.avg !== undefined;
+    const capY = d.v < 0
+      ? Math.min(PT + plotH - 1, Math.max(Y(0) + h + 15, hasAvg ? Y(d.avg) + 18 : -Infinity))
+      : Math.min(Y(d.v) - 8, hasAvg ? Y(d.avg) - 11 : Infinity);
     const cap = sv('text', { x: cx, y: capY, 'text-anchor': 'middle', class: 'vlab' });
     cap.textContent = nf(d.v); svg.appendChild(cap);
     const xl = sv('text', { x: cx, y: H - PB + 20, 'text-anchor': 'middle', class: 'tk' });
