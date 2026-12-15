@@ -889,6 +889,16 @@ if BD:
                            {"name": "C", "teduh": "", "area": None, "state": "", "trackerLabels": ["X"]}])
     ck(mp == [["A", "T", "Selangor|Gombak", "Ukay"], ["B", "", "Johor|*", "Johor"]],
        "market_places(): a project's Market area from its pin, else its whole state, else left out")
+    # 15 Dec 2026: the map fills the screen with its own bar, the panel hides
+    # and shows, and a card stands in for it while hidden.
+    ck(ret is not None and re.search(r"\bchrome\b", ret.group(1)) is not None and "MAP.chrome(mp)" in BD.TEMPLATE,
+       "the page hands full screen to map.js on every render (MAP.chrome)")
+    ids = ("mptop", "mptopq", "mphome", "mpexit", "mpcard", "mpphead", "mphide")
+    ck(all(f'id="{i}"' in BD.TEMPLATE for i in ids) and all(f"'#{i}'" in mjs for i in ("mptopq", "mphome", "mpexit", "mpcard", "mphide")),
+       "the full-screen bar, the card and Hide panel are in the page and wired in map.js")
+    # map.js has its own render(): leaving the Map page must call the page's.
+    ck(all("route(" not in ln or "window.render()" in ln for ln in mjs.splitlines()),
+       "map.js leaves the Map page through the page's render (window.render), not its own")
 
 print()
 if FAILS:

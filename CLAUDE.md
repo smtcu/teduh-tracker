@@ -774,6 +774,27 @@ projects.csv, the Excel trackers or the PDFs.
     developments (opens the area with its list narrowed to that name, in a
     period it sold in).
 
+**Full screen and the panel** (her calls, 15 Dec 2026, after "the map is
+small and half, blocked by the panel"):
+- **Map opens full screen**: the site's header goes, and a thin bar holds
+  Home, the same search box (moved onto the bar while Map is open, and back
+  after: `MAP.chrome()`, called by the page's `render()` every time) and
+  Exit full screen. Exit gives the old in-page map with a "Full screen"
+  button on it. Remembered per device (`teduh.mapfull`, on by default).
+- **The panel starts hidden** and has Hide panel / a "Panel" button on the
+  map (`teduh.mappanel`, hidden by default). Open, it overlays the map's
+  right side (380px) on a computer or iPad, and is the bottom sheet on a
+  phone. Framing a pick leaves room for whichever is showing (`pad()`).
+- **While it is hidden, a card** at the bottom left stands in for it
+  (`mcard()`): an area's typical high-rise and landed sale, household
+  income with its B40 / M40 / T20 band, and her projects there; a circle's
+  projects, units, unsold and sold this week; or how many projects a filter
+  leaves. "More" opens the panel on it; × clears the pick.
+- map.js has its **own `render()`**: anything in it that leaves the Map page
+  must call `window.render()` (the page's). Calling its own left "Full
+  figures on the Market page" changing the address but not the page, live
+  10-15 Dec 2026; selftest checks every `route(` line.
+
 ## Suggest a project -- filling a placeholder row
 
 The site's "Suggest a project" form calls the `teduh-workflow-trigger` Worker

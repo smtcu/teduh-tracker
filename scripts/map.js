@@ -28,7 +28,13 @@
      the search box at the top of the site searches the map while Map is open
      (search()): her projects, areas, rail stations (zoom there with a 1 km
      circle), trackers, and every project matching the words (developers).
-     Site data only -- no place or address search. */
+     Site data only -- no place or address search.
+   - her calls, 15 Dec 2026 ("the map is small and half, blocked by the
+     panel"): the page opens full screen (Home, the search box and Exit on a
+     bar across the top; Exit is remembered on that device), and the panel is
+     hidden until asked for -- a Panel button shows it, Hide panel hides it,
+     also remembered. A pick shows a small card on the map instead (area,
+     circle, or a tracker / name filter) with More to open the panel. */
 const MAP = (() => {
   const $q = s => document.querySelector(s);
   const H = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -61,6 +67,12 @@ const MAP = (() => {
                          f: { tracker: new Set(), status: new Set(), kind: new Set(), state: new Set(), year: new Set(),
                               sold: new Set(), size: new Set(), price: new Set(), station: new Set() } });
   let S = blank();
+  /* Kept per device, not in the address: full screen (on unless she exits it)
+     and the panel (hidden unless she opens it). */
+  const pref = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v === '1'; } catch (e) { return d; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) {} };
+  let FULL = pref('teduh.mapfull', true), PANEL = pref('teduh.mappanel', false);
+  const phone = () => innerWidth <= 760;
 
   /* ---- loading: libraries, the page's data, Google ---- */
   const loaded = {};
@@ -266,7 +278,7 @@ const MAP = (() => {
       const b = L.DomUtil.create('button', 'mptool'); b.type = 'button'; b.id = 'mpctool';
       b.title = 'Draw a circle: tap the map where it should be centred';
       L.DomEvent.disableClickPropagation(b);
-      b.onclick = () => { S.drawing = !S.drawing; if (S.drawing && innerWidth <= 760) sheet(0); toolState(); render(); };
+      b.onclick = () => { S.drawing = !S.drawing; if (S.drawing && phone() && PANEL) sheet(0); toolState(); render(); };
       return b;
     } });
     map.addControl(new Tool());
@@ -281,25 +293,37 @@ const MAP = (() => {
       return d;
     } });
     map.addControl(new Reg());
+    const Btn = (pos, id, html, title, fn) => new (L.Control.extend({ options: { position: pos }, onAdd: () => {
+      const b = L.DomUtil.create('button', 'mptool'); b.type = 'button'; b.id = id; b.innerHTML = html; b.title = title;
+      L.DomEvent.disableClickPropagation(b); b.onclick = fn; return b;
+    } }))();
+    map.addControl(Btn('topright', 'mppbtn', '&#9776; Panel', 'Show the panel: figures, layers, filters and lists', () => setPanel(true)));
+    map.addControl(Btn('topleft', 'mpfbtn', '&#10529; Full screen', 'Fill the screen with the map', () => setFull(true)));
+    $q('#mpfbtn').hidden = FULL;
+    $q('#mphide').onclick = () => setPanel(false);
+    $q('#mpexit').onclick = () => setFull(false);
+    $q('#mphome').onclick = () => { route(null); window.render(); scrollTo(0, 0); };   // the page's render, not the map's
     sheetHandle();
     if (!S.base) S.base = gmKey ? 'google' : 'free';
     useBase(S.base);
     drawRail();
     if (S.circle) drawCircle();
-    if (innerWidth <= 760) sheet(0);
-    if (S.circle) { S.reg = circleReg(); map.fitBounds(L.latLng(S.circle).toBounds(S.r * 2200), pad(0)); }
-    else if (S.area && shapes[S.area]) { S.reg = regionOf(S.area); map.fitBounds(shapes[S.area].getBounds(), pad(0)); }
+    panelState();
+    if (S.circle) { S.reg = circleReg(); map.fitBounds(L.latLng(S.circle).toBounds(S.r * 2200), pad(1)); }
+    else if (S.area && shapes[S.area]) { S.reg = regionOf(S.area); map.fitBounds(shapes[S.area].getBounds(), pad(1)); }
     else fitRegion(S.reg);
     toolState(); regState();
   }
-  /* Room for the phone's bottom sheet at height i (0 peek, 1 half) when framing something. */
-  const pad = i => innerWidth <= 760 ? { paddingTopLeft: [16, 16], paddingBottomRight: [16, SHEETS()[i] + 12] } : { padding: [20, 20] };
+  /* Room around something being framed: for the card at the bottom, or the
+     panel when it is open (on the right; on a phone the sheet at height i). */
+  const pad = (i, card = true) => ({ paddingTopLeft: [16, 16],
+    paddingBottomRight: [!phone() && PANEL ? 396 : 16, phone() && PANEL ? SHEETS()[i == null ? sheetAt : i] + 12 : card ? 130 : 20] });
   const circleReg = () => S.circle && S.circle[0] < 2.6 ? 'jh' : 'kv';     // Johor is south of 2.6 N
   function fitRegion(k) {
     S.reg = k;
     const core = REGIONS.find(r => r[0] === k)[3];
     const ls = Object.keys(shapes).filter(core).map(x => shapes[x]);
-    if (ls.length) map.fitBounds(L.featureGroup(ls).getBounds(), pad(sheetAt === 2 ? 1 : sheetAt));
+    if (ls.length) map.fitBounds(L.featureGroup(ls).getBounds(), pad(sheetAt === 2 ? 1 : sheetAt, false));
     regState(); hash();
   }
   function regState() {
@@ -412,7 +436,7 @@ const MAP = (() => {
     S.drawing = false; S.area = null; S.shown = 60; S.tab = 'projects';
     drawCircle(); toolState(); restyle(); drawPins(); render();
     $q('#mpscroll').scrollTop = 0;
-    if (innerWidth <= 760) sheet(1);
+    if (phone() && PANEL) sheet(1);
   }
   function drawCircle() {
     circleLayer.clearLayers();
@@ -516,11 +540,11 @@ const MAP = (() => {
     if (k && shapes[k]) { S.reg = regionOf(k); regState(); map.fitBounds(shapes[k].getBounds(), { ...pad(1), maxZoom: 15 }); }
     restyle(); drawPins(); render();
     if (k) $q('#mpscroll').scrollTop = 0;
-    if (k && innerWidth <= 760) sheet(1);
+    if (k && phone() && PANEL) sheet(1);
   }
   function render() {
     if (!D || !map) return;
-    distPanel(); circlePanel(); count(); layers(); tabs(); filters(); list(); alist(); nomap(); tag(); hash();
+    distPanel(); circlePanel(); count(); layers(); tabs(); filters(); list(); alist(); nomap(); tag(); mcard(); hash();
   }
   function tabs() {
     const t = $q('#mptabs'); t.innerHTML = '';
@@ -567,6 +591,8 @@ const MAP = (() => {
       ul.append(li);
     }
   }
+  const filterText = () => (S.q ? `"${S.q}"` : '') + GROUPS.filter(([k]) => S.f[k].size)
+    .map(([k, t, opts]) => (S.q ? ' · ' : '') + t + ': ' + [...S.f[k]].map(v => (opts().find(o => o[0] === v) || [v, v])[1]).join(' or ')).join(' · ').replace(/^ · /, '');
   const nFilters = () => (S.q ? 1 : 0) + GROUPS.reduce((t, [k]) => t + S.f[k].size, 0);
   function count() {
     const n = view().length, all = onMap().length;
@@ -654,9 +680,8 @@ const MAP = (() => {
       if (k === 'station') b.append(E('p', 'note', 'Straight-line distance from the pin to the nearest LRT, MRT, Monorail, BRT or KTM station.'));
       box.append(b);
     }
-    const on = GROUPS.filter(([k]) => S.f[k].size).map(([k, t, opts]) => t + ': ' + [...S.f[k]].map(v => (opts().find(o => o[0] === v) || [v, v])[1]).join(' or '));
-    if (on.length || S.q) {
-      const t = E('div', 'ticked', H((S.q ? `"${S.q}" · ` : '') + on.join(' · ')));
+    if (nFilters()) {
+      const t = E('div', 'ticked', H(filterText()));
       const a = E('a', '', 'Clear'); a.href = '#'; a.onclick = e => { e.preventDefault(); for (const k in S.f) S.f[k].clear(); S.q = ''; drawPins(); render(); };
       t.append(a); box.append(t);
     }
@@ -688,7 +713,7 @@ const MAP = (() => {
         : S.sort === 'station' ? `<b>${p.rail ? kmf(p.rail.km) : '–'}</b><br>to a station` : S.sort === 'near' ? `<b>${kmf(dist(S.circle, p.ll))}</b><br>from the centre`
         : `<b>${pct(p.pct)}</b><br>${fmt(p.sold)} / ${fmt(p.units)}`;
       li.innerHTML = `<span class="dt" style="background:${ST[stOf(p)][1]}"></span><div><div class="nm">${H(p.name)}</div><div class="sub">${p.pct > 1 ? '<b class="warn">More sold than its total — check</b> · ' : ''}${H(p.trackerLabels[0])}${p.trackerLabels.length > 1 ? ' +' + (p.trackerLabels.length - 1) : ''} · ${H(p.areaLabel || p.state || '')}${p.rail ? ' · ' + H(p.rail.name) + ' ' + kmf(p.rail.km) : ''}</div><div class="bar"><i style="width:${Math.min(100, p.pct * 100)}%;background:${ST[stOf(p)][1]}"></i></div></div><div class="fig">${right}</div>`;
-      li.onclick = () => { if (innerWidth <= 760) sheet(0); openCard(p, true); };
+      li.onclick = () => { if (phone()) sheet(0); openCard(p, true); };
       ul.append(li);
     }
     const m = $q('#mpmore'); m.hidden = v.length <= S.shown; m.textContent = `Show ${Math.min(100, v.length - S.shown)} more of ${fmt(v.length - S.shown)}`;
@@ -741,7 +766,7 @@ const MAP = (() => {
       <p class="note">${H(perLabel())}. ${DATA.napic ? '<a href="#" id="mpmk">Full figures on the Market page →</a>' : ''}</p>`;
     $q('#mpdx').onclick = e => { e.preventDefault(); pickArea(null); };
     const mk = $q('#mpmk');
-    if (mk) mk.onclick = e => { e.preventDefault(); route('market'); history.replaceState(null, '', '#market?area=' + encodeURIComponent(a.key)); readView(); FOCUS = null; render(); scrollTo(0, 0); };
+    if (mk) mk.onclick = e => { e.preventDefault(); route('market'); history.replaceState(null, '', '#market?area=' + encodeURIComponent(a.key)); readView(); FOCUS = null; window.render(); scrollTo(0, 0); };
   }
   /* B40 / M40 / T20: DOSM publishes income by percentile for states and
      Malaysia only; the area's own median household is marked in each. */
@@ -813,18 +838,18 @@ const MAP = (() => {
   function goStation(st) { freshView('projects'); S.r = 1; setCircle(st.ll, st.name + ' station'); map.fitBounds(L.latLng(st.ll).toBounds(S.r * 2200), pad(1)); }
   function goTracker(k) {
     freshView('projects'); S.q = ''; for (const x in S.f) S.f[x].clear(); S.f.tracker.add(k);
-    restyle(); drawPins(); render(); fitPins(view()); if (innerWidth <= 760) sheet(1);
+    restyle(); drawPins(); render(); fitPins(view()); if (phone() && PANEL) sheet(1);
   }
   function goMatch(text) {
     freshView('projects'); S.q = text; for (const x in S.f) S.f[x].clear();
-    restyle(); drawPins(); render(); fitPins(view()); if (innerWidth <= 760) sheet(1);
+    restyle(); drawPins(); render(); fitPins(view()); if (phone() && PANEL) sheet(1);
   }
   function goProject(p) {
     if (!p.ll) { toTracker(p); return; }
     if (!passes(p) || (S.area && p.area !== S.area) || !inCircle(p)) { S.q = ''; for (const x in S.f) S.f[x].clear(); freshView(S.tab); }
     S.reg = regionOf(p.area || p.state); regState();
     restyle(); render();
-    if (innerWidth <= 760) sheet(0);
+    if (phone() && PANEL) sheet(0);
     openCard(p, true, 15);
   }
 
@@ -862,7 +887,7 @@ const MAP = (() => {
   }
 
   /* ---- phone: bottom sheet (peek / half / full) ---- */
-  const SHEETS = () => { const h = $q('#mpwrap').getBoundingClientRect().height; return [132, Math.round(h * .5), Math.round(h - 6)]; };
+  const SHEETS = () => { const h = $q('#mpmap').getBoundingClientRect().height; return [132, Math.round(h * .5), Math.round(h - 6)]; };
   function sheet(i) {
     sheetAt = i; setTimeout(count, 0);
     if (i === 0) $q('#mpscroll').scrollTop = 0;
@@ -884,12 +909,75 @@ const MAP = (() => {
   /* The map fills the window below the bar above it. */
   function fit() {
     const w = $q('#mpwrap'); if (!w || w.hidden) return;
+    if (document.body.classList.contains('mpfull')) { w.style.height = ''; return; }    // the window, under the bar
     const top = w.getBoundingClientRect().top + scrollY;
-    w.style.height = Math.max(innerWidth <= 760 ? 380 : 520, innerHeight - top - 12) + 'px';
+    w.style.height = Math.max(phone() ? 380 : 520, innerHeight - top - 12) + 'px';
   }
   function resize() {
     if (!map || tracker !== 'map') return;
-    fit(); if (innerWidth <= 760) sheet(sheetAt); map.invalidateSize(); labels();
+    fit(); if (phone() && PANEL) sheet(sheetAt); map.invalidateSize(); labels();
   }
-  return { open, readHash, resize, outlines, search, REGIONS, regionOf };
+
+  /* ---- full screen and the panel (her calls, 15 Dec 2026) ---- */
+  let swHome = null;
+  /* Called by the page's render() every time: full screen only on Map. The
+     site's search box moves onto the bar while it is, and back after. */
+  function chrome(onMap) {
+    const on = !!onMap && FULL, sw = document.querySelector('.searchwrap'), slot = $q('#mptopq');
+    document.body.classList.toggle('mpfull', on);
+    if (sw && slot) {
+      if (on && sw.parentNode !== slot) { swHome = { p: sw.parentNode, n: sw.nextSibling }; slot.appendChild(sw); }
+      if (!on && swHome && sw.parentNode === slot) { swHome.p.insertBefore(sw, swHome.n); swHome = null; }
+    }
+    const f = $q('#mpfbtn'); if (f) f.hidden = FULL;
+    if (map && onMap) { fit(); map.invalidateSize(); }
+  }
+  function setFull(v) {
+    FULL = v; keep('teduh.mapfull', v);
+    chrome(true); if (!v) scrollTo(0, 0);
+    setTimeout(() => { if (map) { fit(); map.invalidateSize(); if (PANEL && phone()) sheet(sheetAt); } }, 60);
+  }
+  function setPanel(v) {
+    PANEL = v; keep('teduh.mappanel', v);
+    panelState(); render();
+    if (v) $q('#mpscroll').scrollTop = 0;
+  }
+  function panelState() {
+    $q('#mpwrap').classList.toggle('pnl', PANEL);
+    const b = $q('#mppbtn'); if (b) b.hidden = PANEL;
+    if (phone()) { if (PANEL) sheet(sheetAt || 1); else { $q('#mpwrap').style.setProperty('--sheet', '0px'); $q('#mptag').hidden = false; } }
+  }
+  /* The card: what a pick shows while the panel is hidden. */
+  function mcard() {
+    const c = $q('#mpcard'), a = S.area && A.areas.find(x => x.key === S.area), ps = view();
+    const unsold = ps.reduce((t, p) => t + Math.max(0, p.units - p.sold), 0);
+    const yours = `${fmt(ps.length)} of your project${ps.length === 1 ? '' : 's'}${ps.length ? ' · ' + fmt(unsold) + ' unsold' : ''}`;
+    let h = '', more = 'Figures and list';
+    if (S.circle) {
+      h = `<div class="ct"><b>${S.r} km around ${S.cname ? H(S.cname) : 'a spot'}</b><span class="note"></span><button type="button" data-a="x" title="Clear the circle">&times;</button></div>
+        <div class="cl">${yours} · ${fmt(ps.reduce((t, p) => t + p.units, 0))} units · ${fmt(ps.reduce((t, p) => t + Math.max(0, p.wNew || 0), 0))} sold this week</div>`;
+    } else if (a) {
+      const s = b => ((((D.stats[a.key] || {})[b] || {}).per) || {})[S.per], inc = (D.income[a.dist] || {})[incYear()];
+      const g = inc ? groupOf('Malaysia', incYear(), inc.median) : null;
+      const sale = (t, b) => s(b) ? `${t} <b>${rm(s(b).p)}</b> · RM ${fmt(s(b).psf)} psf` : `${t} –`;
+      h = `<div class="ct"><b>${H(a.label)}</b><span class="note">${a.mukim ? 'Mukim' : 'District'} · ${H(a.state)}</span><button type="button" data-a="x" title="Close">&times;</button></div>
+        <div class="cl">Typical sale: ${sale('high-rise', 'high')} · ${sale('landed', 'landed')}</div>
+        <div class="cl">${inc ? `Household income <b>RM ${fmt(inc.median)}</b> a month${g ? ' ' + gpill(g) : ''}` : 'No DOSM income figure'} · ${yours}</div>`;
+      more = 'More figures';
+    } else if (nFilters()) {
+      h = `<div class="ct"><b>${fmt(ps.length)} project${ps.length === 1 ? '' : 's'}</b><span class="note">${H(filterText())}</span><button type="button" data-a="x" title="Clear">&times;</button></div>`;
+      more = 'See the list';
+    }
+    c.hidden = !h || PANEL;
+    $q('#mptag').hidden = !c.hidden || (PANEL && phone() && sheetAt === 2);
+    if (c.hidden) return;
+    c.innerHTML = h + `<div class="ca"><button type="button" class="mpbtn go" data-a="more">${more} &rsaquo;</button></div>`;
+    L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c);
+    c.querySelector('[data-a=more]').onclick = () => { if (!S.area && !S.circle) S.tab = 'projects'; setPanel(true); };
+    c.querySelector('[data-a=x]').onclick = () => {
+      if (S.circle) clearCircle(); else if (S.area) pickArea(null);
+      else { for (const k in S.f) S.f[k].clear(); S.q = ''; drawPins(); render(); }
+    };
+  }
+  return { open, readHash, resize, outlines, search, chrome, REGIONS, regionOf };
 })();

@@ -1109,11 +1109,39 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-analysis .chips{display:flex}
 /* Map page (10 Dec 2026; see scripts/map.js) */
 #sec-map{padding:10px}
-#mpwrap{position:relative;display:flex;height:640px;border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:14px;line-height:1.4}
-#mpmap{flex:1;min-width:0;background:#e9edf2;z-index:0}
+#mpwrap{position:relative;display:block;height:640px;border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:14px;line-height:1.4}
+#mpmap{position:absolute;inset:0;background:#e9edf2;z-index:0}
 #mpmap.mpdraw,#mpmap.mpdraw .leaflet-interactive{cursor:crosshair}
-#mppanel{width:380px;flex:none;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+#mppanel{position:absolute;top:0;right:0;bottom:0;width:380px;max-width:100%;z-index:1000;background:var(--surface);border-left:1px solid var(--border);box-shadow:-4px 0 18px rgba(0,0,0,.12);display:flex;flex-direction:column;min-height:0}
+#mpwrap:not(.pnl) #mppanel{display:none}
+#mpwrap.pnl #mpmap .leaflet-right{right:380px}
 #mphandle{display:none}
+#mpphead{display:flex;align-items:center;justify-content:flex-end;padding:6px 10px 0;flex:none}
+#mpphead #mphandle{flex:1}
+#sec-map .mpbtn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:var(--surface);color:var(--ink);border-radius:8px;padding:5px 11px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;white-space:nowrap}
+#mptop{display:none}
+#mptop .nar{display:none}
+#mpcard{position:absolute;left:10px;bottom:24px;z-index:650;width:min(440px,calc(100% - 20px));box-sizing:border-box;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:12px;box-shadow:0 6px 22px rgba(0,0,0,.18);padding:10px 12px}
+#mpcard[hidden]{display:none}
+#mpcard .ct{display:flex;align-items:baseline;gap:8px}
+#mpcard .ct b{font-size:16px}
+#mpcard .ct .note{margin:0;flex:1;min-width:0}
+#mpcard .ct button{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+#mpcard .cl{font-size:13px;margin-top:3px}
+#mpcard .ca{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+#mpcard .ca .go{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+/* Full screen (her call, 15 Dec 2026): the Map page fills the window, with
+   Home, the search box and Exit on a bar across the top. */
+body.mpfull{overflow:hidden}
+body.mpfull #sec-map{position:fixed;inset:0;z-index:1100;margin:0;padding:0;border:0;border-radius:0;max-width:none;box-shadow:none}
+body.mpfull #mpwrap{position:absolute;top:52px;left:0;right:0;bottom:0;height:auto!important;border:0;border-radius:0}
+body.mpfull #mpload{padding:68px 16px 0;margin:0}
+body.mpfull #mptop{display:flex;position:absolute;top:0;left:0;right:0;height:52px;box-sizing:border-box;z-index:1150;align-items:center;gap:8px;padding:0 10px;background:var(--surface);border-bottom:1px solid var(--border)}
+body.mpfull #mptopq{flex:1 1 auto;min-width:0;max-width:560px}
+body.mpfull #mptopq .searchwrap{margin:0;max-width:none}
+body.mpfull #mptopq #q{min-height:38px;padding:7px 12px}
+body.mpfull #mptop .sp{flex:1 1 0}
+
 #mpscroll{overflow-y:auto;flex:1;min-height:0;padding:0 0 30px;-webkit-overflow-scrolling:touch}
 #sec-map .mpsec{border-bottom:1px solid var(--grid);padding:10px 14px}
 #sec-map h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;align-items:center;gap:8px;font-weight:750}
@@ -1162,8 +1190,9 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-map .gp.b40{background:#fdecd6;color:#8a4b00}#sec-map .gp.m40{background:#e3eefb;color:#1b55a3}#sec-map .gp.t20{background:#ddf2e8;color:#0f6a49}
 #sec-map .grp{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;border:1px solid var(--border)}
 #sec-map .grp caption{caption-side:top;text-align:left;font-size:12px;font-weight:650;padding:0 0 4px;color:var(--ink)}
-#sec-map .grp th{text-align:left;font-size:11px;font-weight:650;color:var(--muted);padding:5px 8px;border-bottom:1px solid var(--border);background:none;position:static}
-#sec-map .grp td{padding:5px 8px;border-bottom:1px solid var(--grid)}
+#sec-map .grp th{text-align:left;font-size:11px;font-weight:650;color:var(--muted);padding:5px 6px;border-bottom:1px solid var(--border);background:none;position:static}
+#sec-map .grp td{padding:5px 6px;border-bottom:1px solid var(--grid)}
+#sec-map .grp td,#sec-map .grp th{white-space:normal}
 #sec-map .grp td:last-child,#sec-map .grp th:last-child{text-align:right}
 #sec-map .grp td.hit{background:color-mix(in srgb,var(--blue) 14%,transparent);font-weight:650}
 #sec-map .mplist{list-style:none;margin:0;padding:0}
@@ -1190,6 +1219,7 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #sec-map .mplab div{transform:translate(-50%,-50%);display:inline-block;background:rgba(255,255,255,.88);border-radius:6px;padding:1px 6px;font-size:11px;line-height:1.25;text-align:center;white-space:nowrap;color:#1d2430;box-shadow:0 1px 2px rgba(0,0,0,.15);pointer-events:none}
 #sec-map .mplab div b{font-size:12px}
 #sec-map .mplab div small{display:block;color:#5d6676;font-size:10px}
+#sec-map .mptool[hidden]{display:none}
 #sec-map .mptool{display:block;background:#fff;color:#1d2430;border:2px solid rgba(0,0,0,.2);border-radius:6px;padding:5px 9px;font:600 12.5px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;box-shadow:none;min-width:30px}
 #sec-map .mptool.on{background:#111827;color:#fff}
 #sec-map .mpreg{display:flex;border:2px solid rgba(0,0,0,.2);border-radius:6px;overflow:hidden;background:#fff}
@@ -1218,12 +1248,15 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 @media (max-width:760px){
   #sec-map{padding:0;border-radius:12px;overflow:hidden}
   #mpwrap{display:block;border:0;border-radius:0}
-  #mpmap{position:absolute;inset:0}
-  #mppanel{position:absolute;left:0;right:0;bottom:0;width:auto;border-left:0;border-top:1px solid var(--border);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.12);z-index:1000;height:var(--sheet,132px);transition:height .2s}
+  #mppanel{position:absolute;top:auto;left:0;right:0;bottom:0;width:auto;border-left:0;border-top:1px solid var(--border);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.12);z-index:1000;height:var(--sheet,132px);transition:height .2s}
+  #mpwrap.pnl #mpmap .leaflet-right{right:0}
+  #mpphead{padding:0 10px}
+  #mptop .wide{display:none}
+  #mptop .nar{display:inline}
   #mppanel.drag{transition:none}
-  #mphandle{display:block;padding:7px 0 3px;cursor:grab;touch-action:none}
+  #mphandle{display:block;padding:9px 0 7px;cursor:grab;touch-action:none}
   #mphandle i{display:block;width:40px;height:5px;border-radius:3px;background:#c7ccd4;margin:0 auto}
-  #sec-map .mptag{bottom:calc(var(--sheet,132px) + 10px)}
+  #mpwrap.pnl .mptag{bottom:calc(var(--sheet,132px) + 10px)}
 }
 /* Market page (NAPIC, 8 Dec 2026) */
 #sec-market h3{font-size:15px;font-weight:750;margin:22px 0 4px}
@@ -1788,13 +1821,15 @@ table.pct tr.live td.l{color:var(--orange)}
 </div>
 
 <div class="card" id="sec-map" hidden>
+  <div id="mptop"><button class="mpbtn" id="mphome" type="button" title="Home">&#8962;<span class="wide"> Home</span></button><div id="mptopq"></div><span class="sp"></span><button class="mpbtn" id="mpexit" type="button" title="Exit full screen">&#10530;<span class="wide"> Exit full screen</span><span class="nar"> Exit</span></button></div>
   <p class="note" id="mpload">Loading the map…</p>
   <div id="mpwrap" hidden>
     <div id="mpmap"></div>
     <div class="mptag" id="mptag"></div>
+    <div id="mpcard" hidden></div>
     <div id="mpsv" hidden></div>
     <aside id="mppanel">
-      <div id="mphandle"><i></i></div>
+      <div id="mpphead"><div id="mphandle"><i></i></div><button class="mpbtn" id="mphide" type="button">Hide panel</button></div>
       <div id="mpscroll">
         <div class="mpsec mpdist" id="mpdist" hidden></div>
         <div class="mpsec mpdist" id="mpcircle" hidden></div>
@@ -3960,6 +3995,7 @@ function fchip() {
 function render() {
   const home = !tracker, pre = tracker === 'prelaunch', ana = tracker === 'analysis', mkt = tracker === 'market', mp = tracker === 'map';
   if (QSCOPE) QSCOPE();
+  MAP.chrome(mp);
   $('#home').hidden = !home;
   $('#mainview').hidden = home || pre || ana || mkt || mp;
   $('#sec-analysis').hidden = !ana;
