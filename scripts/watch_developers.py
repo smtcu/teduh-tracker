@@ -185,6 +185,21 @@ def name_search(token):
 AREA_TRACKERS = {"seputeh", "status13", "johor", "ukay"}
 
 
+def badge_trackers(trackers):
+    """Which tracker buttons a new phase of a developer shows on.
+
+    Its own developer tracker only, when it has one: an area sheet is
+    hand-picked, and a phase shown there reads as joining that sheet. KSL's
+    TAMAN BESTARI ALMA (3390-89 / -90) showed on Johor only because Jewel
+    Residences (3390-83) is on the Johor sheet -- her call, 15 Dec 2026, to
+    hide those. A developer that lives only in area sheets (Plenitude on
+    Johor, Titijaya on Ukay) still shows there, or nowhere would show it.
+    """
+    ts = {t for t in trackers if t}
+    own = ts - AREA_TRACKERS
+    return ";".join(sorted(own or ts))
+
+
 def newest_registrations(pages=SWEEP_PAGES):
     """The first `pages` of TEDUH's register listing, newest SPVs first.
 
@@ -463,7 +478,7 @@ def main():
             else:
                 row.update(first_seen=today,
                            kind="new-phase" if row["permit_mula"] else "registered",
-                           trackers=";".join(sorted(t for t in dev_trackers[kod] if t)),
+                           trackers=badge_trackers(dev_trackers[kod]),
                            label=dev_label.get(kod, ""))
             finds.append(row)
             phase += 1
