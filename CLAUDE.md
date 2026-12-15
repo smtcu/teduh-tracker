@@ -379,6 +379,13 @@ the day its permit is issued. The four **area trackers are never written to**
 -- which projects belong to Seputeh, Klang Valley, Johor or Ukay stays her
 curation -- and nothing is emailed either way.
 
+Since 15 Dec 2026 (her call) a new phase shows only on its **developer
+tracker** when it has one, never on an area sheet that merely holds one of
+its projects: KSL's 3390-89 / -90 had shown on Johor because Jewel
+Residences (3390-83) is there, and read as joining Johor. A developer that
+lives only in area sheets (Plenitude on Johor) still shows there.
+`badge_trackers()` in watch_developers.py; selftest.py checks it.
+
 `data/teduh_watch_extra.csv` (`value,label,trackers`) lists what projects.csv
 cannot imply: a dormant code to watch for a permit (`8763-2`), or a bare
 developer code to watch for phases. `trackers` is a semicolon list of tracker

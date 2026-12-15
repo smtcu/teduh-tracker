@@ -182,6 +182,10 @@ try:
        "a cut-short walk resumes at its developer code and wraps round")
     ck(WD.walk_order(["30141", "835", "31332"], "31000") == ["31332", "835", "30141"],
        "a resume code that has gone starts at the next one above it")
+    # A new phase shows on its developer tracker, not an area sheet that only
+    # holds one of its projects (KSL 3390-89 / -90 off Johor, 15 Dec 2026).
+    ck(WD.badge_trackers({"johor", "ksl"}) == "ksl", "a KSL phase shows on KSL, not Johor")
+    ck(WD.badge_trackers({"johor"}) == "johor", "an area-only developer still shows on its area sheet")
     ck(WD.BUDGET_MIN < 55, f"watch budget {WD.BUDGET_MIN:.0f} min is under the step's 55-minute cap")
     ck("gmail.com" not in doms and WD.email_domain("x@gmail.com") == "",
        "webmail domains never match a developer")
