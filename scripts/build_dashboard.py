@@ -2055,6 +2055,26 @@ function pricePanel(p) {
   bd.appendChild(tt); tb.appendChild(bd);
   const w1 = el('div', 'scroll'); w1.appendChild(tb); host.appendChild(w1);
 
+  /* Bumi / non-Bumi (her call, 15 Dec 2026): TEDUH's own "kuotaBumi" flag on
+     each unit, from the same daily unit list, so it refreshes every morning.
+     Non-Bumi is every other unit TEDUH lists; the Total row ties to TEDUH's
+     units and sold. */
+  if (r.bumi) {
+    host.appendChild(el('h3', '', 'Bumi and non-Bumi'));
+    const tq = el('table'), hq = el('tr');
+    ['Lots', 'Units', 'Sold', 'Unsold', '% sold'].forEach((c, i) => hq.appendChild(el('th', i ? '' : 'l', c)));
+    tq.appendChild(el('thead')).appendChild(hq);
+    const bq = el('tbody');
+    const bs = r.bumi_sold || 0;
+    [['Bumi', r.bumi, bs], ['Non-Bumi', r.units - r.bumi, r.sold - bs], ['Total', r.units, r.sold]].forEach(([t, n, s_], i) => {
+      const tr = el('tr'); if (i === 2) tr.style.fontWeight = '750';
+      [[t, 'l'], [nf(n)], [nf(s_)], [nf(n - s_)], [n ? pf(s_ / n) : '–']].forEach(([v, c]) => tr.appendChild(el('td', c || '', v)));
+      bq.appendChild(tr);
+    });
+    tq.appendChild(bq);
+    const wq = el('div', 'scroll'); wq.appendChild(tq); host.appendChild(wq);
+  }
+
   if ((p.phases || []).length > 1) {
     host.appendChild(el('h3', '', 'Phases'));
     const t2 = el('table'), h2 = el('tr');
@@ -2075,7 +2095,7 @@ function pricePanel(p) {
     const w2 = el('div', 'scroll'); w2.appendChild(t2); host.appendChild(w2);
   }
   const notes = ['Bands use the list price, because unsold units have no SPA price. "Typical" is the median.'];
-  notes.push(r.bumi ? 'Bumi-quota lots: ' + nf(r.bumi) + ' (' + nf(r.bumi_sold) + ' sold).' : 'No Bumi-quota lots on TEDUH.');
+  notes.push(r.bumi ? 'Bumi lots are the units TEDUH marks as Bumi quota.' : 'No Bumi-quota lots on TEDUH.');
   if (p.units && r.units !== p.units)
     notes.push('TEDUH lists ' + nf(r.units) + ' units; your total is ' + nf(p.units) + '. Price counts are TEDUH\'s.');
   notes.push('Prices read ' + fdate(r.date) + (bp ? '; built and handover read ' + fdate(bp.read) : '') + '.');
