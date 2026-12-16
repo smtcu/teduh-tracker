@@ -362,17 +362,30 @@ const MAP = (() => {
 
   /* Each area's figure written on the map once the area is big enough on
      screen: name and figure when roomy, the figure alone when not. */
+  /* Which areas get a label is unchanged; bigger areas now place first, and a
+     label that would overlap one already placed waits until she zooms in, so
+     central KL no longer piles its labels on top of each other (redesign). */
   function labels() {
     labelLayer.clearLayers();
     if (!S.fill) return;
+    const placed = [], cand = [];
     for (const a of A.areas) {
       const lyr = shapes[a.key]; if (!lyr) continue;
       const b = lyr.getBounds(), p1 = map.latLngToContainerPoint(b.getNorthWest()), p2 = map.latLngToContainerPoint(b.getSouthEast());
       const w = p2.x - p1.x, h = p2.y - p1.y;
       if (w < 46 || h < 22) continue;
+      cand.push([a, w, h]);
+    }
+    cand.sort((x, y) => y[1] * y[2] - x[1] * x[2]);
+    for (const [a, w, h] of cand) {
       const x = areaVal(a);
       const v = x && x.v != null ? shortVal(x) : '–';
-      const html = (w > 100 && h > 40 ? `<small>${H(a.label)}</small>` : '') + `<b>${H(v)}</b>`;
+      const big = w > 100 && h > 40;
+      const c = map.latLngToContainerPoint(a.lab), bw = Math.max(v.length * 7.2, big ? a.label.length * 5.8 : 0) + 16, bh = big ? 32 : 20;
+      const r = [c.x - bw / 2 - 3, c.y - bh / 2 - 3, c.x + bw / 2 + 3, c.y + bh / 2 + 3];
+      if (placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) continue;
+      placed.push(r);
+      const html = (big ? `<small>${H(a.label)}</small>` : '') + `<b>${H(v)}</b>`;
       labelLayer.addLayer(L.marker(a.lab, { pane: 'labels', interactive: false, keyboard: false,
         icon: L.divIcon({ className: 'mplab', html: `<div>${html}</div>`, iconSize: [0, 0] }) }));
     }

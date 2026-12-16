@@ -1677,6 +1677,330 @@ table.pct tr.live td.l{color:var(--orange)}
   .plgrid{grid-template-columns:1fr}
   .plhead{flex-direction:column;gap:2px}
 }
+/* ================= Redesign, Dec 2026 (from TEDUH_Interface_Draft.html) =================
+   One layer on top of everything above: CPI Land navy + gold, Helvetica, flat panels,
+   heavier table text. The rules above stay as they are; these only re-skin them. */
+:root{
+  --font:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --plane:#EEF2F3; --surface:#FFFFFF; --sunk:#F2F6F7; --sunk-2:#E4EBED;
+  --ink:#10232B; --ink-2:#31454E; --muted:#4D616A;
+  --grid:#DCE3E6; --rule:#CBD5D9; --border:#CBD5D9;
+  --accent:#0A3E51; --on-accent:#FFFFFF; --accent-soft:#E2EDF1;
+  --gold:#C19044; --gold-ink:#86601D; --goldsoft:#F7EFDF;
+  --orange:#E8622C; --today-ink:#B0441A; --today-bg:#FDF1EB;
+  --blue:#2A78D6; --track:#D3E3F7;
+  --check:#7A4FD0; --checkbg:#F1ECFB;
+  --hl:rgba(42,120,214,.09); --pinbg:#F7EFDF;
+  --newbg:rgba(232,98,44,.11);
+  --shadow:none;
+  --navh:96px;
+  --qicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234D616A' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E");
+}
+html[data-theme="dark"]{
+  --plane:#0B1A20; --surface:#11242C; --sunk:#16303A; --sunk-2:#1D3A46;
+  --ink:#EEF3F5; --ink-2:#C4D2D7; --muted:#A0B2B9;
+  --grid:#1E3842; --rule:#284450; --border:#284450;
+  --accent:#A3D2E2; --on-accent:#072B38; --accent-soft:#183B48;
+  --gold:#D6A75C; --gold-ink:#E6C084; --goldsoft:#2D2A1F;
+  --orange:#F07A45; --today-ink:#F6A27C; --today-bg:#2F221D;
+  --blue:#5B9CEA; --track:#22405E;
+  --check:#A98CEF; --checkbg:#272038;
+  --hl:rgba(91,156,234,.16); --pinbg:#2D2A1F;
+  --newbg:rgba(240,122,69,.2);
+  --qicon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A0B2B9' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E");
+}
+body{font-family:var(--font);font-weight:400;font-size:15.5px;line-height:1.5}
+button,input,select,textarea{font-family:var(--font)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;padding:0 24px 64px}
+/* Weights: Helvetica/Arial have regular and bold only, so the old in-between
+   weights (500-650) all turned bold. Secondary text goes back to regular. */
+.note,.sub,.qd,.kpi .d,.smc .m,.lg,.pcm,.pcnote,.plfacts,.plnote,.plunits,.wnrow,.wnhint,.fsum,.plruns,.plq small,
+.homepick .hs,#home .navcap,.dlsz,.plev,.plpic,#pickedName .pd,.mkhint{font-weight:400}
+.tk,.clab{font-weight:400}
+svg text{font-family:var(--font)}
+
+/* ---- header ---- */
+header{align-items:center;padding:18px 0 4px;margin-bottom:12px}
+h1.brand img{width:auto;height:34px;max-width:100%}
+.sub{font-size:13px;color:var(--muted);margin-top:8px}
+.sub b{font-weight:700}
+.ghost{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 14px;
+  border:1px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:700;
+  transition:border-color .15s,background-color .15s}
+.ghost:hover{background:var(--surface);border-color:var(--accent)}
+.ghost[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ghost svg{width:18px;height:18px;flex:none}
+.searchwrap{max-width:560px;margin:0 0 6px}
+#q{min-height:46px;padding:0 14px 0 42px;border:1px solid var(--rule);border-radius:12px;font-size:16px;font-weight:400;
+  background:var(--surface) var(--qicon) no-repeat 14px 50%/18px 18px}
+#q:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.qr{border:1px solid var(--rule);border-radius:12px;box-shadow:0 10px 30px rgba(10,40,52,.16)}
+.qn{font-weight:700}
+
+/* ---- panels ---- */
+.card{border:1px solid var(--rule);border-radius:16px;padding:22px 24px 24px;margin:16px 0 0;box-shadow:none;scroll-margin-top:calc(var(--navh) + 12px)}
+.card>h2,#kpihead{font-size:21px;font-weight:700;line-height:1.25;margin:0 0 6px;letter-spacing:-.01em}
+.card>h2+.note,#kpihead+.note{font-size:14.5px;color:var(--ink-2);max-width:78ch;margin:0 0 16px}
+.note{font-size:13.5px}
+.live-card{border-left:4px solid var(--orange)}
+#kpihead{margin:30px 0 6px!important}
+.ins h3,#prcard h3,#sec-market h3{font-size:16.5px;font-weight:700;margin:22px 0 10px}
+
+/* ---- sticky section bar: row 1 Home / tracker / actions, row 2 section tabs ---- */
+.secnav{display:block;overflow:visible;margin:14px 0 0;padding:0;white-space:normal;
+  background:color-mix(in srgb,var(--plane) 90%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--rule)}
+.secnav .sn1{display:flex;align-items:center;gap:8px;padding:10px 0 2px;overflow-x:auto;scrollbar-width:none}
+.secnav .sn2{display:flex;align-items:flex-end;gap:2px;margin-top:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.secnav .sn1::-webkit-scrollbar,.secnav .sn2::-webkit-scrollbar{display:none}
+.secnav .sn2:empty{display:none}
+.secnav .sn1:only-child{padding-bottom:10px}
+.secnav .home{flex:0 0 auto;min-height:40px;padding:0 13px;font-size:14px}
+.secnav .back{border-color:var(--accent);color:var(--accent)}
+.secnav .tsel{min-height:40px;max-width:240px;padding:0 34px 0 12px;font-size:15px;font-weight:700;border:1.5px solid var(--accent);border-radius:10px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--accent) 50%),linear-gradient(135deg,var(--accent) 50%,transparent 50%)}
+.secnav .sn2 a{flex:0 0 auto;padding:9px 11px 11px;border-radius:0;border-bottom:3px solid transparent;font-size:14px;font-weight:400;color:var(--ink-2)}
+.secnav .sn2 a:hover{background:none;color:var(--ink)}
+.secnav .sn2 a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+.secnav .sn2 .gapx{flex:1 0 16px}
+.secnav .sotoggle{align-self:center;margin:0 0 6px 6px;min-height:34px;padding:0 12px;border-radius:999px;font-size:13px}
+.secnav .sotoggle+.sotoggle{margin-left:6px}
+.secnav .fnav{min-height:40px;border-color:var(--accent);color:var(--accent);font-size:13.5px}
+.secnav .short{display:none}
+
+/* ---- controls ---- */
+.ssel,.fdrop,.sgin,.sel{border:1px solid var(--rule);border-radius:10px;font-weight:700;color:var(--ink)}
+.ssel.on,.fdrop.on{border-color:var(--accent);color:var(--accent)}
+.sgin{font-weight:400;background:var(--surface)}
+.sgin:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.seg{padding:3px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk);gap:0}
+.seg button{min-height:34px;padding:0 13px;border:0!important;border-radius:9px;background:transparent;font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--rule),0 1px 2px rgba(10,62,81,.08)}
+.chip{border:1px solid var(--rule);border-radius:999px;background:var(--sunk);font-size:14px;font-weight:700;color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.fpanel{border-radius:12px}
+.fpanel .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.askf{gap:6px;padding:4px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);max-width:560px}
+.askf .sgin{border:0;background:transparent;box-shadow:none;min-height:40px;font-size:16px}
+.askf .ghost{background:var(--accent);border-color:var(--accent);color:var(--on-accent);min-height:38px}
+.askf:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.plus{font-weight:700}
+.tickbox{border-color:var(--accent)}
+.pname.pick[aria-pressed="true"] .tickbox{background-color:var(--accent)}
+
+/* ---- Home ---- */
+.homehead{margin:30px 0 2px;font-size:clamp(30px,4.6vw,42px);line-height:1.08;font-weight:700;letter-spacing:-.02em;color:var(--accent)}
+#home>.note{font-size:14.5px;color:var(--muted)}
+.homepick{gap:10px}
+.homepick button{min-height:0;padding:14px 16px 15px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);gap:3px}
+.homepick .hp{font-size:19px;font-weight:700}
+.homepick .hs{font-size:13px}
+.homepick button[aria-expanded="true"]{background:var(--surface);border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--gold)}
+#home .nav{gap:10px}
+#home .navrow{padding:16px;border:1px solid var(--rule);border-radius:16px}
+#home .navrow+.navrow{border-top:1px solid var(--rule)}
+#home .navcap{font-size:13.5px;color:var(--ink-2)}
+#home .navbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+#home .navrow.devs .navbtns{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+#home .navbtns button{min-width:0;min-height:44px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk);font-size:14.5px;font-weight:700;color:var(--ink)}
+#home .navbtns button:hover{background:var(--surface);border-color:var(--accent)}
+#home .navbtns button:active,#home .homepick button:active{background:var(--accent-soft);border-color:var(--accent)}
+#home .navbtns button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#homeask{margin:12px 0 4px}
+
+/* ---- tiles ---- */
+.kpis{gap:10px}
+.kpi{border:0;border-radius:10px;background:var(--sunk);padding:12px 14px 13px;box-shadow:none}
+.kpi .l{font-size:13px;font-weight:400;color:var(--ink-2)}
+.kpi .v{font-size:clamp(23px,2.6vw,30px);font-weight:700;letter-spacing:-.005em;color:var(--accent);margin-top:2px}
+.hero .v{font-size:clamp(30px,3.6vw,40px)}
+.kpi .d{font-size:13px;color:var(--muted)}
+#kpis .kpi{background:var(--surface);border:1px solid var(--rule)}
+.smc{border:1px solid var(--rule);border-radius:12px}
+.smc .t{font-weight:700}
+#prcard .kpi .v{font-size:clamp(19px,2vw,23px)}
+
+/* ---- charts ---- */
+.gl{stroke:var(--grid)}
+.ax{stroke:var(--rule)}
+.tk{fill:var(--muted);font-size:12px}
+.vlab{fill:var(--ink);font-weight:700}
+.lg{font-size:13px;color:var(--muted)}
+.tip{border:1px solid var(--rule);border-radius:12px;box-shadow:0 10px 30px rgba(10,40,52,.18)}
+.tip .tv{font-weight:700}
+
+/* ---- tables ---- */
+.scroll{border:1px solid var(--rule);border-radius:12px;background:var(--surface)}
+table{font-size:13.5px}
+th,td{border-right-color:var(--grid);border-bottom-color:var(--grid);font-weight:400;color:var(--ink)}
+th{background:var(--sunk);color:var(--ink-2);font-weight:700;font-size:12.5px;letter-spacing:0}
+td.nm{font-weight:700}
+.grpcell{font-weight:700;font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
+.wk{border-left:2px solid var(--rule)}
+.rem{font-weight:400;font-size:12.5px;color:var(--ink-2)}
+tr.pinned td{border-top-color:var(--gold);border-bottom-color:var(--gold)}
+tr.pinned td.nm::after{color:var(--gold)}
+.pbars .lab,.pbars .cnt{font-weight:400}
+.ins td.lbl,.ins th.lbl,.ins tr.tot td{font-weight:700}
+table.pct td.l{font-weight:700}
+/* Table text weight: Helvetica Neue Medium on Apple devices (html.t-medium);
+   Arial has no medium, so Windows gets a slight thickening instead (html.t-stroke). */
+.t-medium td{font-family:"TableSans",var(--font)}
+.t-stroke td{-webkit-text-stroke:.45px currentColor}
+.t-stroke :is(td.nm,td.lbl,td b,td strong,td .pname,td .plus,td .toptag,td .prtag,td .sotag,td .stag,td button,
+  tr.tot td,tr.pinned td,table.pct td.l,#sec-market td.nm,#sec-market .mkgp,#sec-map .pc td:last-child){-webkit-text-stroke:0}
+
+/* ---- tags ---- */
+.toptag{border-color:var(--accent);color:var(--accent);font-weight:700;letter-spacing:.03em}
+.prtag{color:var(--gold-ink);border-color:color-mix(in srgb,var(--gold) 55%,transparent);font-family:var(--font);font-weight:700}
+.prtag:hover{background:var(--gold);color:#fff}
+.sotag,.stag{font-weight:700}
+
+/* ---- notes, downloads, footer ---- */
+.wnrow{font-size:13.5px;border-radius:10px;padding:10px 13px}
+.wnrow b{font-weight:700}
+.wnlink{font-weight:700}
+.dl a{min-height:40px}
+.foot{margin:24px 0 0;padding:14px 2px 0;background:none;border:0;border-top:1px solid var(--rule);border-radius:0;color:var(--muted);font-size:13px;line-height:1.6}
+.foot b{font-weight:700;color:var(--ink)}
+.fchip,.cmpbar{border-radius:14px;box-shadow:0 10px 30px rgba(10,40,52,.18)}
+.cmpbar .go{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+
+/* ---- phone cards (weekly table as cards) ---- */
+.pcard{border:1px solid var(--rule);border-radius:14px}
+.pcard.pinned{border-color:var(--gold)}
+.pcn{font-weight:700;font-size:16px}
+.pcu{font-weight:700}
+table.pct{border-color:var(--grid);font-size:13.5px}
+.pcmore{border:1px dashed var(--rule);border-radius:10px;color:var(--accent);font-weight:700}
+.pgrp{font-weight:700;letter-spacing:.05em}
+
+/* ---- Pre-launch ---- */
+.plcard{border:1px solid var(--rule);border-radius:16px;box-shadow:none}
+.plimg{border-radius:16px 16px 0 0}
+.plhead h3{font-size:17px;font-weight:700}
+.pltrk{font-weight:700;color:var(--gold-ink)}
+.plwhen{font-weight:700;color:var(--accent)}
+.plstat{border-radius:10px}
+.plstat span{font-size:12px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--muted)}
+.plstat b{font-size:14px;font-weight:700}
+.plfacts{font-size:14px;color:var(--ink-2)}
+.plmore{font-weight:700;color:var(--accent)}
+.plcard.pltap:hover,.plcard.pltap:focus-visible{border-color:var(--accent)}
+.plcard.plfocus,.plq.plfocus,.wnrow.plfocus{outline-color:var(--accent)}
+.plsech{font-size:14px;font-weight:700}
+.plcount{font-size:13px;font-weight:400}
+.stg{font-weight:700}
+.stg.s2,.stg.s3{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.stg.s4{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.plruns{border-radius:12px;font-size:13.5px}
+.plruns>b{font-size:12.5px;font-weight:700;letter-spacing:0;text-transform:none}
+.plrun b{font-weight:700}
+.plq{font-weight:700;border-radius:10px}
+.plpages a{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.plsrc a{color:var(--accent);font-weight:700}
+.plsrc summary{font-weight:700}
+#pldlg{border-radius:18px;box-shadow:0 24px 70px rgba(4,25,33,.4)}
+#pldlg::backdrop{background:rgba(6,22,28,.55)}
+.plnewtag{font-weight:700}
+
+/* ---- Analysis ---- */
+.anf{font-weight:700}
+.anhead{font-weight:700}
+.anchip{background:var(--accent-soft)}
+
+/* ---- Market ---- */
+#sec-market select{border-color:var(--rule);font-weight:700;min-height:40px}
+#sec-market .mkchip{font-family:var(--font);font-size:14px;font-weight:700;min-height:36px;padding:0 13px;border-color:var(--rule)}
+#sec-market .mkchip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#sec-market #mkmap{border-color:var(--rule);border-radius:12px}
+#sec-market .mkkpi{background:var(--sunk);border-radius:10px;padding:12px 14px 13px}
+#sec-market .mkkpi .k{font-size:13px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--ink-2)}
+#sec-market .mkkpi .v{font-size:clamp(21px,2.2vw,27px);font-weight:700;color:var(--accent)}
+#sec-market .mkkpi .s{font-size:13px}
+#sec-market .mkwarn{border-left-width:4px;border-radius:10px;font-size:13.5px}
+#sec-market table{font-size:13.5px}
+#sec-market th{font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--ink-2);font-weight:700;background:var(--sunk)}
+#sec-market td.nm{font-weight:700}
+#sec-market svg text{font:400 12px var(--font)}
+#sec-market .mkmore,#sec-market .mkopts a{font-weight:700;border-color:var(--rule);min-height:36px;display:inline-flex;align-items:center}
+#sec-market .mkopts a.yes{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+#sec-market .mkcand{border-radius:14px}
+#sec-market .mkjump{color:var(--accent);font-weight:700}
+
+/* ---- Map ---- */
+#sec-map .chip.on,#sec-map .seg button.on,#sec-map .mptabs button.on,#mpcard .ca .go{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#sec-map .pc .acts .go{background:#0A3E51}
+#sec-map .mptool,#sec-map .mpreg button{font-family:var(--font);font-weight:700;font-size:13px}
+#sec-map .mptool.on,#sec-map .mpreg button.on{background:#0A3E51;color:#fff}
+#sec-map .mplist .nm{font-weight:700}
+#sec-map h3{font-size:12.5px;letter-spacing:.02em}
+#sec-map .mplab div{font-family:var(--font)}
+#sec-map .pc{font-family:var(--font)}
+#sec-map .mpdist{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+#mpcard{border-radius:14px}
+body.mpfull #mptop{background:var(--surface);border-bottom:1px solid var(--rule)}
+#sec-map .mpbtn{font-family:var(--font);font-weight:700;border-color:var(--rule);border-radius:10px;min-height:36px}
+
+/* ---- phones ---- */
+@media(max-width:640px){
+  body{font-size:16px;line-height:1.55}
+  .wrap{padding:0 14px 52px}
+  header{padding-top:14px}
+  h1.brand img{height:24px}
+  .hbtns{flex-direction:row}
+  .card{margin-top:12px;padding:16px 14px 18px;border-radius:14px}
+  .card>h2,#kpihead{font-size:19px}
+  .card>h2+.note,#kpihead+.note{font-size:15px;line-height:1.55}
+  .note{font-size:14px}
+  .live-card{border-left-width:3px}
+  .homehead{margin-top:24px}
+  .homepick{gap:8px}
+  .homepick button{padding:12px 13px 13px}
+  .homepick .hp{font-size:17px}
+  .homepick .hs{font-size:13.5px}
+  #home .navrow{padding:14px 12px}
+  #home .navbtns,#home .navrow.devs .navbtns{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #home .navbtns button,#home .navrow.devs .navbtns button{font-size:15px;min-height:46px;padding:0 8px}
+  .secnav{margin-top:12px}
+  .secnav .sn1{gap:5px;padding-top:8px}
+  .secnav .home{min-height:42px;padding:0 10px;font-size:13.5px}
+  .secnav .home.hm{width:42px;padding:0}
+  .secnav .hm .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .secnav .long{display:none}
+  .secnav .short{display:inline}
+  .secnav .tsel{font-size:16px;max-width:none;flex:1 1 auto;min-width:0}
+  .secnav .sn2 a{padding:11px 11px 12px;font-size:14.5px}
+  .kpis{gap:8px}
+  .kpi{padding:10px 12px 11px}
+  .kpi .l{font-size:13.5px}
+  .kpi .v{font-size:22px}
+  .hero .v{font-size:28px}
+  table{font-size:13px}
+  th{font-size:11.5px}
+  .seg button{min-height:36px;padding:0 10px;font-size:13.5px}
+  .plhead h3{font-size:17px}
+  #sec-market .mkkpi .v{font-size:19px}
+  #sec-market .mkkpi .k{font-size:13px}
+}
+/* labels never split; tags readable on a phone */
+#home .navbtns .tn{flex-wrap:wrap;justify-content:center;white-space:nowrap}
+.prtag,.toptag,.sotag,.stag{font-size:11px}
+tr.noterow .notebox b,.pcnote b{font-size:11px}
+@media(max-width:640px){
+  /* logo and buttons on one line, the data date under them, full width */
+  header{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px}
+  header>div:first-child{display:contents}
+  h1.brand{grid-column:1;grid-row:1}
+  .hbtns{grid-column:2;grid-row:1}
+  .sub{grid-column:1/-1;grid-row:2;margin-top:8px}
+  .secnav .home{padding:0 9px;font-size:13px}
+  .secnav .tsel{padding-right:30px;font-size:15.5px}
+  /* the map credits wrap to two lines on a phone: keep the note above them */
+  #mpwrap:not(.pnl) .mptag{bottom:40px}
+}
+@media print{.secnav{display:none}}
 </style>
 </head>
 <body>
@@ -3514,6 +3838,16 @@ if (SUGGEST_URL) {
   };
 }
 
+/* Table text weight (redesign): Helvetica Neue Medium where the device has it
+   (Apple; Roboto Medium on Android), else a slight thickening of the strokes,
+   since Windows Arial has no medium weight. */
+(() => {
+  const root = document.documentElement, fall = () => root.classList.add('t-stroke');
+  if (!window.FontFace || !document.fonts) { fall(); return; }
+  new FontFace('TableSans', 'local("HelveticaNeue-Medium"), local("Helvetica Neue Medium"), local("Roboto-Medium"), local("Roboto Medium")')
+    .load().then(f => { document.fonts.add(f); root.classList.add('t-medium'); }, fall);
+})();
+if (matchMedia('(max-width:640px)').matches) $('#q').placeholder = 'Search project, code or developer';
 $('#theme').onclick = e => {
   const dark = document.documentElement.dataset.theme === 'dark';
   document.documentElement.dataset.theme = dark ? 'light' : 'dark';
@@ -3926,15 +4260,20 @@ function plOpen(r) {
 function secnav() {
   const host = $('#secnav'); if (!host) return;
   host.textContent = ''; shownHash = location.hash;
-  const home = el('button', 'ghost home', '\u2302 Home');
+  /* Two rows (redesign): Home, the tracker menu and actions on top; the
+     section tabs and the view toggles underneath, scrolling sideways on phones. */
+  const r1 = el('div', 'sn1'), r2 = el('div', 'sn2');
+  host.appendChild(r1); host.appendChild(r2);
+  const home = el('button', 'ghost home hm');
+  home.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 3.8l8.5 7.2M6 9.5V20h12V9.5"/></svg><span class="lbl">Home</span>';
   home.title = 'Back to the list of trackers';
   home.onclick = () => { route(''); pickedKey = null; FOCUS = null; render(); scrollTo(0, 0); };
-  host.appendChild(home);
+  r1.appendChild(home);
   if (lastView && lastView.key !== tracker) {
     const b = el('button', 'ghost home back', '\u2190 Back to ' + viewLabel(lastView.key));
     b.title = 'Back to ' + viewLabel(lastView.key) + ', as you left it';
     b.onclick = goBack;
-    host.appendChild(b);
+    r1.appendChild(b);
   }
   const sel = el('select', 'tsel'); sel.setAttribute('aria-label', 'Switch tracker');
   [['area', 'Areas'], ['developer', 'Developers']].forEach(([kind, label]) => {
@@ -3948,33 +4287,36 @@ function secnav() {
   });
   sel.value = tracker;
   sel.onchange = () => { route(sel.value); pickedKey = null; FOCUS = null; tableMore = false; render(); scrollTo(0, 0); };
-  host.appendChild(sel);
+  r1.appendChild(sel);
   host.hidden = false;
+  navh();
   if (tracker === 'analysis' && AN.dirty()) {
     const r = el('button', 'ghost home back', '\u21ba Back to default');
     r.title = 'Clear the question and the boxes, and go back to the first view';
     r.onclick = () => { AN.reset(); history.replaceState(null, '', '#analysis'); render(); scrollTo(0, 0); };
-    host.insertBefore(r, sel);            /* before the menu, so a phone sees it without scrolling the bar */
+    r1.insertBefore(r, sel);            /* before the menu, so a phone sees it without scrolling the bar */
   }
   if (tracker === 'prelaunch' || tracker === 'analysis' || tracker === 'market' || tracker === 'map') return;
-  const an = el('button', 'ghost home', 'Analyse this tracker');
+  const an = el('button', 'ghost home');
+  an.innerHTML = '<span class="long">Analyse this tracker</span><span class="short">Analyse</span>';
   an.title = 'Open Analysis for the ' + viewLabel(tracker) + ' tracker: top projects, pace, launches';
   an.onclick = () => openAnalysis(AN.forTracker(tracker));
-  host.appendChild(an);
-  const sel2 = el('button', 'ghost home', SELECT ? '\u2713 Selecting' : 'Select to compare');
+  r1.appendChild(an);
+  const sel2 = el('button', 'ghost home');
+  sel2.innerHTML = SELECT ? '\u2713 Selecting' : '<span class="long">Select to compare</span><span class="short">Compare</span>';
   sel2.setAttribute('aria-pressed', String(SELECT));
   sel2.title = SELECT ? 'Stop selecting and drop the ticks' : 'Tick several projects, on any tracker, and compare them in Analysis';
   sel2.onclick = () => setSelect(!SELECT);
-  host.appendChild(sel2);
-  host.appendChild(el('span', 'sep'));
+  r1.appendChild(sel2);
   [['#sec-table', 'Table'], ['#sec-weekly', 'Weekly sales'], ['#prcard', 'Prices'], ['#btcard', 'Sold/unsold'],
    ['#sec-movers', 'Movement'], ['#sec-sellthru', 'Sell-through'], ['#sec-trends', 'Trends'],
    ['#sec-dl', 'Download Data']].forEach(([id, label]) => {
     const a = el('a', '', label);
     a.href = id;
     a.onclick = e => { e.preventDefault(); const t = $(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    host.appendChild(a);
+    r2.appendChild(a);
   });
+  r2.appendChild(el('span', 'gapx'));
   const nTop = vis().filter(p => p.top).length, nAll = vis().length;
   if (nTop < nAll && !filtered()) {
     const t = el('button', 'ghost sotoggle toptoggle',
@@ -3983,22 +4325,50 @@ function secnav() {
     t.title = topOnly ? 'Charts show the ' + nTop + ' projects closest to selling out (share of units sold as at today). Click to show every project.'
                       : 'Click to show only the ' + nTop + ' projects closest to selling out (share of units sold as at today).';
     t.onclick = () => { topOnly = !topOnly; render(); };
-    host.appendChild(t);
+    r2.appendChild(t);
   }
   if (filtered()) {
     const b = el('button', 'ghost fnav', 'Filtered: ' + matches().length + ' of ' + vis().length + ' ×');
     b.title = 'Clear the filters';
     b.onclick = clearFilters;
-    host.insertBefore(b, host.querySelector('.sep'));
+    r1.appendChild(b);
   }
   const nSo = flt.status.size ? 0 : view().filter(soldOut).length;
   if (nSo) {
     const b = el('button', 'ghost sotoggle', (showSold ? 'Hide' : 'Show') + ' sold-out (' + nSo + ')');
     b.onclick = () => { showSold = !showSold; render(); };
-    host.appendChild(b);
+    r2.appendChild(b);
   }
   host.hidden = false;
+  navh(); spyTabs();
 }
+
+/* The bar's height, for scroll-margin-top, so a tab lands its section just
+   under the sticky bar rather than behind it. */
+function navh() {
+  requestAnimationFrame(() => { const h = $('#secnav'); if (h && !h.hidden) document.documentElement.style.setProperty('--navh', h.offsetHeight + 'px'); });
+}
+/* The tab of the section being read is underlined in gold, and kept in view
+   on a phone's sideways-scrolling tab row. */
+let spyCur = null;
+function spyTabs() {
+  const bar = $('#secnav'); if (!bar || bar.hidden) return;
+  const links = [...bar.querySelectorAll('.sn2 a')]; if (!links.length) return;
+  const y = bar.getBoundingClientRect().bottom + 24;
+  let cur = null;
+  links.forEach(a => { const t = document.querySelector(a.getAttribute('href'));
+    if (t && t.offsetParent && t.getBoundingClientRect().top <= y) cur = a; });
+  cur = cur || links[0];
+  links.forEach(a => { if (a === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  if (cur !== spyCur) {
+    spyCur = cur;
+    const row = cur.parentElement, l = cur.offsetLeft, r = l + cur.offsetWidth;
+    if (l < row.scrollLeft + 8 || r > row.scrollLeft + row.clientWidth - 8) row.scrollTo({ left: Math.max(0, l - 24) });
+  }
+}
+let spyRaf = 0;
+addEventListener('scroll', () => { if (!spyRaf) spyRaf = requestAnimationFrame(() => { spyRaf = 0; spyTabs(); }); }, { passive: true });
+addEventListener('resize', navh);
 
 /* Floating chip naming the focused project, with a clear button. */
 function fchip() {
