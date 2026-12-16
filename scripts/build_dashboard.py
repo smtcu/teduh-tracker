@@ -1802,7 +1802,7 @@ h1.brand img{width:auto;height:34px;max-width:100%}
 #home .navrow+.navrow{border-top:1px solid var(--rule)}
 #home .navcap{font-size:13.5px;color:var(--ink-2)}
 #home .navbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-#home .navrow.devs .navbtns{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+#home .navrow.devs .navbtns{grid-template-columns:repeat(auto-fill,minmax(136px,1fr))}
 #home .navbtns button{min-width:0;min-height:44px;border:1px solid var(--rule);border-radius:12px;background:var(--sunk);font-size:14.5px;font-weight:700;color:var(--ink)}
 #home .navbtns button:hover{background:var(--surface);border-color:var(--accent)}
 #home .navbtns button:active,#home .homepick button:active{background:var(--accent-soft);border-color:var(--accent)}
@@ -1984,8 +1984,14 @@ body.mpfull #mptop{background:var(--surface);border-bottom:1px solid var(--rule)
   #sec-market .mkkpi .v{font-size:19px}
   #sec-market .mkkpi .k{font-size:13px}
 }
-/* labels never split; tags readable on a phone */
-#home .navbtns .tn{flex-wrap:wrap;justify-content:center;white-space:nowrap}
+/* A tracker button stays on one line: name and badges side by side. The badges
+   drop their old 7px margin (the gap spaces them), so the longest, 'Majestic Gen'
+   with a badge, fits the narrowest column (136px) with room to spare. */
+#home .navbtns button{padding:0 8px}
+#home .navbtns .tn{flex-wrap:nowrap;justify-content:center;white-space:nowrap;gap:6px}
+#home .navbtns .plus{margin-left:0;padding:1px 6px}
+/* only on the smallest phones (320px) can 'Pre-launch' and two badges not fit: wrap there */
+@media(max-width:360px){#home .navbtns .tn{flex-wrap:wrap}}
 .prtag,.toptag,.sotag,.stag{font-size:11px}
 tr.noterow .notebox b,.pcnote b{font-size:11px}
 @media(max-width:640px){
