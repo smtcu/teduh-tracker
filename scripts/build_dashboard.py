@@ -1898,7 +1898,10 @@ const nf = n => (n === null || n === undefined) ? '–' : n.toLocaleString('en-U
 const pf = n => (n === null || n === undefined) ? '–' : (n * 100).toFixed(1) + '%';
 const sgn = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' + n : String(n));
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
-const fdate = (s, short) => { if (!s) return ''; const d = new Date(s + 'T00:00:00');
+/* Only a full YYYY-MM-DD is a day. A pre-launch stage date the source gives as a
+   quarter, a month or a bare year ('1Q2027', 'April-May 2027', '2027') is shown as
+   written: Date would turn it into 'Invalid Date', or a bare year into 01 Jan. */
+const fdate = (s, short) => { if (!s) return ''; if (!/^\d{4}-\d\d-\d\d$/.test(s)) return String(s); const d = new Date(s + 'T00:00:00');
   return d.toLocaleDateString('en-GB', short ? { day: '2-digit', month: 'short' } : { day: '2-digit', month: 'short', year: 'numeric' }); };
 const SVGNS = 'http://www.w3.org/2000/svg';
 const sv = (t, a) => { const e = document.createElementNS(SVGNS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
