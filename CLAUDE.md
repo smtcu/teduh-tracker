@@ -882,6 +882,34 @@ returns `CONNECT tunnel failed, 403`). GitHub Actions can. That is why the runti
 is Actions rather than anything local. If you need to inspect unit numbers while
 developing, a web-fetch tool sometimes gets through where curl does not.
 
+### When new codes appear -- TEDUH copies HIMS once a night
+
+Found 19 Dec 2026, from MABA SUITEZ (31419-1/-2, permit 18 Dec, found 19 Dec).
+TEDUH is not live: it is a copy of KPKT's HIMS, reloaded once a night at about
+**01:10-03:00 MYT**. A code or permit entered in HIMS on day D first shows on
+TEDUH the next morning, whatever time of day it was entered. The evidence, all
+in the `?page=` / `?q=` listing rows (the detail endpoint has no time stamps):
+
+- every row has `updated_by: SYSTEM` at ~17:12 UTC and its current version
+  `date_from` ~03:00:48 MYT on the same night;
+- `version` = nights since `created_at` for new codes (31419 v1 created 18 Dec
+  10:25 MYT; CapeHauz 31088-3 v5 created 14 Dec; 30688-3 v16 created 3 Dec);
+- 31419's `dim_id` was numbered inside the 19 Dec 03:00 load, in code order
+  between 31088-3 and 31434-1, not on 18 Dec when it was entered;
+- in the watch file's history, all 54 permits that the phase walk or SPV sweep
+  found were first seen the morning after the permit date. None was seen on the
+  date itself. Every new code was first seen the morning after its `created_at`.
+  On 28 Sep the afternoon watch (~15:50 MYT) still saw 30688-2 without its 28 Sep permit.
+
+So the morning watch is already the first chance. Running later in the day
+would gain nothing, and running at ~03:30 would gain about four hours. Permit dates are
+always Monday to Friday, so a Friday permit shows up on Saturday morning.
+
+The watch's `first_seen` is the **UTC** date (`date.today()` on the runner,
+and the step starts just before 08:00 MYT), so it is one day before the
+Malaysian morning it was found. That is why "Waiting since 18 Dec" shows on a
+find made on 19 Dec.
+
 ### Scrape pace -- one request every 1.1s, shared
 
 `scrape_teduh.py` fetches every code up front with four workers sharing one
