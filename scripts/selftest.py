@@ -903,6 +903,12 @@ if BD:
     # map.js has its own render(): leaving the Map page must call the page's.
     ck(all("route(" not in ln or "window.render()" in ln for ln in mjs.splitlines()),
        "map.js leaves the Map page through the page's render (window.render), not its own")
+    # 19 Dec 2026: NEW figures in the tracker table and phone cards are coloured
+    # (rise green, fall red, more than BIG_NEW a bright pill) through newTd().
+    T = BD.TEMPLATE
+    ck("const BIG_NEW = 5;" in T and T.count("newTd(") >= 4 and "td.up{" in T and "td.dn{" in T and "td .nb{" in T
+       and "sgn(p.todayNew)))" not in T and "sgn(delta[d])))" not in T,
+       "NEW cells (table and phone cards) go through newTd(): green rise, red fall, pill above 5")
 
 print()
 if FAILS:

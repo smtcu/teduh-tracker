@@ -1028,6 +1028,22 @@ The dashboard uses a validated two-colour palette, `#2a78d6` blue and `#eb6834`
 orange. Bars are weekly sales, the overlaid line is the 4-week average pace — same
 units, **one axis**. Never introduce a dual axis.
 
+## Table colours
+
+Her calls, 19 Dec 2026, on the weekly tracker table and its phone cards:
+
+- **NEW figures**: a rise in green, a fall in red, nought plain; more than
+  `BIG_NEW` (5) units in a bright green pill. Same rule for the TODAY column
+  and every weekly column. All of it goes through `newTd()` in
+  build_dashboard.py (selftest checks). "As at" rows keep their grey.
+- **Sold-out rows are faded right back** (text at half the muted grey,
+  column tints washed out, RM and #N tags at 45%), so the projects still
+  selling carry the eye. The "Sold out" tag itself stays readable.
+- The 16 Dec redesign was ported from her TEDUH_Interface_Draft.html, which
+  is not in the repository; the coloured NEW figures she remembered from it
+  had not been carried over.
+- Website only: the Excel trackers and PDFs are unchanged.
+
 ## Mobile
 
 The website has to work on a phone. Frozen columns are `position: sticky`; note

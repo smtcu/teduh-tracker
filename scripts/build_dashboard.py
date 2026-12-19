@@ -1836,6 +1836,27 @@ table{font-size:13.5px}
 th,td{border-right-color:var(--grid);border-bottom-color:var(--grid);font-weight:400;color:var(--ink)}
 th{background:var(--sunk);color:var(--ink-2);font-weight:700;font-size:12.5px;letter-spacing:0}
 td.nm{font-weight:700}
+/* NEW figures (her call, 19 Dec 2026): rise green, fall red, more than 5 a bright pill. */
+td.up{color:#15803D;font-weight:700}
+td.dn{color:#C62828;font-weight:700}
+td .nb{display:inline-block;min-width:2.2em;box-sizing:border-box;padding:1px 7px;border-radius:20px;
+  background:#34D27A;color:#053D1F;font-weight:800;text-align:center}
+html[data-theme="dark"] td.up{color:#4ADE80}
+html[data-theme="dark"] td.dn{color:#FF8A80}
+/* Sold out: faded right back, so the projects still selling carry the eye.
+   "As at" rows keep their grey; their NEW figures lose the colour too. */
+tr.soldout td,.pcard.soldout td,.pcard.soldout table.pct td.l,.pcard.soldout .pcn,.pcard.soldout .pcu,.pcard.soldout .pcm,
+.pcard.soldout .pcnote,.pcard.soldout .pcnote b,
+tr.soldout td.up,tr.soldout td.dn,.pcard.soldout td.up,.pcard.soldout td.dn{color:color-mix(in srgb,var(--muted) 50%,var(--surface));font-weight:400}
+tr.soldout td.nm,.pcard.soldout .pcn{font-weight:700}
+td.stale.up,td.stale.dn,tr.stale td.up,tr.stale td.dn{color:var(--muted);font-weight:400}
+tr.soldout .nb,.pcard.soldout .nb,td.stale .nb,tr.stale .nb{background:none;color:inherit;padding:0;min-width:0;font-weight:inherit}
+tr.soldout td.live,.pcard.soldout tr.live{background:rgba(232,98,44,.04)}
+tr.soldout td.new,.pcard.soldout tr.new{background:rgba(42,120,214,.035)}
+html[data-theme="dark"] tr.soldout td.live,html[data-theme="dark"] .pcard.soldout tr.live{background:rgba(240,122,69,.07)}
+html[data-theme="dark"] tr.soldout td.new,html[data-theme="dark"] .pcard.soldout tr.new{background:rgba(91,156,234,.06)}
+tr.soldout .prtag,tr.soldout .toptag,.pcard.soldout .prtag,.pcard.soldout .toptag{opacity:.45}
+tr.soldout .pname,.pcard.soldout .pname{text-decoration-color:color-mix(in srgb,var(--muted) 50%,var(--surface))}
 .grpcell{font-weight:700;font-size:12px;letter-spacing:.04em;color:var(--ink-2)}
 .wk{border-left:2px solid var(--rule)}
 .rem{font-weight:400;font-size:12.5px;color:var(--ink-2)}
@@ -2227,6 +2248,18 @@ const $ = s => document.querySelector(s);
 const nf = n => (n === null || n === undefined) ? '–' : n.toLocaleString('en-US');
 const pf = n => (n === null || n === undefined) ? '–' : (n * 100).toFixed(1) + '%';
 const sgn = n => (n === null || n === undefined) ? '' : (n > 0 ? '+' + n : String(n));
+/* A NEW figure's cell, her call 19 Dec 2026: a rise in green, a fall in red,
+   and more than BIG_NEW units in a bright green pill so a strong day or week
+   stands out. Nought stays plain. Sold-out and "As at" rows fade them (CSS). */
+const BIG_NEW = 5;
+function newTd(cls, n) {
+  const td = el('td', cls);
+  if (n === null || n === undefined) return td;
+  if (n > BIG_NEW) { td.classList.add('up2'); td.appendChild(el('span', 'nb', sgn(n))); return td; }
+  if (n > 0) td.classList.add('up'); else if (n < 0) td.classList.add('dn');
+  td.textContent = sgn(n);
+  return td;
+}
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
 /* Only a full YYYY-MM-DD is a day. A pre-launch stage date the source gives as a
    quarter, a month or a bare year ('1Q2027', 'April-May 2027', '2027') is shown as
@@ -3039,14 +3072,14 @@ function table() {
     });
     if (live) {
       const st = staleOf(p) ? ' stale' : '';
-      tr.appendChild(el('td', 'live livehd' + st, p.todayNew === null || p.todayNew === undefined ? '' : sgn(p.todayNew)));
+      tr.appendChild(newTd('live livehd' + st, p.todayNew));
       tr.appendChild(el('td', 'live' + st, p.todaySold === null ? '' : nf(p.todaySold)));
       tr.appendChild(el('td', 'live' + st, (p.todaySold === null || !p.units) ? '' : pf(p.todaySold / p.units)));
     }
     weeks.forEach((d, i) => {
       const n = i === 0 ? ' new' : '';
       const v = map[d] === undefined ? null : map[d];
-      tr.appendChild(el('td', 'wk' + n, delta[d] === undefined ? '' : sgn(delta[d])));
+      tr.appendChild(newTd('wk' + n, delta[d]));
       const sold = el('td', n, v === null ? '' : nf(v));
       /* A seeded figure is today's reading standing in for a weekly record
          this tracker has not produced yet. Marked so it is never mistaken for
@@ -3155,7 +3188,7 @@ function cards(weeks, live) {
     const row = (label, cls, nw, sold, seed) => {
       const r = el('tr', cls);
       r.appendChild(el('td', 'l', label));
-      r.appendChild(el('td', '', nw));
+      r.appendChild(newTd('', nw));
       const sc = el('td', '', sold === null ? '' : nf(sold));
       if (seed) { sc.classList.add('seed'); sc.title = 'Seeded from today’s reading — this tracker has no weekly record yet.'; }
       r.appendChild(sc);
@@ -3164,12 +3197,12 @@ function cards(weeks, live) {
     };
     if (live) row((staleOf(p) ? 'As at ' + fdate(staleOf(p), true) : 'Today ' + fdate(DATA.todayDate, true)),
                   'live' + (staleOf(p) ? ' stale' : ''),
-                  p.todayNew === null || p.todayNew === undefined ? '' : sgn(p.todayNew),
+                  p.todayNew,
                   p.todaySold === null || p.todaySold === undefined ? null : p.todaySold);
     weeks.forEach((d, i) => {
       const v = map[d] === undefined ? null : map[d];
       if (v === null && i > 0) return;          // no record that week: nothing to show
-      row(fdate(d, true), i === 0 ? 'new' : 'older hide', delta[d] === undefined ? '' : sgn(delta[d]),
+      row(fdate(d, true), i === 0 ? 'new' : 'older hide', delta[d],
           v, p.seeded && v !== null);
     });
     t.appendChild(b); c.appendChild(t);
