@@ -910,6 +910,28 @@ if BD:
        and "sgn(p.todayNew)))" not in T and "sgn(delta[d])))" not in T,
        "NEW cells (table and phone cards) go through newTd(): green rise, red fall, pill above 5")
 
+# --------------------------------------------------------------------------
+section("phone, iPad and touch fixes (21 Dec 2026)")
+# --------------------------------------------------------------------------
+if BD:
+    T = BD.TEMPLATE
+    ck("addEventListener('scroll', () => { if (!headRaf)" in T and "fixHead();" in T
+       and "navB - box.top" in T and "requestAnimationFrame(fixHead)" not in T,
+       "the table headings follow the menu bar on scroll (fixHead), and render / resize re-measure (fixHead(true))")
+    ck("@media (min-width:641px) and (max-width:1100px)" in T and "let compact = innerWidth <= 1100;" in T,
+       "iPad widths: remarks under each row and compact columns, up to 1100px")
+    ck('id="aboutbtn"' in T and "$('#aboutbtn')" in T and "#sec-table:not(.aboutopen) #tblnote" in T,
+       "phones fold the table's intro and Seen lines behind About this table")
+    ck("@media (pointer:coarse)" in T and "input,select,textarea{font-size:16px!important}" in T,
+       "touch screens get bigger tap areas and 16px boxes (no Safari zoom)")
+    ck("--blue-ink:#256BBF" in T and ".ext{color:var(--orange-ink)}" in T and "a.style.color = 'var(--blue)'" not in T,
+       "small blue and orange text use the darker -ink shades")
+    # The Check banner's name must be Accept's: a sentence shown as a name
+    # ("Posted 17 Nov: 'Aderyn 1 & 2 ...") is what this replaced.
+    ck("f.named === false" in T and 'fo["named"] = bool(PR.name_from_note(' in open(
+        os.path.join(ROOT, "scripts", "build_dashboard.py"), encoding="utf-8").read(),
+       "the pre-launch Check banner names a project only when Accept's name rule does")
+
 print()
 if FAILS:
     print(f"{len(FAILS)} check(s) FAILED")
