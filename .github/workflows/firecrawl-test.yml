@@ -1,0 +1,50 @@
+name: Firecrawl (test run)
+
+# A one-off test, asked for 21 Dec 2026: can Firecrawl Cloud read the
+# developer pages the pre-launch watch skips or is refused, and what does its
+# web search find for four no-code rows? scripts/firecrawl_test.py asks it and
+# puts the answer on the run's Summary page, next to what the watch gets on
+# its own. Nothing is committed: read-only access, no data file written.
+#
+# Firecrawl is asked without a key (its keyless free tier) unless a
+# FIRECRAWL_API_KEY secret exists -- set by her in GitHub, never in this file.
+# About 20 credits a run. Runs when the script or this file changes on a
+# claude/ branch, or from the Actions tab.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/firecrawl_test.py'
+      - '.github/workflows/firecrawl-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Ask Firecrawl (report only)
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: |
+          python scripts/firecrawl_test.py --report report.md --raw raw.json
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep Firecrawl's answers for two weeks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firecrawl-test
+          path: |
+            report.md
+            raw.json
+          if-no-files-found: ignore
+          retention-days: 14

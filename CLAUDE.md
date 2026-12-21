@@ -81,6 +81,7 @@ data/prelaunch_teduh.csv         TEDUH codes a no-code row hangs on (8 Conlay's 
 scripts/watch_brochures.py       APDL numbers on saved pages, project pages and their PDFs -- see Brochure check
 data/prelaunch_brochures.json    its memory: pages read when, PDFs opened (once), permit codes seen
 scripts/prelaunch_images.py      one building picture per pre-launch card -- see Pre-launch pictures
+scripts/firecrawl_test.py        Firecrawl test, report only, writes nothing -- see Firecrawl test
 data/prelaunch_images.csv        every page it looked at, picture kept or why not
 data/prelaunch_images_removed/   her "Wrong picture? Remove" answers, one file per picture id
 scripts/napic.py                 NAPIC market data and her project matches -- see Market page
@@ -620,6 +621,20 @@ PropertyGuru, iProperty, EdgeProp listings, Bursa and six developer sites
 (Armani, UEM, Lagenda, Shang Height, Maxim, Majestic Gen) are blocked --
 tested 29 Oct 2026 with scripts/probe_sources.py (Shang Height's address was
 wrong then; shangheight.com is untested).
+
+**Firecrawl test** (built 21 Dec 2026, her ask: "can I use firecrawl for the
+pre-launch page?"). `scripts/firecrawl_test.py`, run by
+`.github/workflows/firecrawl-test.yml` on a claude/ branch push or from the
+Actions tab, **writes nothing**. It asks Firecrawl Cloud (firecrawl.dev) for
+the developer pages the daily run skips (the same probe-word test) plus Mah
+Sing and Titijaya, which GitHub has been refused (403) since 9 / 21 Dec
+although marked ok. It also runs a web search for four no-code rows, and
+puts the result on the run's Summary page next to a plain fetch from
+GitHub. A page counts as read only when it names one of her projects. It asks
+**without a key** (Firecrawl's keyless free tier) unless a
+`FIRECRAWL_API_KEY` secret exists -- hers to set, never in the repository.
+About 20 credits a run. Not expected to help with social media (Run C):
+login walls stay. Not a watch step; nothing uses it until she decides.
 
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 
