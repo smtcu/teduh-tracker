@@ -52,5 +52,4 @@ jobs:
               for r in ch["left_out"]:
                   fh.write(f"| {r['file']} | {r['state']} | {'; '.join(r['why'][:3])} |\n")
           PY
-      - name: Self-test
-        run: python scripts/selftest.py
+# No self-test step: selftest.yml already runs on every push that touches scripts/.
