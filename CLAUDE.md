@@ -94,10 +94,12 @@ data/dosm_income.json            income, spending, poverty by district and state
 data/dosm_source.json            when DOSM was last read
 scripts/napic_tables.py          NAPIC's quarterly tables from 2020 (Supply tab) -- see Market page tabs
 data/napic_quarterly.json        unsold, launches, stock, sales, price index by area and quarter
-scripts/bnm.py                   Bank Negara loan approvals (Buyers tab) -- see Market page tabs
+scripts/bnm.py                   Bank Negara loan approvals and OPR (Buyers tab) -- see Market page tabs
 data/bnm_loans.json              loans applied / approved a month, homes and non-residential, Jul 2021 on
-data/bnm_source.json             when Bank Negara was last read
-docs/market-tables.json          the two above for the page, fetched with market.json
+data/bnm_source.json             when Bank Negara's loans were last read
+data/bnm_opr.json                every OPR decision since 2004: date, change, OPR after
+data/bnm_mpc_dates.csv           the coming MPC meeting dates, by hand from BNM's November statement
+docs/market-tables.json          the above for the page, fetched with market.json
 scripts/map.js                   the Map page (put into docs/index.html at build) -- see Map page
 scripts/map_data.py              docs/map.json: pins, areas, figures and rail for the Map page
 scripts/map_areas.py             area outlines -> docs/map-areas.json, data/map_states.json (by hand)
@@ -754,11 +756,30 @@ here touches projects.csv, the Excel trackers or the PDFs.
   Datasets". curl gets an HTML page from that host where Python's request gets
   the CSV; a reply without the CSV's columns is refused and nothing is saved.
   The file also splits home loans by price band -- not used yet.
+- **Buyers tab, OPR and SBR** (her call, 21 Dec 2026), a card under the loans:
+  tiles for today's rate, the last change and the next decision; a step line
+  of the OPR, one step per MPC meeting from 2020; a table of every meeting;
+  and dashed lines on the loan-approval chart on the days the OPR changed
+  (one axis -- no rate line on that chart). Decisions come from
+  `api.bnm.gov.my/public/opr/year/YYYY` (Accept
+  `application/vnd.BNM.API.v1+json`), every meeting since 26 May 2004; each
+  must be the one before plus its change, and an answer that drops a saved
+  decision is not saved. **The SBR is the OPR at every bank from 1 Aug 2022**
+  (BNM's Reference Rate Framework; Quarterly Bulletin 2Q 2022 box article), so
+  one line carries both; before that each bank had its own Base Rate, which
+  the API no longer gives (`/public/base-rate`: "No records found"), so the
+  SBR is shown from then only. Banks apply a change a few days after the
+  decision. The API carries no future dates and its list lags: the 5 Nov 2026
+  decision was stamped 10 Nov. **`data/bnm_mpc_dates.csv` is kept by hand**:
+  each November BNM's Monetary Policy Statement prints next year's six dates
+  (www.bnm.gov.my, which Cloudflare blocks for GitHub). Add them then; until
+  they are in, the Next decision tile says the dates are not entered.
 - **Updates**: watch-launches.yml runs `napic_tables.py check` daily (NAPIC's
   lists, about a minute) and `update` only when a file is new, installing
   xlrd 2.0.2 / openpyxl 3.1.5 then; a re-issued older table means reading all
-  ~125 files again. `bnm.py due` reads Bank Negara once a week. Both
-  `continue-on-error`. `.github/workflows/napic-tables-test.yml` does a full
+  ~125 files again. `bnm.py due` reads Bank Negara's loans once a week, and
+  `bnm.py opr` its OPR decisions every morning (two requests; the file only
+  changes when a meeting is added). All `continue-on-error`. `.github/workflows/napic-tables-test.yml` does a full
   read on a claude/ branch without committing.
 - The site hides every `.sel` element (a phone's tracker menu): mark a picked
   row `isel`. A Supply row marked `sel` vanished while this was built;

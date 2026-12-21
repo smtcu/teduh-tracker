@@ -4803,6 +4803,22 @@ def market_tables():
                       "read": src.get("read", "")}
     except (OSError, ValueError, KeyError):
         pass                                    # not read yet: the Buyers tab shows income only
+    # OPR and SBR (her call, 21 Dec 2026): every MPC decision, and the coming
+    # meeting dates kept by hand from Bank Negara's November statement
+    try:
+        with open(os.path.join(ROOT, "data", "bnm_opr.json"), encoding="utf-8") as f:
+            opr = json.load(f)
+        last = opr["decisions"][-1][0]
+        nxt = []
+        try:
+            with open(os.path.join(ROOT, "data", "bnm_mpc_dates.csv"), encoding="utf-8") as f:
+                nxt = [[r["date"].strip(), (r.get("source") or "").strip()] for r in csv.DictReader(f)
+                       if (r.get("date") or "").strip() > last]
+        except (OSError, KeyError):
+            pass
+        out["opr"] = {"decisions": opr["decisions"], "sbr_from": opr["sbr_from"], "next": sorted(nxt)}
+    except (OSError, ValueError, KeyError, IndexError):
+        pass                                    # not read yet: no OPR card
     if not out:
         return ""
     body = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
