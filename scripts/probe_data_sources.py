@@ -42,10 +42,16 @@ and a downloadable artifact. Nothing here is used by the daily pipeline.
   Part R  DOSM income by percentile, for B40 / M40 / T20.
   Part I  (follow-up) OpenDOSM household income, poverty and spending for
           the four states, into the log, for the income draft.
+  Part T  (21 Dec 2026) Bank Negara and NAPIC as plain downloads from
+          GitHub: the loans CSV and Excel table, the BNM website and API,
+          NAPIC's publication list and one table. Results also go out as
+          ::notice lines, which the GitHub API shows as the run's annotations.
 
 Usage:  python scripts/probe_data_sources.py report.md [parts, e.g. g]
 """
 import collections
+import csv
+import io
 import json
 import math
 import re
@@ -1315,13 +1321,115 @@ def part_s():
     say()
 
 
+# --------------------------------------------------------------- Part T ----
+# From the cloud session on 21 Dec 2026, Bank Negara's Cloudflare answered
+# "you have been blocked"; the Crawl4AI connector fetched the same pages. Does
+# a plain download from GitHub work, the way a daily step would make it? One
+# request each, no retries, and a user agent that says who we are.
+T_UA = "Mozilla/5.0 (compatible; teduh-tracker)"
+BNM_CSV = "https://data.bnm.gov.my/dataset/loans_purpose_monthly.csv"
+BNM_XLSX = "https://data.bnm.gov.my/file/mhs/2026-10/1.12.xlsx"
+BNM_SITE = "https://www.bnm.gov.my/publications/mhs"
+BNM_API = "https://api.bnm.gov.my/public/opr"
+NAPIC_LIST = "https://napic.jpph.gov.my/ms/latest-archives"
+NAPIC_FILE = ("https://napic.jpph.gov.my/storage/app/media//3-penerbitan/Shahrul/"
+              "Bahagian Inventori Harta Tanah/Laporan Jadual Status Harta Tanah/Q3 2026/"
+              "Jadual Status Pasaran Harta Tanah Q3 2026_v1.xls")
+
+
+def fetch_bytes(url, accept="*/*", timeout=90):
+    """Return (status, content type, body bytes, seconds) without raising."""
+    req = Request(quote(url, safe=":/?&=%"), headers={"User-Agent": T_UA, "Accept": accept})
+    t = time.time()
+    try:
+        with urlopen(req, timeout=timeout) as r:
+            return r.status, r.headers.get("Content-Type", "?"), r.read(), time.time() - t
+    except HTTPError as e:
+        try:
+            body = e.read()
+        except Exception:
+            body = b""
+        return e.code, (e.headers or {}).get("Content-Type", "?"), body, time.time() - t
+    except (URLError, TimeoutError, OSError) as e:
+        return None, "?", f"{type(e).__name__}: {e}".encode(), time.time() - t
+
+
+def notice(title, msg):
+    msg = msg.replace("%", "%25").replace("\r", "").replace("\n", " ")
+    print(f"::notice title={title}::{msg}", flush=True)
+
+
+def what_came(body):
+    text = body[:4000].decode("utf-8", "replace")
+    low = text.lower()
+    if "cloudflare" in low and any(w in low for w in ("blocked", "attention required", "just a moment")):
+        return "Cloudflare block or challenge page"
+    return "starts: " + re.sub(r"\s+", " ", text)[:140]
+
+
+def t_report(title, url, res, verdict):
+    st, ct, body, secs = res
+    line = f"{st}, {len(body):,} bytes, {ct}, {secs:.1f}s -- {verdict}"
+    say(f"- {title} `{url}` -> **{line}**")
+    notice(title, line)
+
+
+def part_t():
+    say("## Part T -- Bank Negara and NAPIC, plain downloads from GitHub")
+    res = fetch_bytes(BNM_CSV, accept="text/csv,*/*")
+    st, _, body, _ = res
+    if st == 200 and body.startswith(b"date,"):
+        rows = [r for r in csv.DictReader(io.StringIO(body.decode("utf-8", "replace")))
+                if r.get("institution") == "banking_system"]
+        last = max(r["date"] for r in rows)
+        val = {(r["purpose"], k): float(r[k] or 0) for r in rows if r["date"] == last
+               for k in ("applied", "approved")}
+        ap = val[("residential_property", "applied")] + val[("non_residential_property", "applied")]
+        ok = val[("residential_property", "approved")] + val[("non_residential_property", "approved")]
+        verdict = (f"the real CSV, newest month {last}: property loans applied RM{ap / 1e9:.1f}bn, "
+                   f"approved RM{ok / 1e9:.1f}bn, approval rate {100 * ok / ap:.1f}%")
+    else:
+        verdict = what_came(body)
+    t_report("BNM loans CSV", BNM_CSV, res, verdict)
+    time.sleep(2)
+
+    res = fetch_bytes(BNM_XLSX)
+    t_report("BNM table 1.12 (Excel)", BNM_XLSX, res,
+             "a real Excel file" if res[2][:2] == b"PK" else what_came(res[2]))
+    time.sleep(2)
+
+    res = fetch_bytes(BNM_SITE, accept="text/html")
+    ok = res[0] == 200 and b"Monthly Highlights" in res[2]
+    t_report("BNM website", BNM_SITE, res, "the real page" if ok else what_came(res[2]))
+    time.sleep(2)
+
+    res = fetch_bytes(BNM_API, accept="application/vnd.BNM.API.v1+json")
+    t_report("BNM API (OPR)", BNM_API, res,
+             "JSON: " + res[2][:120].decode("utf-8", "replace") if res[2][:1] in (b"{", b"[") else what_came(res[2]))
+    time.sleep(2)
+
+    res = fetch_bytes(NAPIC_LIST, accept="application/json")
+    try:
+        items = json.loads(res[2])
+        verdict = f"{len(items)} publications, newest listed: {items[0].get('title')!r}"
+    except Exception:
+        verdict = what_came(res[2])
+    t_report("NAPIC publication list", NAPIC_LIST, res, verdict)
+    time.sleep(2)
+
+    res = fetch_bytes(NAPIC_FILE)
+    t_report("NAPIC status table Q3 2026", NAPIC_FILE, res,
+             "a real Excel file" if res[2][:4] == bytes.fromhex("d0cf11e0") else what_came(res[2]))
+    say()
+
+
 def main():
     report = sys.argv[1] if len(sys.argv) > 1 else "report.md"
     say("# Data-source probe -- KL, Klang Valley and Johor")
     say(time.strftime("Run at %Y-%m-%d %H:%M UTC", time.gmtime()))
     say()
     only = sys.argv[2].lower() if len(sys.argv) > 2 else "abc"
-    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q, part_r, part_s):
+    for part in (part_a, part_b, part_c, part_d, part_e, part_f, part_g, part_h, part_i, part_j, part_k, part_m, part_n, part_o, part_p, part_q, part_r, part_s, part_t):
         if part.__name__[-1] not in only:
             continue
         try:

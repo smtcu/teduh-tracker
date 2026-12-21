@@ -1322,6 +1322,23 @@ body.mpfull #mptop .sp{flex:1 1 0}
 #sec-market #mkinc th{cursor:pointer}
 #sec-market .up{color:#199e70}#sec-market .dn{color:var(--orange)}
 @media (max-width:640px){#sec-market .mkkpis{grid-template-columns:1fr 1fr}#sec-market .mkkpi .v{font-size:17px}#sec-market .hidem{display:none}#sec-market select{width:100%}}
+/* Market tabs, Prices | Supply | Buyers (her calls, 21 Dec 2026), and the Supply tab's tables */
+#sec-market .mktabs{display:inline-flex;border:1px solid var(--rule,var(--border));border-radius:12px;overflow:hidden;margin:2px 0 4px;background:var(--surface)}
+#sec-market .mktab{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--ink-2);padding:0 22px;min-height:40px;cursor:pointer}
+#sec-market .mktab+.mktab{border-left:1px solid var(--rule,var(--border))}
+#sec-market .mktab.on{background:var(--accent,var(--blue));color:var(--on-accent,#fff)}
+#sec-market .mkflag{border-left:4px solid var(--blue);border-radius:10px;padding:8px 12px;font-size:13.5px;margin:4px 0 10px;background:color-mix(in srgb,var(--blue) 8%,transparent)}
+#sec-market .mktwo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px}
+@media (max-width:900px){#sec-market .mktwo{grid-template-columns:minmax(0,1fr)}}
+#sec-market details{margin:8px 0 4px;font-size:13.5px}
+#sec-market summary{cursor:pointer;color:var(--blue-ink,var(--blue));font-weight:700;padding:6px 0}
+#sec-market tr.tot td{font-weight:700;border-top:1.5px solid var(--rule,var(--border))}
+#sec-market tr.grp td{color:var(--muted);font-size:12px;padding-top:12px}
+#sec-market th.s{cursor:pointer}
+#sec-market .mktag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--sunk);color:var(--muted);margin-left:4px;font-weight:600;vertical-align:1px}
+#sec-market svg text.ink{fill:var(--ink)}
+#sec-market .mkc svg{display:block}
+@media (max-width:640px){#sec-market .mktabs{display:flex}#sec-market .mktab{flex:1;padding:0 6px}}
 #anex{margin:0 0 14px;gap:6px}
 #anex[hidden]{display:none!important}
 .anfold{background:none;border-color:var(--border);margin-left:auto}
@@ -2229,7 +2246,7 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
 </div>
 
 <div class="card" id="sec-market" hidden>
-  <h2>Market prices · NAPIC</h2>
+  <h2 id="mkh2">Market</h2>
   <p class="note" id="mksub">Recorded home sales from NAPIC's open data (JPPH): Kuala Lumpur, Selangor, Putrajaya and Johor. Resale and new homes together -- NAPIC does not mark which. These are the prices homes changed hands at, not asking prices.</p>
   <div id="mkbody"><p class="note">Loading NAPIC's figures…</p></div>
 </div>
@@ -4746,7 +4763,52 @@ def napic_page(mapped=None):
         f.write(body)
     return {"v": hashlib.sha1(body.encode("utf-8")).hexdigest()[:10], "newest": market.get("newest", ""),
             "read": src.get("read", ""), "sales": market.get("sales", 0),
-            "toConfirm": len(mine["toConfirm"]), "confirmed": len(mine["confirmed"])}
+            "toConfirm": len(mine["toConfirm"]), "confirmed": len(mine["confirmed"]),
+            "tv": market_tables()}
+
+
+def market_tables():
+    """docs/market-tables.json for the Market page's Supply tab and the new
+    cards on Prices and Buyers (her calls, 21 Dec 2026): NAPIC's quarterly
+    tables from 2020 (scripts/napic_tables.py) and Bank Negara's loan
+    approvals (scripts/bnm.py). Fetched with market.json when Market opens.
+    Either file missing leaves its cards out; neither ever costs the build.
+    Returns the version stamp the page fetches it by, or "" when there is
+    nothing to show."""
+    out = {}
+    try:
+        with open(os.path.join(ROOT, "data", "napic_quarterly.json"), encoding="utf-8") as f:
+            q = json.load(f)
+        quarters = sorted(set(q["unsold"]) | set(q["stock"]) | set(q["sales"]) | set(q["launch"]))
+        out["napic"] = {
+            "quarters": quarters, "areas": q["areas"],
+            "unsold": q["unsold"], "launch": q["launch"], "stock": q["stock"], "sales": q["sales"],
+            "hpi": q.get("hpi"), "preliminary": q.get("preliminary", []),
+            "checks": q["checks"]["count"],
+            # the files NAPIC's own sums ruled out: shown as gaps, with the reason
+            "left_out": [{"file": x["file"], "state": x["state"], "why": x["why"][0]} for x in q["checks"]["left_out"]],
+        }
+    except (OSError, ValueError, KeyError) as e:
+        print(f"WARN market tables: NAPIC quarterly tables not shown: {type(e).__name__}: {e}")
+    try:
+        with open(os.path.join(ROOT, "data", "bnm_loans.json"), encoding="utf-8") as f:
+            loans = json.load(f)
+        src = {}
+        try:
+            with open(os.path.join(ROOT, "data", "bnm_source.json"), encoding="utf-8") as f:
+                src = json.load(f)
+        except (OSError, ValueError):
+            pass
+        out["bnm"] = {"months": loans["months"], "homes": loans["homes"], "nonres": loans["nonres"],
+                      "read": src.get("read", "")}
+    except (OSError, ValueError, KeyError):
+        pass                                    # not read yet: the Buyers tab shows income only
+    if not out:
+        return ""
+    body = json.dumps(out, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(DOCS, "market-tables.json"), "w", encoding="utf-8") as f:
+        f.write(body)
+    return hashlib.sha1(body.encode("utf-8")).hexdigest()[:10]
 
 
 def map_page(payload):

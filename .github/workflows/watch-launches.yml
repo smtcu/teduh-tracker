@@ -145,6 +145,36 @@ jobs:
             python scripts/napic.py update
           fi
 
+      # NAPIC's quarterly tables, 2020 on (the Market page's Supply tab and the
+      # sales-count and price-index cards; her calls, 21 Dec 2026;
+      # scripts/napic_tables.py). A daily look at NAPIC's lists of
+      # publications (about a minute); only a file not read before is
+      # downloaded, so most days read nothing. A re-issued older table means
+      # reading every file again (125 files, several minutes). A failure
+      # costs the Market page's freshness only, never the watch.
+      - name: NAPIC quarterly tables (only when NAPIC publishes a new one)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        continue-on-error: true
+        run: |
+          if python scripts/napic_tables.py check; then
+            pip install --quiet xlrd==2.0.2 openpyxl==3.1.5
+            python scripts/napic_tables.py update
+          fi
+
+      # Bank Negara's loans by purpose (the Market page's Buyers tab, homes
+      # only and all property; scripts/bnm.py). Published about a month after
+      # the month ends; read once a week. Unchanged figures give the same
+      # bytes, so a quiet week commits only data/bnm_source.json.
+      - name: Bank Negara loan approvals (read once a week)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        continue-on-error: true
+        run: |
+          if python scripts/bnm.py due; then
+            python scripts/bnm.py update
+          fi
+
       - name: DOSM household income (read once a month; changes only when DOSM's figures do)
         if: ${{ !cancelled() }}
         timeout-minutes: 5
@@ -167,14 +197,14 @@ jobs:
         id: found
         if: ${{ !cancelled() }}
         run: |
-          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/dosm_income.json data/rail.json)" ]; then
+          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/dosm_income.json data/rail.json)" ]; then
             echo "Nothing new. Skipping the site rebuild."
             echo "any=no" >> "$GITHUB_OUTPUT"
           else
-            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/dosm_income.json data/rail.json
+            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/dosm_income.json data/rail.json
             echo "any=yes" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json data/dosm_source.json data/rail_source.json)" ]; then
+          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json data/bnm_source.json data/dosm_source.json data/rail_source.json)" ]; then
             echo "mem=yes" >> "$GITHUB_OUTPUT"
           fi
 
@@ -198,7 +228,7 @@ jobs:
           # Where a cut-short developer walk resumes. Added when written, and
           # its deletion staged when a full walk clears it.
           git add -A data/teduh_watch_progress.json 2>/dev/null || true
-          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json data/dosm_income.json data/dosm_source.json data/rail.json data/rail_source.json 2>/dev/null || true
+          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json data/napic_quarterly.json data/bnm_loans.json data/bnm_source.json data/dosm_income.json data/dosm_source.json data/rail.json data/rail_source.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Nothing new to commit."
             exit 0
