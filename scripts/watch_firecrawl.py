@@ -423,18 +423,25 @@ def main(argv=None):
         # A developer with no tracker of its own (Titijaya) gets no notices, so
         # only the daily watch's own lists are read for it: fewer credits.
         lists = listings(front, sites) if tracker in dev_trackers else W.listing_pages(front, sites)
-        for lp in lists:
+        n_lists = 0
+        while lists and n_lists < W.LISTING_MAX:
+            lp = lists.pop(0)
             if key_of(lp) in done:
                 continue
             done.add(key_of(lp))
+            n_lists += 1
             asked_pages += 1
             sub, sub_base, err = fc.page(lp)
             if sub is None:
                 problems.append(f"{dev} {lp}: {err}")
                 continue
             read_pages += 1
-            pages.append((lp, W.links_of(sub, sub_base),
-                          f"{dev} website {urllib.parse.urlsplit(lp).path} (via Firecrawl)"))
+            sub_links = W.links_of(sub, sub_base)
+            pages.append((lp, sub_links, f"{dev} website {urllib.parse.urlsplit(lp).path} (via Firecrawl)"))
+            # A list that only leads to more lists: Maxim's /project-portfolio/
+            # holds no projects, just /ongoing-projects/ and /completed-projects/.
+            if tracker in dev_trackers:
+                lists += [x for x in listings(sub_links, sites) if key_of(x) not in done and x not in lists]
 
         site_new, site_links, new_keys, others = [], [], set(), {}
         for page_url, links, via in pages:
