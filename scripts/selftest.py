@@ -40,7 +40,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
-             "rail", "map_data", "map_areas", "napic_tables"]:
+             "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -744,6 +744,34 @@ if NQT:
         with open(os.path.join(NQT.DATA, "napic_quarterly.json"), encoding="utf-8") as fh:
             nq = json.load(fh)
         ck(all(k in nq for k in ("unsold", "launch", "stock", "sales", "checks")), "napic_quarterly.json has every table")
+        # The Market page finds an area's NAPIC table by its own name (Johor Bahru's
+        # mukims take the district): a NAPIC rename would leave Supply blank there.
+        try:
+            with open(os.path.join(ROOT, "data", "napic_market.json"), encoding="utf-8") as fh:
+                ma = json.load(fh)["areas"]
+            miss = [st + "|" + a for st, al in ma.items() if st in nq["areas"] for a in al
+                    if not a.startswith("Johor Bahru · ") and a not in nq["areas"][st]]
+            ck(not miss and "Johor Bahru" in nq["areas"].get("Johor", []),
+               "every Market area has a NAPIC quarterly table under the same name" + (f" (missing: {', '.join(miss)})" if miss else ""))
+        except (OSError, ValueError, KeyError):
+            pass
+        ck(all(q in nq["hpi"]["quarters"] for q in nq["sales"]) if nq.get("hpi") else True,
+           "napic_quarterly.json: the price index covers every quarter of sales")
+BNM = mods.get("bnm")
+if BNM:
+    section("Bank Negara loan approvals (offline)")
+    csv_text = ("date,institution,purpose,applied,approved\n"
+                "2026-10-01,banking_system,residential_property,40000000000,14000000000\n"
+                "2026-10-01,banking_system,non_residential_property,10000000000,6000000000\n"
+                "2026-10-01,islamic_banks,residential_property,1,1\n"
+                "2026-10-01,banking_system,personal_use,9,9\n"
+                "2026-09-01,banking_system,residential_property,30000000000,\n"
+                "2026-09-01,banking_system,non_residential_property,10000000000,5000000000\n")
+    lb = BNM.build(csv_text)
+    ck(lb["months"] == ["2026-10"] and lb["left_out"] == ["2026-09"],
+       "bnm: a month with an amount missing is left out, never filled")
+    ck(BNM.rates(lb, 0) == (35.0, 40.0), "bnm: homes = 14 of 40 (35.0%), all property = 20 of 50 (40.0%); other banks and purposes ignored")
+    ck(BNM.build(csv_text) == lb, "bnm: the same file builds the same figures")
 DSM = mods.get("dosm")
 if DSM:
     section("DOSM income on the Market page")
@@ -788,10 +816,22 @@ if DSM:
            "every DOSM district has NAPIC prices under the same name, and the other way round")
 if BD:
     ck(BD.TEMPLATE.count("__MARKET_JS__") == 1, "the page has one place for market.js")
-    for aid in ["sec-market", "mkbody", "mksub"]:
+    for aid in ["sec-market", "mkbody", "mksub", "mkh2"]:
         ck(f'id="{aid}"' in BD.TEMPLATE, f"the page has #{aid}, which market.js looks up")
     with open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8") as fh:
-        ck("</script" not in fh.read().lower(), "market.js cannot close the page's script tag early")
+        mkjs = fh.read()
+        ck("</script" not in mkjs.lower(), "market.js cannot close the page's script tag early")
+    # Tabs, 21 Dec 2026: Prices | Supply | Buyers, in the address, with the
+    # quarterly tables fetched beside market.json under their own stamp.
+    ck("['prices', 'Prices'], ['supply', 'Supply'], ['buyers', 'Buyers']" in mkjs and "const HASHKEYS = ['tab'," in mkjs,
+       "market.js has the three tabs, and the tab is in the address")
+    with open(os.path.join(ROOT, "scripts", "build_dashboard.py"), encoding="utf-8") as fh:
+        bd_src = fh.read()
+    ck("market-tables.json" in mkjs and '"tv": market_tables()' in bd_src,
+       "market.js fetches market-tables.json by the stamp build_dashboard.py writes")
+    # The site hides every .sel (a phone's tracker menu): a row marked "sel" vanished on 21 Dec 2026.
+    ck(not re.search(r"""['"]sel['"]|class=\\?"sel\\?"|class="sel"|'sel """, mkjs),
+       "market.js marks a picked row isel, never sel (which the site hides)")
     import shutil as _sh, subprocess as _sp
     if _sh.which("node"):
         ck(_sp.run(["node", "--check", os.path.join(ROOT, "scripts", "market.js")], capture_output=True).returncode == 0,

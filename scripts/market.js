@@ -32,14 +32,32 @@
      back; and the search box at the top of the site searches this page while
      it is open (search()): areas, her projects (each opens the area it is in,
      from the Map page's pin, in market.json "places") and NAPIC's
-     developments (opens the area with the list narrowed to it). */
+     developments (opens the area with the list narrowed to it).
+   - her calls, 21 Dec 2026: three tabs under the one area picker,
+     Prices | Supply | Buyers (the tab is in the address, tab=supply).
+     Prices is the page as it was, plus NAPIC's full count of recorded home
+     sales beside this file's thinner count ("show both") and the house
+     price index by state. Supply is NAPIC's quarterly tables from 2020 Q1
+     (scripts/napic_tables.py): launches and how fast they sell, unsold
+     units by stage, homes in the pipeline, every area in the state, with a
+     quarter picker and an All | Homes | Serviced apartments switch that
+     starts on All. Buyers is the DOSM income section plus Bank Negara's
+     loan approvals for Malaysia, homes only and all property
+     (scripts/bnm.py). Those figures are docs/market-tables.json, fetched with
+     market.json. NAPIC's tables stop at the district, so Johor Bahru's
+     mukims show the district's figure, said so; Putrajaya is not read.
+     A quarter whose NAPIC table does not add up to NAPIC's own totals is a
+     gap, with the reason -- exact figures or none, as with DOSM. */
 const MK = (() => {
   const $id = id => document.getElementById(id);
   const km = n => n === null || n === undefined ? '–' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'm' : Math.round(n / 1000) + 'k';
   const dmy = s => s ? s.slice(0, 10).split('-').reverse().join('.') : '';
   const BK = [['all', 'All homes'], ['high', 'High-rise'], ['landed', 'Landed'], ['low', 'Low-cost']];
-  let D = null, loading = false, failed = false;
-  const blank = () => ({ area: 'Kuala Lumpur|*', bk: 'all', per: 'latest', q: '', show: 30, cf: 'all', ct: '', cshow: 10, isort: 'inc', idir: -1 });
+  let D = null, T = null, loading = false, failed = false;
+  const blank = () => ({ area: 'Kuala Lumpur|*', bk: 'all', per: 'latest', q: '', show: 30, cf: 'all', ct: '', cshow: 10, isort: 'inc', idir: -1,
+                         tab: 'prices', sq: '', kind: 'all', esort: null, edir: -1 });
+  const HASHKEYS = ['tab', 'area', 'bk', 'per', 'q', 'sq', 'kind'];
+  const TABS = [['prices', 'Prices'], ['supply', 'Supply'], ['buyers', 'Buyers']];
   let S = blank();
   const label = (st, a) => a === '*' ? 'All of ' + st
     : st === 'Kuala Lumpur' && a !== 'KL City Centre' ? 'Mukim ' + a + ', KL' : a.replace(' · ', ' · Mukim ');
@@ -48,12 +66,12 @@ const MK = (() => {
     S = blank();
     const i = location.hash.indexOf('?'); if (i < 0) return;
     const u = new URLSearchParams(location.hash.slice(i + 1));
-    ['area', 'bk', 'per', 'q'].forEach(k => { if (u.get(k)) S[k] = u.get(k); });
+    HASHKEYS.forEach(k => { if (u.get(k)) S[k] = u.get(k); });
   }
   function writeHash() {
     const u = new URLSearchParams();
     const b = blank();
-    ['area', 'bk', 'per', 'q'].forEach(k => { if (S[k] && S[k] !== b[k]) u.set(k, S[k]); });
+    HASHKEYS.forEach(k => { if (S[k] && S[k] !== b[k]) u.set(k, S[k]); });
     const h = '#market' + (String(u) ? '?' + u : '');
     if (h !== location.hash) { history.replaceState(null, '', h); shownHash = h; }
   }
@@ -64,9 +82,12 @@ const MK = (() => {
     if (failed) { body.textContent = ''; body.appendChild(el('p', 'note', 'NAPIC’s figures could not be loaded. Reload the page to try again.')); return; }
     if (loading) return;
     loading = true;
-    fetch('market.json?v=' + encodeURIComponent((DATA.napic || {}).v || ''), { credentials: 'same-origin' })
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(j => { D = j; loading = false; if (tracker === 'market') draw(); })
+    const get = (f, v) => fetch(f + '?v=' + encodeURIComponent(v || ''), { credentials: 'same-origin' })
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    const tv = (DATA.napic || {}).tv;
+    Promise.all([get('market.json', (DATA.napic || {}).v),
+                 tv ? get('market-tables.json', tv).catch(() => null) : null])   // the tables cost their cards only
+      .then(([j, t]) => { D = j; T = t; loading = false; if (tracker === 'market') draw(); })
       .catch(() => { failed = true; loading = false; if (tracker === 'market') open(); });
   }
 
@@ -74,41 +95,96 @@ const MK = (() => {
   function draw() {
     if (!D.stats[S.area]) S.area = 'Kuala Lumpur|*';
     if (!D.periods.some(p => p[0] === S.per)) S.per = 'latest';
+    if (!TABS.some(t => t[0] === S.tab)) S.tab = 'prices';
+    if (S.sq && !(N() && N().quarters.includes(S.sq))) S.sq = '';
+    if (!KINDS.some(k => k[0] === S.kind)) S.kind = 'all';
     const body = $id('mkbody'); body.textContent = '';
-    const src = D.source || {};
-    $id('mksub').textContent = 'Recorded home sales from NAPIC’s open data (JPPH): Kuala Lumpur, Selangor, Putrajaya and Johor, '
-      + D.quarters[0] + ' to ' + D.quarters[D.quarters.length - 1] + ' (' + nf(D.sales) + ' sales, newest ' + dmy(D.newest) + ').'
-      + ' Resale and new homes together — NAPIC does not mark which. These are the prices homes changed hands at, not asking prices.'
-      + (src.read ? ' File read ' + dmy(src.read) + '.' : '');
+    const tb = el('div', 'mktabs'); tb.id = 'mktabs'; tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'Market');
+    body.appendChild(tb);
     body.appendChild(mine());
     const ph = el('h3', '', 'Prices by area'); ph.id = 'mkareah'; body.appendChild(ph);
     const ctl = el('div'); ctl.id = 'mkctl'; body.appendChild(ctl);
     body.appendChild(pickerBox());
-    const k = el('div', 'mkkpis'); k.id = 'mkkpis'; body.appendChild(k);
-    body.appendChild(el('h3', '', 'Typical price per sq ft, by quarter'));
-    body.appendChild(el('p', 'note', 'Median RM psf of built-up (landed) or unit area (high-rise). Pale bars have fewer than 20 sales: read them loosely.'));
-    body.appendChild(el('div', 'mkwarn', 'NAPIC’s file holds far fewer sales from Q4 2024 onwards (about a quarter of the earlier count, in every state), so it seems to carry only part of the recent sales. Prices are still shown; the number of sales is not a trend to read.'));
+    const fl = el('div', 'mkflag'); fl.id = 'mkflag'; fl.hidden = true; body.appendChild(fl);
+
+    // Prices: the page as it was, plus NAPIC's full sale count and the price index
+    const P = el('div'); P.id = 'mkp'; body.appendChild(P);
+    const k = el('div', 'mkkpis'); k.id = 'mkkpis'; P.appendChild(k);
+    P.appendChild(el('h3', '', 'Typical price per sq ft, by quarter'));
+    P.appendChild(el('p', 'note', 'Median RM psf of built-up (landed) or unit area (high-rise). Pale bars have fewer than 20 sales: read them loosely.'));
+    P.appendChild(el('div', 'mkwarn', 'NAPIC’s file holds far fewer sales from Q4 2024 onwards (about a quarter of the earlier count, in every state), so it seems to carry only part of the recent sales. Prices are still shown; the number of sales is not a trend to read.'));
     const sc = el('div', 'mkscroll'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.id = 'mkchart'; svg.setAttribute('height', '230'); sc.appendChild(svg); body.appendChild(sc);
+    svg.id = 'mkchart'; svg.setAttribute('height', '230'); sc.appendChild(svg); P.appendChild(sc);
     const lg = el('div', 'mkleg');
     [['var(--blue)', '20 or more sales'], ['var(--track,#cde2fb)', 'fewer than 20']].forEach(([c, t]) => { const s = el('span'), i = el('i'); i.style.background = c; s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s); });
-    body.appendChild(lg);
-    body.appendChild(el('h3', '', 'By home type'));
-    const tn = el('p', 'note'); tn.id = 'mktypenote'; body.appendChild(tn);
-    const ts = el('div', 'mkscroll'), tt = el('table'); tt.id = 'mktypes'; ts.appendChild(tt); body.appendChild(ts);
-    if (D.income) { const ib = el('div'); ib.id = 'mkincome'; body.appendChild(ib); }
-    const dh = el('h3', '', 'Developments in this area'); dh.id = 'mkdevh'; body.appendChild(dh);
-    body.appendChild(el('p', 'note', 'NAPIC’s own names, with at least 2 recorded sales. Most sold first.'));
+    P.appendChild(lg);
+    P.appendChild(el('h3', '', 'By home type'));
+    const tn = el('p', 'note'); tn.id = 'mktypenote'; P.appendChild(tn);
+    const ts = el('div', 'mkscroll'), tt = el('table'); tt.id = 'mktypes'; ts.appendChild(tt); P.appendChild(ts);
+    const sb = el('div'); sb.id = 'mksales'; P.appendChild(sb);
+    const hb = el('div'); hb.id = 'mkhpi'; P.appendChild(hb);
+    const dh = el('h3', '', 'Developments in this area'); dh.id = 'mkdevh'; P.appendChild(dh);
+    P.appendChild(el('p', 'note', 'NAPIC’s own names, with at least 2 recorded sales. Most sold first.'));
     const q = el('input'); q.type = 'search'; q.placeholder = 'Search a development, e.g. Mont Kiara'; q.className = 'sgin'; q.value = S.q; q.id = 'mkq';
     q.style.maxWidth = '420px'; q.style.width = '100%'; q.style.marginBottom = '8px';
     q.oninput = () => { S.q = q.value.trim(); S.show = 30; writeHash(); schemes(); };
-    body.appendChild(q);
-    const ss = el('div', 'mkscroll'), st = el('table'); st.id = 'mkschemes'; ss.appendChild(st); body.appendChild(ss);
-    const mb = el('button', 'mkmore'); mb.id = 'mkmore'; mb.hidden = true; body.appendChild(mb);
+    P.appendChild(q);
+    const ss = el('div', 'mkscroll'), st = el('table'); st.id = 'mkschemes'; ss.appendChild(st); P.appendChild(ss);
+    const mb = el('button', 'mkmore'); mb.id = 'mkmore'; mb.hidden = true; P.appendChild(mb);
+
+    // Supply: NAPIC's quarterly tables
+    const SP = el('div'); SP.id = 'mks'; body.appendChild(SP);
+    // Buyers: DOSM income, then Bank Negara
+    const B = el('div'); B.id = 'mkb'; body.appendChild(B);
+    if (D.income) { const ib = el('div'); ib.id = 'mkincome'; B.appendChild(ib); }
+    const bb = el('div'); bb.id = 'mkbnm'; B.appendChild(bb);
+
     body.appendChild(todo());
     controls(); figures(); picker();
   }
-  function figures() { writeHash(); kpis(); chart(); types(); income(); schemes(); pickerShow(); }
+  function figures() {
+    writeHash(); tabbar(); flag(); pickerShow();
+    const t = S.tab;
+    [['mkp', 'prices'], ['mks', 'supply'], ['mkb', 'buyers'], ['mkmine', 'prices'], ['mktodo', 'prices']]
+      .forEach(([id, on]) => { const e = $id(id); if (e) e.hidden = t !== on; });
+    $id('mkareah').textContent = (TABS.find(x => x[0] === t) || TABS[0])[1] + ' by area';
+    const src = D.source || {};
+    $id('mksub').textContent = t === 'supply'
+      ? 'NAPIC’s quarterly tables (JPPH), ' + (N() ? N().quarters[0] + ' to ' + N().quarters[N().quarters.length - 1] : '') + ': new launches and how fast they sell, unsold units, and homes in the pipeline, for Kuala Lumpur, Selangor and Johor.'
+        + (N() ? ' Every figure is NAPIC’s own, checked against NAPIC’s printed totals (' + nf(N().checks) + ' checks); a quarter whose table does not add up is left out, not guessed.' : '')
+      : t === 'buyers'
+      ? 'Who can buy: household income for the area from DOSM, and how much of what was asked for the banks lent, from Bank Negara.'
+      : 'Recorded home sales from NAPIC’s open data (JPPH): Kuala Lumpur, Selangor, Putrajaya and Johor, '
+        + D.quarters[0] + ' to ' + D.quarters[D.quarters.length - 1] + ' (' + nf(D.sales) + ' sales, newest ' + dmy(D.newest) + ').'
+        + ' Resale and new homes together — NAPIC does not mark which. These are the prices homes changed hands at, not asking prices.'
+        + (src.read ? ' File read ' + dmy(src.read) + '.' : '');
+    if (t === 'prices') { kpis(); chart(); types(); salesCard(); hpiCard(); schemes(); }
+    else if (t === 'supply') supply();
+    else { income(); bnmCard(); }
+  }
+  function tabbar() {
+    const h = $id('mktabs'); h.textContent = '';
+    TABS.forEach(([k, t]) => {
+      const b = el('button', 'mktab' + (S.tab === k ? ' on' : ''), t);
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(S.tab === k));
+      b.onclick = () => { if (S.tab === k) return; S.tab = k; controls(); figures(); };
+      h.appendChild(b);
+    });
+  }
+  /* Johor Bahru's mukims and Putrajaya, said once above whatever the tab shows */
+  function flag() {
+    const f = $id('mkflag'), [st, a] = S.area.split('|');
+    f.textContent = ''; f.hidden = true;
+    if (S.tab === 'supply' && st === 'Johor' && a.startsWith('Johor Bahru · ')) {
+      f.hidden = false;
+      f.appendChild(document.createTextNode('Figures on this tab are for the whole of '));
+      f.appendChild(el('b', '', 'Johor Bahru district'));
+      f.appendChild(document.createTextNode(': NAPIC’s quarterly tables go no finer than the district. ' + a.replace('Johor Bahru · ', '') + ' is one of its seven mukims.'));
+    } else if (S.tab === 'supply' && N() && !napKey(S.area)) {
+      f.hidden = false;
+      f.textContent = 'NAPIC’s quarterly tables are read for Kuala Lumpur, Selangor and Johor only, so this tab has nothing for ' + st + '. Pick an area in one of those three.';
+    }
+  }
 
   /* ---------- the area picker map ---------- */
   let pm = null, pmLayer = null, pmRegion = null, pmFor = null, pmZoomed = false;
@@ -225,7 +301,7 @@ const MK = (() => {
     controls(); figures(); toSection('mkareah');
   }
   function goDev(k, r) {
-    S.area = pickKey(k); S.q = r[0]; S.show = 30;
+    S.area = pickKey(k); S.q = r[0]; S.show = 30; S.tab = 'prices';      // the list is on Prices
     if (S.bk !== 'all' && r[1] !== S.bk) S.bk = 'all';
     if (!r[5][S.per]) S.per = (D.periods.find(p => r[5][p[0]]) || D.periods[0])[0];   // a period it sold in
     const i = $id('mkq'); if (i) i.value = S.q;
@@ -241,8 +317,18 @@ const MK = (() => {
       s.appendChild(g);
     }
     s.value = S.area; s.onchange = () => { S.area = s.value; S.show = 30; figures(); };
-    row.appendChild(s); row.appendChild(chips(BK, 'bk')); h.appendChild(row);
-    const r2 = el('div', 'mkctl'); r2.appendChild(chips(D.periods, 'per')); h.appendChild(r2);
+    row.appendChild(s);
+    if (S.tab === 'prices') row.appendChild(chips(BK, 'bk'));
+    h.appendChild(row);
+    const r2 = el('div', 'mkctl');
+    if (S.tab !== 'supply') r2.appendChild(chips(D.periods, 'per'));     // Buyers: income is the newest survey not after it
+    else if (N()) {
+      const qs = el('select'); qs.setAttribute('aria-label', 'Quarter');
+      N().quarters.slice().reverse().forEach((q, i) => { const o = el('option', '', q + (i ? '' : ' · newest')); o.value = i ? q : ''; qs.appendChild(o); });
+      qs.value = S.sq; qs.onchange = () => { S.sq = qs.value; figures(); };
+      r2.appendChild(qs); r2.appendChild(chips(KINDS, 'kind'));
+    }
+    h.appendChild(r2);
   }
   function chips(list, k) {
     const box = el('div', 'mkchips');
@@ -338,6 +424,430 @@ const MK = (() => {
     const m = $id('mkmore'); m.hidden = rows.length <= S.show;
     m.textContent = 'Show ' + Math.min(50, rows.length - S.show) + ' more of ' + nf(rows.length - S.show);
     m.onclick = () => { S.show += 50; schemes(); };
+  }
+
+  /* ---------- NAPIC's quarterly tables: the Supply tab, and two cards on Prices ---------- */
+  const N = () => T && T.napic;
+  const KINDS = [['all', 'All'], ['homes', 'Homes'], ['sa', 'Serviced apartments']];
+  const KW = { all: 'units', homes: 'homes', sa: 'serviced apartments' };
+  const BANDS = ['Under 100k', '100k–200k', '200k–300k', '300k–400k', '400k–500k', '500k–600k', '600k–700k', '700k–800k', '800k–900k', '900k–1m', 'Over 1m'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const pct = (a, b) => b ? (a / b * 100).toFixed(1) + '%' : '–';
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const qEnd = q => MON[+q.slice(-1) * 3 - 1] + ' ' + q.slice(0, 4);                       // 2026 Q3 -> Sep 2026
+  const qYtd = q => q.endsWith('Q1') ? q : 'Jan–' + MON[+q.slice(-1) * 3 - 1] + ' ' + q.slice(0, 4);
+  const sqOf = () => S.sq || N().quarters[N().quarters.length - 1];
+  const isNum = v => typeof v === 'number' && isFinite(v);
+  /* the NAPIC table key for a Market area: Johor Bahru's mukims take the
+     district; Putrajaya (and anything else not read) has none */
+  function napKey(area) {
+    const [st, a] = area.split('|'), A = N() && N().areas[st];
+    if (!A) return null;
+    if (a === '*') return st + '|*';
+    if (st === 'Johor' && a.startsWith('Johor Bahru · ')) return 'Johor|Johor Bahru';
+    return A.includes(a) ? area : null;
+  }
+  const napName = nk => { const [st, a] = nk.split('|'); return a === '*' ? 'all of ' + st : st === 'Johor' && a === 'Johor Bahru' ? 'Johor Bahru district' : label(st, a); };
+  const saFrom = () => N().quarters.find(q => Object.values(N().launch[q] || {}).some(e => e.sa)) || '';
+  /* [launched, sold within 3, 6, 9, 12 months] for a kind, as far as NAPIC has
+     followed that quarter's launches; null when NAPIC has no such table */
+  function lv(nk, q, k) {
+    const e = (N().launch[q] || {})[nk]; if (!e) return null;
+    const parts = (k === 'homes' ? [e.landed, e.high] : k === 'sa' ? [e.sa] : [e.landed, e.high, e.sa]).filter(Boolean);
+    if (!parts.length) return null;
+    const n = Math.min(...parts.map(p => p.length));
+    return Array.from({ length: n }, (_, i) => parts.reduce((t, p) => t + p[i], 0));
+  }
+  const homesOnly = (nk, q, k) => k === 'all' && !((N().launch[q] || {})[nk] || {}).sa;
+  function uv(nk, q, stage, k) {                // unsold units of a kind: NAPIC's [landed, high-rise, serviced apt, SOHO]
+    const u = ((N().unsold[q] || {})[nk] || {})[stage]; if (!u) return null;
+    return k === 'homes' ? u[0] + u[1] : k === 'sa' ? u[2] : u[0] + u[1] + u[2] + u[3];
+  }
+  /* A quarter NAPIC's own sums ruled out: said plainly, with its own numbers */
+  function gapWhy(q, kind, st) {
+    const f = (N().left_out || []).find(x => x.file === q + ' ' + kind && x.state === st);
+    const m = f && /(\d+) against NAPIC's (\d+)/.exec(f.why);
+    return 'NAPIC’s ' + st + ' table for ' + q + ' does not add up'
+      + (m ? ' (its rows come to ' + nf(+m[1]) + ', its own total says ' + nf(+m[2]) + ')' : ' to its own totals')
+      + ', so that quarter is left out rather than guessed.';
+  }
+
+  /* ---------- charts: one axis, thin marks, a tooltip on every quarter ---------- */
+  function niceScale(vals, zero) {
+    const v = vals.filter(isNum); if (!v.length) return null;
+    let lo = zero ? 0 : Math.min(...v), hi = Math.max(...v);
+    if (hi === lo) hi = lo + 1;
+    const raw = (hi - lo) / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    const st = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    return { lo: Math.floor(lo / st) * st, hi: Math.ceil(hi / st) * st, st };
+  }
+  const evPt = e => e.touches ? e.touches[0] : e;
+  /* xs: the labels along the bottom; series: [{name, color, vals}] (null = a gap).
+     opt: type 'bars' | 'lines', yfmt, tfmt, xlab(x, i), marks [{i, text}],
+     pick (index shaded), tip(i) -> extra tooltip rows, title(i), ends (name
+     the lines at their right end), aria. */
+  function qchart(host, xs, series, opt) {
+    host.classList.add('mkc');
+    host._draw = () => {
+      host.textContent = '';
+      const n = xs.length, sc = niceScale(series.flatMap(s => s.vals), opt.type === 'bars');
+      if (!n || !sc) { host.appendChild(el('p', 'note', 'Nothing to draw here.')); return; }
+      const W = Math.max(host.clientWidth || 600, 320), H = opt.h || 220, L = 52, T = 22, B = 26;
+      // lines are named at their right end when there is room; the legend above names them too
+      const endText = (sr) => { let i = sr.vals.length - 1; while (i >= 0 && !isNum(sr.vals[i])) i--; return i < 0 ? null : { i, t: sr.name + ' ' + (opt.tfmt || nf)(sr.vals[i]) }; };
+      const endW = Math.max(0, ...series.map(sr => { const e = endText(sr); return e ? e.t.length * 6.6 + 12 : 0; }));
+      const ends = opt.type === 'lines' && opt.ends && W >= 480 && endW <= W * .3, R = ends ? endW : 10;
+      const pw = W - L - R, ph = H - T - B, step = pw / n;
+      const X = i => L + (i + .5) * step, Y = v => T + (sc.hi - v) / (sc.hi - sc.lo) * ph;
+      const yf = opt.yfmt || nf;
+      let g = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opt.aria || '') + '">';
+      if (opt.pick !== undefined && opt.pick >= 0) g += '<rect x="' + (L + opt.pick * step) + '" y="' + T + '" width="' + step + '" height="' + ph + '" fill="var(--blue)" opacity=".1"/>';
+      for (let v = sc.lo; v <= sc.hi + sc.st / 2; v += sc.st)
+        g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--grid,#ddd)"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + esc(yf(v)) + '</text>';
+      xs.forEach((x, i) => { const t = opt.xlab ? opt.xlab(x, i) : ''; if (t) g += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(t) + '</text>'; });
+      (opt.marks || []).forEach(m => {
+        if (m.i < 0) return;
+        const x = L + m.i * step;
+        g += '<line x1="' + x + '" x2="' + x + '" y1="' + (T - 12) + '" y2="' + (T + ph) + '" stroke="var(--orange)" stroke-dasharray="3 3"/>'
+          + '<text x="' + (x + (m.i > n * .7 ? -4 : 4)) + '" y="' + (T - 6) + '"' + (m.i > n * .7 ? ' text-anchor="end"' : '') + '>' + esc(m.text) + '</text>';
+      });
+      if (opt.type === 'bars') {
+        const k = series.length, gap = 2, bw = Math.max(1.5, Math.min(14, (step * .78 - gap * (k - 1)) / k)), gw = bw * k + gap * (k - 1);
+        series.forEach((sr, j) => sr.vals.forEach((v, i) => {
+          if (!isNum(v) || v <= 0) return;
+          const x = X(i) - gw / 2 + j * (bw + gap), y = Y(v), h = Y(sc.lo) - y, r = Math.min(4, bw / 2, h);
+          g += '<path fill="' + sr.color + '" d="M' + x.toFixed(1) + ',' + (y + h).toFixed(1) + 'v' + (r - h).toFixed(1) + 'a' + r + ',' + r + ' 0 0 1 ' + r + ',-' + r
+            + 'h' + (bw - 2 * r).toFixed(1) + 'a' + r + ',' + r + ' 0 0 1 ' + r + ',' + r + 'v' + (h - r).toFixed(1) + 'z"/>';
+        }));
+      } else {
+        series.forEach(sr => {
+          let d = '', pen = false;
+          sr.vals.forEach((v, i) => { if (!isNum(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; });
+          g += '<path d="' + d + '" fill="none" stroke="' + sr.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+          sr.vals.forEach((v, i) => { if (isNum(v) && !isNum(sr.vals[i - 1]) && !isNum(sr.vals[i + 1])) g += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="3" fill="' + sr.color + '"/>'; });
+        });
+        if (ends) {
+          const lab = series.map(sr => { const e = endText(sr); return e && { y: Y(sr.vals[e.i]), t: e.t }; }).filter(Boolean);
+          lab.sort((a, b) => a.y - b.y);
+          for (let i = 1; i < lab.length; i++) if (lab[i].y - lab[i - 1].y < 15) lab[i].y = lab[i - 1].y + 15;
+          lab.forEach(x => g += '<text class="ink" x="' + (W - R + 6) + '" y="' + (x.y + 4) + '">' + esc(x.t) + '</text>');
+        }
+        g += '<g class="xh" style="display:none"><line y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--muted)" stroke-dasharray="3 3"/>'
+          + series.map((sr, j) => '<circle r="4.5" fill="' + sr.color + '" stroke="var(--surface)" stroke-width="2" data-j="' + j + '"/>').join('') + '</g>';
+      }
+      xs.forEach((x, i) => { g += '<rect class="hit" data-i="' + i + '" x="' + (L + i * step) + '" y="' + T + '" width="' + step + '" height="' + ph + '" fill="transparent"/>'; });
+      const box = el('div', 'mkscroll'); box.innerHTML = g + '</svg>'; host.appendChild(box);
+      const xh = box.querySelector('.xh'), tf = opt.tfmt || nf;
+      const show = e => {
+        const i = +e.target.dataset.i;
+        const rows = series.map(sr => ({ color: sr.color, value: isNum(sr.vals[i]) ? tf(sr.vals[i]) : '–', label: sr.name })).concat(opt.tip ? opt.tip(i) : []);
+        showTip(evPt(e), rows, opt.title ? opt.title(i) : xs[i]);
+        if (xh) {
+          xh.style.display = ''; const ln = xh.querySelector('line'); ln.setAttribute('x1', X(i)); ln.setAttribute('x2', X(i));
+          xh.querySelectorAll('circle').forEach(c => { const v = series[+c.dataset.j].vals[i]; c.style.display = isNum(v) ? '' : 'none'; if (isNum(v)) { c.setAttribute('cx', X(i)); c.setAttribute('cy', Y(v)); } });
+        }
+      };
+      box.querySelectorAll('rect.hit').forEach(r => {
+        r.addEventListener('pointermove', show); r.addEventListener('pointerdown', show);
+        r.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hideTip(); if (xh) xh.style.display = 'none'; } });
+      });
+    };
+    host._draw();
+  }
+  /* launched (blue) beside sold (orange), one pair per price band */
+  function hbars(host, rows, soldLab) {
+    host.classList.add('mkc');
+    host._draw = () => {
+      host.textContent = '';
+      const W = Math.max(host.clientWidth || 600, 300), LW = 86, RW = 126, rowH = 30, bh = 10, gap = 2;
+      const H = rows.length * rowH + 4, max = Math.max(1, ...rows.map(r => r.a)), x = v => v / max * (W - LW - RW);
+      const bar = (x0, y, w, c) => w < .5 ? '' : w <= 4 ? '<rect x="' + x0 + '" y="' + y + '" width="' + w + '" height="' + bh + '" fill="' + c + '"/>'
+        : '<path fill="' + c + '" d="M' + x0 + ',' + y + 'h' + (w - 4) + 'a4,4 0 0 1 4,4v' + (bh - 8) + 'a4,4 0 0 1 -4,4h' + (4 - w) + 'z"/>';
+      let g = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="Launches by asking price">';
+      rows.forEach((r, i) => {
+        const y = i * rowH + 3, wa = x(r.a), wb = x(r.b);
+        g += '<text x="' + (LW - 8) + '" y="' + (y + bh + 4) + '" text-anchor="end">' + esc(r.label) + '</text>'
+          + '<line x1="' + LW + '" x2="' + LW + '" y1="' + (y - 2) + '" y2="' + (y + 2 * bh + gap + 2) + '" stroke="var(--rule,#ccc)"/>'
+          + bar(LW, y, wa, 'var(--blue)') + bar(LW, y + bh + gap, wb, 'var(--orange)')
+          + (r.a ? '<text class="ink" x="' + (LW + wa + 6) + '" y="' + (y + bh + 4) + '">' + nf(r.a) + '<tspan dx="4">· ' + pct(r.b, r.a) + ' sold</tspan></text>'
+            : '<text x="' + (LW + 6) + '" y="' + (y + bh + 4) + '">none</text>')
+          + '<rect class="hit" data-i="' + i + '" x="0" y="' + (y - 3) + '" width="' + W + '" height="' + rowH + '" fill="transparent"/>';
+      });
+      const box = el('div', 'mkscroll'); box.innerHTML = g + '</svg>'; host.appendChild(box);
+      box.querySelectorAll('rect.hit').forEach(h => {
+        const r = rows[+h.dataset.i];
+        const f = e => showTip(evPt(e), [{ color: 'var(--blue)', value: nf(r.a), label: 'launched' }, { color: 'var(--orange)', value: nf(r.b) + (r.a ? ' (' + pct(r.b, r.a) + ')' : ''), label: soldLab.toLowerCase() }], 'RM ' + r.label);
+        h.addEventListener('pointermove', f); h.addEventListener('pointerdown', f);
+        h.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+      });
+    };
+    host._draw();
+  }
+  function legend(items) {
+    const lg = el('div', 'mkleg');
+    items.forEach(([c, t]) => { const s = el('span'), i = el('i'); i.style.background = c; s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s); });
+    return lg;
+  }
+  function tableBox(rowsHtml, id, open) {
+    const d = el('details'); if (open) d.open = true;
+    d.appendChild(el('summary', '', 'Show as a table'));
+    const sc = el('div', 'mkscroll'), t = el('table'); if (id) t.id = id; t.innerHTML = rowsHtml; sc.appendChild(t); d.appendChild(sc);
+    return d;
+  }
+  const yearAtQ1 = x => x.endsWith('Q1') ? x.slice(0, 4) : '';
+  const cell = (v, cls) => '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</td>';
+
+  /* ---------- the Supply tab ---------- */
+  function supply() {
+    const box = $id('mks'); box.textContent = '';
+    if (!N()) { box.appendChild(el('p', 'note', 'NAPIC’s quarterly tables could not be loaded. Reload the page to try again.')); return; }
+    const nk = napKey(S.area); if (!nk) return;                 // the flag above says why
+    const st = nk.split('|')[0], sk = st + '|*', isState = nk === sk, q = sqOf(), k = S.kind, Q = N().quarters, qi = Q.indexOf(q);
+    const where = napName(nk), sa0 = saFrom();
+    const card = (title, sub) => { const c = el('div', 'mksec'); c.appendChild(el('h3', '', title)); if (sub) c.appendChild(el('p', 'note', sub)); box.appendChild(c); return c; };
+
+    // the figures for the quarter picked
+    const l = lv(nk, q, k), lh = lv(nk, q, 'homes'), ls = lv(nk, q, 'sa'), l3 = lv(sk, q, k), lm = lv('Malaysia|*', q, k);
+    const U = (N().unsold[q] || {})[nk], Sp = (N().stock[q] || {})[nk];
+    const ub = s2 => nf(U[s2][0] + U[s2][1]) + ' homes · ' + nf(U[s2][2]) + ' serviced apts' + (U[s2][3] ? ' · ' + nf(U[s2][3]) + ' SOHO' : '');
+    const c0 = card('Supply in ' + where + ', ' + q, 'Launches and unsold follow the switch above (' + KINDS.find(x => x[0] === k)[1] + '); homes being built and approved are homes only — NAPIC counts serviced apartments with commercial property. Unsold is at the end of ' + qEnd(q) + '.');
+    const kp = el('div', 'mkkpis');
+    kp.appendChild(kpi('Launched in ' + q, l ? nf(l[0]) : '–',
+      !l ? (k === 'sa' && sa0 && q < sa0 ? 'NAPIC lists serviced-apartment launches from ' + sa0 : 'not in NAPIC’s table')
+        : k === 'all' ? (ls ? nf(lh[0]) + ' homes · ' + nf(ls[0]) + ' serviced apts' : 'homes only: serviced-apartment launches are listed from ' + sa0) : KW[k]));
+    kp.appendChild(kpi('Sold within 3 months', l && l.length > 1 ? pct(l[1], l[0]) : '–',
+      l && l.length > 1 ? nf(l[1]) + ' of ' + nf(l[0]) + (isState || !l3 ? '' : ' · ' + (SHORT[st] || st) + ' ' + pct(l3[1], l3[0])) + (lm ? ' · Malaysia ' + pct(lm[1], lm[0]) : '') : ''));
+    kp.appendChild(kpi('Completed, unsold', U ? nf(uv(nk, q, 'c', k)) : '–', U ? (k === 'all' ? ub('c') : KW[k]) : 'left out for ' + q));
+    kp.appendChild(kpi('Being built, unsold', U ? nf(uv(nk, q, 'u', k)) : '–', U ? (k === 'all' ? ub('u') : KW[k]) : 'left out for ' + q));
+    kp.appendChild(kpi('Homes being built', Sp ? nf(Sp.inc[0]) : '–', Sp ? nf(Sp.inc[1]) + ' of them high-rise' : 'left out for ' + q));
+    kp.appendChild(kpi('Homes approved, not started', Sp ? nf(Sp.pl[0]) : '–', Sp ? nf(Sp.pl[1]) + ' of them high-rise' : 'left out for ' + q));
+    c0.appendChild(kp);
+    if (!U) c0.appendChild(el('div', 'mkwarn', 'Unsold: ' + gapWhy(q, 'status', st)));
+    if (!Sp) c0.appendChild(el('div', 'mkwarn', 'Homes being built and approved: ' + gapWhy(q, 'stock', st)));
+
+    // over time
+    const c1 = card('Completed and unsold, end of each quarter', 'Follows the switch. The quarter picked is shaded; tap or point at a quarter for its figures.');
+    const uq = (fn) => Q.map(x => { const u = ((N().unsold[x] || {})[nk] || {}).c; return u ? fn(u) : null; });
+    const useries = k === 'homes' ? [{ name: 'Homes', color: 'var(--blue)', vals: uq(u => u[0] + u[1]) }]
+      : k === 'sa' ? [{ name: 'Serviced apartments', color: 'var(--blue)', vals: uq(u => u[2]) }]
+      : [{ name: 'Homes', color: 'var(--blue)', vals: uq(u => u[0] + u[1]) }, { name: 'Serviced apts and SOHOs', color: 'var(--orange)', vals: uq(u => u[2] + u[3]) }];
+    if (useries.length > 1) c1.appendChild(legend(useries.map(s2 => [s2.color, s2.name])));
+    const h1 = el('div'); c1.appendChild(h1);
+    qchart(h1, Q, useries, { type: 'lines', xlab: yearAtQ1, pick: qi, ends: true, aria: 'Completed and unsold units by quarter',
+      marks: [{ i: Q.indexOf('2025 Q2'), text: 'name changed' }],
+      tip: i => ((N().unsold[Q[i]] || {})[nk] ? [] : [{ value: 'left out', label: 'NAPIC’s table does not add up' }]) });
+    const gaps = Q.filter(x => !(N().unsold[x] || {})[nk]);
+    c1.appendChild(el('p', 'note', 'NAPIC renamed this in its English tables from 2025 Q2 (“overhang” became “unsold completed”) and in its Malay ones from 2026 Q2; the count runs on without a break, so it is one line.'
+      + (gaps.length ? ' Gap: ' + gaps.join(', ') + ' — NAPIC’s ' + st + ' table for that quarter does not add up to its own totals, so it is left out.' : '')));
+    c1.appendChild(tableBox('<tr><th class="l">Quarter end</th>' + useries.map(s2 => '<th>' + esc(s2.name) + '</th>').join('') + '</tr>'
+      + Q.map((x, i) => '<tr><td class="l">' + qEnd(x) + '</td>' + useries.map(s2 => cell(nf(s2.vals[i]))).join('') + '</tr>').reverse().join('')));
+
+    const c2 = card('Launched, and sold within 3 months, by quarter', 'Each quarter’s new launches (' + KW[k] + ') and how many of them sold by the end of that quarter.'
+      + (k === 'all' && sa0 ? ' Serviced apartments are in NAPIC’s launch tables from ' + sa0 + '; before that, All is homes only.' : ''));
+    const lq = Q.map(x => lv(nk, x, k));
+    const lser = [{ name: 'Launched', color: 'var(--blue)', vals: lq.map(v => v ? v[0] : null) }, { name: 'Sold within 3 months', color: 'var(--orange)', vals: lq.map(v => v && v.length > 1 ? v[1] : null) }];
+    c2.appendChild(legend(lser.map(s2 => [s2.color, s2.name])));
+    const h2 = el('div'); c2.appendChild(h2);
+    qchart(h2, Q, lser, { type: 'bars', xlab: yearAtQ1, pick: qi, aria: 'Launches and sales within 3 months by quarter',
+      tip: i => { const v = lq[i]; return v && v.length > 1 ? [{ value: pct(v[1], v[0]), label: 'sold within 3 months' }] : []; } });
+    c2.appendChild(tableBox('<tr><th class="l">Launched in</th><th>Launched</th><th>Sold within<br>3 months</th><th>Share</th></tr>'
+      + Q.map((x, i) => { const v = lq[i]; return '<tr><td class="l">' + x + (homesOnly(nk, x, k) && v ? ' <span class="mktag">homes only</span>' : '') + '</td>' + cell(v ? nf(v[0]) : '–') + cell(v && v.length > 1 ? nf(v[1]) : '–') + cell(v && v.length > 1 ? pct(v[1], v[0]) : '–') + '</tr>'; }).reverse().join('')));
+
+    // how fast launches sell
+    const c3 = card('How fast launches sell', 'Each row is one quarter’s launches (' + KW[k] + '): the share sold within 3, 6, 9 and 12 months of launch, as NAPIC’s later tables report it.'
+      + ' The last column' + (isState ? '' : 's put') + (isState ? ' puts' : '') + ' the newest age side by side for ' + (isState ? '' : st + ' and for ') + 'Malaysia.');
+    const last = Q.length - 1, rowsQ = Q.slice(Math.max(0, qi - 7), qi + 1).reverse();
+    let h = '<tr><th class="l">Launched in</th><th>' + KW[k][0].toUpperCase() + KW[k].slice(1) + '</th>' + [3, 6, 9, 12].map(m => '<th>' + m + ' months</th>').join('')
+      + (isState ? '' : '<th>' + esc(SHORT[st] || st) + '<br>same age</th>') + '<th>Malaysia<br>same age</th></tr>';
+    let any = false, star = false;
+    rowsQ.forEach(x => {
+      const v = lv(nk, x, k); if (!v) return;
+      any = true;
+      const reached = last - Q.indexOf(x), vs = lv(sk, x, k), vm = lv('Malaysia|*', x, k), a = v.length - 1;
+      const same = w => w && w.length > a && a > 0 ? pct(w[a], w[0]) : '–';
+      const ho = homesOnly(nk, x, k); if (ho) star = true;
+      h += '<tr' + (x === q ? ' class="isel"' : '') + '><td class="l">' + x + '</td>' + cell(nf(v[0]) + (ho ? '*' : ''))
+        + [0, 1, 2, 3].map(j => j > reached ? cell('·', 'thin') : j + 1 < v.length ? cell(pct(v[j + 1], v[0])) : cell('–', 'thin')).join('')
+        + (isState ? '' : cell(same(vs))) + cell(same(vm)) + '</tr>';
+    });
+    if (any) { const sc = el('div', 'mkscroll'), t = el('table'); t.innerHTML = h; sc.appendChild(t); c3.appendChild(sc); }
+    else c3.appendChild(el('p', 'note', 'NAPIC has no launch table of this kind for these quarters' + (k === 'sa' && sa0 ? ': serviced apartments are listed from ' + sa0 + ' launches.' : '.')));
+    c3.appendChild(el('p', 'note', '“·” = that age has not been reached yet. “–” = not in NAPIC’s tables: until 2023 they followed each quarter’s launches for 9 months, from 2024 for 12, and a table that did not add up is left out.'
+      + (star ? ' * homes only: serviced apartments are listed from ' + sa0 + '.' : '')
+      + ' NAPIC prints its own percentages; these are worked out from its counts, because a few printed ones are wrong.'));
+
+    // launches by price, for the quarter picked
+    const e = (N().launch[q] || {})[nk] || {};
+    const pick = k === 'homes' ? [e.pb] : k === 'sa' ? [e.pb_sa] : [e.pb, e.pb_sa];
+    const used = pick.filter(Boolean);
+    const c4 = card('Launches by asking price, ' + q, '');
+    if (!used.length) c4.appendChild(el('p', 'note', 'NAPIC gives no price breakdown of ' + KW[k] + ' launched here in ' + q + (k === 'sa' && sa0 ? ' (serviced apartments are listed from ' + sa0 + ')' : '') + '.'));
+    else {
+      const len = Math.min(...used.flatMap(o => Object.values(o).map(a => a.length)));
+      const rows = BANDS.map(b => { const v = [0, 0]; used.forEach(o => { const a = o[b] || []; v[0] += a[0] || 0; v[1] += a[len - 1] || 0; }); return { label: b, a: v[0], b: v[1] }; });
+      const age = (len - 1) * 3, soldLab = len > 1 ? 'Sold within ' + age + ' months' : 'Sold';
+      c4.querySelector('.note') || c4.appendChild(el('p', 'note', ''));
+      c4.querySelector('.note').textContent = KW[k][0].toUpperCase() + KW[k].slice(1) + ' launched in ' + q + ', by asking price (RM). Orange = sold by NAPIC’s newest reading, ' + age + ' months after launch.'
+        + (k === 'all' && !e.pb_sa ? ' Homes only: serviced apartments are listed from ' + sa0 + '.' : '');
+      c4.appendChild(legend([['var(--blue)', 'Launched'], ['var(--orange)', soldLab]]));
+      const h4 = el('div'); c4.appendChild(h4); hbars(h4, rows, soldLab);
+      c4.appendChild(tableBox('<tr><th class="l">Price (RM)</th><th>Launched</th><th>' + soldLab + '</th><th>Share sold</th></tr>'
+        + rows.map(r => '<tr><td class="l">' + r.label + '</td>' + cell(nf(r.a)) + cell(nf(r.b)) + cell(pct(r.b, r.a)) + '</tr>').join('')));
+    }
+
+    // unsold by stage, and the pipeline, side by side on a wide screen
+    const two = el('div', 'mktwo'); box.appendChild(two);
+    const c5 = el('div', 'mksec'); two.appendChild(c5);
+    c5.appendChild(el('h3', '', 'Unsold, by stage, end of ' + qEnd(q)));
+    c5.appendChild(el('p', 'note', 'Every unsold unit NAPIC counts here, whatever the switch says.'));
+    if (!U) c5.appendChild(el('p', 'note', gapWhy(q, 'status', st)));
+    else {
+      const tot = [0, 0, 0, 0];
+      let u = '<tr><th class="l"></th><th>Landed</th><th>High-rise</th><th>Serviced<br>apts</th><th>SOHO</th><th>Total</th></tr>';
+      [['c', 'Completed'], ['u', 'Being built'], ['n', 'Not started']].forEach(([s2, nm]) => {
+        const r = U[s2] || [0, 0, 0, 0]; r.forEach((x, i) => tot[i] += x);
+        u += '<tr><td class="l">' + nm + '</td>' + r.map(x => cell(nf(x))).join('') + cell(nf(r.reduce((a, b) => a + b, 0))) + '</tr>';
+      });
+      u += '<tr class="tot"><td class="l">All unsold</td>' + tot.map(x => cell(nf(x))).join('') + cell(nf(tot.reduce((a, b) => a + b, 0))) + '</tr>';
+      const sc = el('div', 'mkscroll'), t = el('table'); t.innerHTML = u; sc.appendChild(t); c5.appendChild(sc);
+      c5.appendChild(el('p', 'note', 'High-rise = condominiums, apartments and flats (low-cost flats too). Landed includes low-cost houses.'));
+    }
+    const c6 = el('div', 'mksec'); two.appendChild(c6);
+    c6.appendChild(el('h3', '', 'Homes in the pipeline, ' + q));
+    c6.appendChild(el('p', 'note', 'Homes only: NAPIC counts serviced apartments with commercial property.'));
+    if (!Sp) c6.appendChild(el('p', 'note', gapWhy(q, 'stock', st)));
+    else {
+      const na = cell('·', 'thin'), qv = v => v ? nf(v[0]) : '–';
+      const p = '<tr><th class="l"></th><th>' + q + '</th><th>' + qYtd(q).replace(' ', '<br>') + '</th><th>At end<br>' + qEnd(q) + '</th><th>of which<br>high-rise</th></tr>'
+        + '<tr class="grp"><td class="l" colspan="5">Homes now</td></tr>'
+        + [['Existing homes', Sp.ex], ['Being built', Sp.inc], ['Approved, not started', Sp.pl]].map(([nm, v]) => '<tr><td class="l">' + nm + '</td>' + na + na + cell(nf(v[0])) + cell(nf(v[1])) + '</tr>').join('')
+        + '<tr class="grp"><td class="l" colspan="5">Moving through</td></tr>'
+        + [['Completed', 'co'], ['Construction started', 'st'], ['Newly approved', 'np']].map(([nm, key]) => '<tr><td class="l">' + nm + '</td>' + cell(qv(Sp[key + '_q'])) + cell(nf(Sp[key][0])) + na + cell(nf(Sp[key][1])) + '</tr>').join('');
+      const sc = el('div', 'mkscroll'), t = el('table'); t.innerHTML = p; sc.appendChild(t); c6.appendChild(sc);
+      c6.appendChild(el('p', 'note', 'NAPIC’s stock table runs from January to date; one quarter alone is that table minus the one before'
+        + (q.endsWith('Q1') ? '' : ' (“–” where the one before is not shown)') + '. “Of which high-rise” is for the January-to-date and end figures.'));
+    }
+
+    every(nk, st, q, k);
+  }
+  /* every area in the state, the quarter and kind picked; tap a heading to sort, a row to pick it */
+  function every(nk, st, q, k) {
+    const c = el('div', 'mksec'); $id('mks').appendChild(c);
+    c.appendChild(el('h3', '', 'Every area in ' + st + ', ' + q));
+    c.appendChild(el('p', 'note', 'Launches and unsold follow the switch; homes being built, approved and sold are homes only. Tap a heading to sort, an area to pick it.'));
+    const rowOf = key => { const v = lv(key, q, k), ss = ((N().sales[q] || {})[key] || [])[3], so = (N().stock[q] || {})[key];
+      return { key, name: key.endsWith('|*') ? st + ' total' : key.split('|')[1], l: v ? v[0] : null, s3: v && v.length > 1 && v[0] ? v[1] / v[0] : null,
+        uc: uv(key, q, 'c', k), uu: uv(key, q, 'u', k), inc: so ? so.inc[0] : null, pl: so ? so.pl[0] : null, sales: ss === undefined ? null : ss }; };
+    const cols = [['name', 'Area', 'l'], ['l', 'Launched'], ['s3', 'Sold in<br>3 months'], ['uc', 'Completed,<br>unsold'], ['uu', 'Being built,<br>unsold'],
+                  ['inc', 'Homes<br>being built'], ['pl', 'Homes<br>approved'], ['sales', 'Home<br>sales']];
+    const rows = N().areas[st].map(a => rowOf(st + '|' + a));
+    if (S.esort) rows.sort((a, b) => { const x = a[S.esort], z = b[S.esort];
+      if (typeof x === 'string') return S.edir * x.localeCompare(z);
+      return (x === null) - (z === null) || S.edir * ((x || 0) - (z || 0)); });
+    rows.push(Object.assign(rowOf(st + '|*'), { tot: 1 }));
+    const t = el('table'); t.className = 'mkevery';
+    const hr = el('tr');
+    cols.forEach(([key, txt, cls]) => {
+      const th = el('th', (cls || '') + ' s'); th.innerHTML = txt + (S.esort === key ? (S.edir > 0 ? ' ▲' : ' ▼') : '');
+      th.onclick = () => { if (S.esort !== key) { S.esort = key; S.edir = key === 'name' ? 1 : -1; } else if (S.edir === (key === 'name' ? 1 : -1)) S.edir = -S.edir; else S.esort = null; supply(); };
+      hr.appendChild(th);
+    });
+    const th = el('thead'); th.appendChild(hr); t.appendChild(th);
+    const tb = el('tbody');
+    rows.forEach(r => {
+      const tr = el('tr', r.tot ? 'tot' : r.key === nk ? 'isel' : '');
+      cols.forEach(([key, , cls]) => tr.appendChild(el('td', cls || '', key === 'name' ? r.name : key === 's3' ? (r.s3 === null ? '–' : (r.s3 * 100).toFixed(1) + '%') : nf(r[key]))));
+      if (!r.tot) {
+        tr.style.cursor = 'pointer';
+        tr.onclick = () => {
+          const a = r.key.split('|')[1];
+          S.area = st === 'Johor' && a === 'Johor Bahru' ? (r.key === nk ? S.area : 'Johor|' + (D.areas.Johor.find(x => x.startsWith('Johor Bahru · ')) || '*')) : r.key;
+          S.show = 30; controls(); figures(); toSection('mkareah');
+        };
+      }
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); const sc = el('div', 'mkscroll'); sc.appendChild(t); c.appendChild(sc);
+    const pre = (N().preliminary || []).includes(q + '|' + st);
+    c.appendChild(el('p', 'note', 'Home sales: NAPIC’s full count for ' + q + (pre ? ', preliminary' : '') + '. Johor Bahru opens its busiest mukim.'));
+  }
+
+  /* ---------- Prices: NAPIC's full sale count beside this page's file ---------- */
+  function fileCount(nk, q) {                   // the Market file's sales, all kinds; Johor Bahru district = its mukims added up
+    const i = D.quarters.indexOf(q); if (i < 0) return null;
+    const keys = nk === 'Johor|Johor Bahru' ? D.areas.Johor.filter(a => a.startsWith('Johor Bahru · ')).map(a => 'Johor|' + a) : [nk];
+    let n = 0;
+    for (const key of keys) { const tr = ((D.stats[key] || {}).all || {}).trend; if (!tr || !tr[i]) return null; n += tr[i][0]; }
+    return n;
+  }
+  function salesCard() {
+    const box = $id('mksales'); if (!box) return; box.textContent = '';
+    if (!N()) return;
+    const nk = napKey(S.area), st = S.area.split('|')[0];
+    box.appendChild(el('h3', '', 'Recorded home sales: NAPIC’s full count'));
+    if (!nk) { box.appendChild(el('p', 'note', 'NAPIC’s quarterly tables are read for Kuala Lumpur, Selangor and Johor only, so there is no full count for ' + st + ' here.')); return; }
+    const Q = N().quarters, last = Q.length - 1, jb = nk === 'Johor|Johor Bahru';
+    const napv = Q.map(x => { const r = (N().sales[x] || {})[nk]; return r ? r[3] : null; }), file = Q.map(x => fileCount(nk, x));
+    const pre = x => (N().preliminary || []).includes(x + '|' + st);
+    box.appendChild(el('p', 'note', 'Homes sold in ' + napName(nk) + ' by quarter, from NAPIC’s ' + st + ' transaction tables, beside the count in the file the figures above are read from.'
+      + (jb ? ' NAPIC’s table stops at the district, so both counts here are for the whole of Johor Bahru district (the file’s seven mukims added up).' : '')
+      + ' ' + Q[last] + (pre(Q[last]) ? ' (preliminary)' : '') + ': NAPIC ' + nf(napv[last]) + ', the file ' + nf(file[last]) + (napv[last] && file[last] !== null ? ' (' + pct(file[last], napv[last]) + ')' : '') + '.'));
+    const ser = [{ name: 'NAPIC’s full count', color: 'var(--blue)', vals: napv }, { name: 'This page’s file', color: 'var(--orange)', vals: file }];
+    box.appendChild(legend(ser.map(s2 => [s2.color, s2.name])));
+    const h = el('div'); box.appendChild(h);
+    qchart(h, Q, ser, { type: 'bars', xlab: yearAtQ1, aria: 'Recorded home sales by quarter, NAPIC against this page’s file',
+      tip: i => (napv[i] && file[i] !== null ? [{ value: pct(file[i], napv[i]), label: 'the file as a share of NAPIC' }] : []).concat(pre(Q[i]) ? [{ value: 'preliminary', label: 'NAPIC revises it in its next table' }] : []) });
+    box.appendChild(el('p', 'note', 'The file also counts serviced apartments and SOHOs, which NAPIC’s home tables leave out, so the real gap is wider than this. It starts in ' + D.quarters[0] + '. NAPIC marks its newest figures preliminary and revises them in the next table.'));
+    box.appendChild(tableBox('<tr><th class="l">Quarter</th><th>Landed</th><th>High-rise</th><th>Plots and<br>others</th><th>NAPIC<br>total</th><th>This page’s<br>file</th><th>File as share<br>of NAPIC</th></tr>'
+      + Q.map((x, i) => { const r = (N().sales[x] || {})[nk] || [null, null, null, null];
+        return '<tr><td class="l">' + x + (pre(x) ? ' <span class="mktag">preliminary</span>' : '') + '</td>' + r.map(v => cell(nf(v))).join('') + cell(nf(file[i])) + cell(file[i] !== null && r[3] ? pct(file[i], r[3]) : '–') + '</tr>'; }).reverse().join('')));
+  }
+  function hpiCard() {
+    const box = $id('mkhpi'); if (!box) return; box.textContent = '';
+    const H = N() && N().hpi; if (!H || !H.index || !H.index.Malaysia) return;
+    const st = S.area.split('|')[0], has = !!H.index[st], Q = H.quarters, last = Q.length - 1;
+    box.appendChild(el('h3', '', 'House price index'));
+    box.appendChild(el('p', 'note', has ? st + ', ' + Q[last] + ': index ' + H.index[st][last].toFixed(1) + ', all-house price RM ' + nf(H.price[st][last]) + '. Malaysia: ' + H.index.Malaysia[last].toFixed(1) + ', RM ' + nf(H.price.Malaysia[last]) + '. By state only, so every area in ' + st + ' shows the same line.'
+      : 'NAPIC publishes no index for ' + st + ', so only Malaysia is drawn.'));
+    const ser = (has ? [{ name: SHORT[st] || st, color: 'var(--blue)', vals: H.index[st], p: H.price[st] }] : []).concat([{ name: 'Malaysia', color: 'var(--orange)', vals: H.index.Malaysia, p: H.price.Malaysia }]);
+    if (ser.length > 1) box.appendChild(legend(ser.map(s2 => [s2.color, s2.name])));
+    const h = el('div'); box.appendChild(h);
+    qchart(h, Q, ser, { type: 'lines', xlab: yearAtQ1, ends: true, tfmt: v => v.toFixed(1), aria: 'House price index by quarter',
+      tip: i => ser.map(s2 => ({ value: 'RM ' + nf(s2.p[i]), label: s2.name + ' all-house price' })).concat(Q[i] === H.preliminary ? [{ value: 'preliminary' }] : []) });
+    box.appendChild(tableBox('<tr><th class="l">Quarter</th>' + ser.map(s2 => '<th>' + esc(s2.name) + '<br>index</th><th>' + esc(s2.name) + '<br>price (RM)</th>').join('') + '</tr>'
+      + Q.map((x, i) => '<tr><td class="l">' + x + (x === H.preliminary ? ' <span class="mktag">preliminary</span>' : '') + '</td>' + ser.map(s2 => cell(s2.vals[i].toFixed(1)) + cell(nf(s2.p[i]))).join('') + '</tr>').reverse().join('')));
+    box.appendChild(el('p', 'note', 'Malaysian House Price Index (2010 = 100) and NAPIC’s all-house price for the same quarter, from NAPIC’s MHPI tables. ' + (H.preliminary ? H.preliminary + ' is preliminary.' : '')));
+  }
+
+  /* ---------- Buyers: Bank Negara's loan approvals (Malaysia only) ---------- */
+  const monthName = m => MON[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
+  const bn = v => 'RM ' + (v / 1e9).toFixed(1) + 'bn';
+  function bnmCard() {
+    const box = $id('mkbnm'); if (!box) return; box.textContent = '';
+    box.appendChild(el('h3', '', 'Bank loan approvals, Malaysia'));
+    const B = T && T.bnm;
+    if (!B || !B.months || !B.months.length) { box.appendChild(el('p', 'note', 'Bank Negara’s loan figures are not read yet; the morning launch watch reads them once a week.')); return; }
+    const M = B.months, n = M.length, h = B.homes, o = B.nonres;
+    const homes = M.map((_, i) => h.approved[i] / h.applied[i] * 100);
+    const allp = M.map((_, i) => (h.approved[i] + o.approved[i]) / (h.applied[i] + o.applied[i]) * 100);
+    box.appendChild(el('p', 'note', 'Loans the banks approved in the month as a share of the loans applied for in the same month, by ringgit amount, for the whole banking system. Malaysia only: Bank Negara gives no state figures, so this does not follow the area picker.'));
+    const kp = el('div', 'mkkpis'), i = n - 1;
+    kp.appendChild(kpi('Home loans approved, ' + monthName(M[i]), homes[i].toFixed(1) + '%', bn(h.approved[i]) + ' of ' + bn(h.applied[i]) + ' applied for'));
+    kp.appendChild(kpi('All property loans approved, ' + monthName(M[i]), allp[i].toFixed(1) + '%', bn(h.approved[i] + o.approved[i]) + ' of ' + bn(h.applied[i] + o.applied[i]) + ' applied for'));
+    const y1 = M.indexOf((+M[i].slice(0, 4) - 1) + M[i].slice(4));    // the same month a year before, if Bank Negara has it
+    if (y1 >= 0) kp.appendChild(kpi('Home loans, a year earlier (' + monthName(M[y1]) + ')', homes[y1].toFixed(1) + '%', 'all property ' + allp[y1].toFixed(1) + '%'));
+    box.appendChild(kp);
+    const ser = [{ name: 'Homes', color: 'var(--blue)', vals: homes }, { name: 'All property', color: 'var(--orange)', vals: allp }];
+    box.appendChild(legend(ser.map(s2 => [s2.color, s2.name])));
+    const ch = el('div'); box.appendChild(ch);
+    qchart(ch, M, ser, { type: 'lines', ends: true, yfmt: v => v + '%', tfmt: v => v.toFixed(1) + '%', title: j => monthName(M[j]),
+      xlab: m => m.endsWith('-01') ? m.slice(0, 4) : '', aria: 'Share of property loans approved, by month',
+      tip: j => [{ value: bn(h.approved[j]) + ' of ' + bn(h.applied[j]), label: 'homes' }, { value: bn(h.approved[j] + o.approved[j]) + ' of ' + bn(h.applied[j] + o.applied[j]), label: 'all property' }] });
+    box.appendChild(tableBox('<tr><th class="l">Month</th><th>Homes:<br>applied</th><th>approved</th><th>share</th><th>All property:<br>applied</th><th>approved</th><th>share</th></tr>'
+      + M.map((m, j) => '<tr><td class="l">' + monthName(m) + '</td>' + cell(bn(h.applied[j])) + cell(bn(h.approved[j])) + cell(homes[j].toFixed(1) + '%')
+        + cell(bn(h.applied[j] + o.applied[j])) + cell(bn(h.approved[j] + o.approved[j])) + cell(allp[j].toFixed(1) + '%') + '</tr>').reverse().join('')));
+    box.appendChild(el('p', 'note', 'Homes = loans to buy residential property. All property adds non-residential property (shops, offices, factories, land); it is the figure the papers quote. The shares are worked out from Bank Negara’s amounts. '
+      + 'Source: Bank Negara Malaysia, loans by purpose (data.bnm.gov.my)' + (B.read ? ', read ' + dmy(B.read) : '') + '. Data and information are subject to Terms of Use for BNM Datasets.'));
   }
 
   /* ---------- DOSM household income, for the area picked ---------- */
@@ -564,5 +1074,16 @@ const MK = (() => {
   }
   function redrawTodo() { const o = $id('mktodo'); if (o) o.replaceWith(todo()); }
 
-  return { open, readHash, search, resize: () => { if (D && tracker === 'market') chart(); } };
+  /* Charts are redrawn to the new width; tables and open "Show as a table"
+     boxes stay as they are. A phone's address bar showing or hiding changes
+     the height only, so that redraws nothing. */
+  let lastW = 0;
+  function resize() {
+    if (!D || tracker !== 'market' || innerWidth === lastW) return;
+    lastW = innerWidth;
+    if (S.tab === 'prices') chart();
+    document.querySelectorAll('#sec-market .mkc').forEach(h => { if (h._draw && h.offsetParent) h._draw(); });
+  }
+
+  return { open, readHash, search, resize };
 })();

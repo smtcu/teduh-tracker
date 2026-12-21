@@ -92,6 +92,12 @@ data/napic_resolved/             her answers: <id> = accept | dismiss + the matc
 scripts/dosm.py                  DOSM household income for the Market page -- see Market page
 data/dosm_income.json            income, spending, poverty by district and state (2019, 2022, 2024)
 data/dosm_source.json            when DOSM was last read
+scripts/napic_tables.py          NAPIC's quarterly tables from 2020 (Supply tab) -- see Market page tabs
+data/napic_quarterly.json        unsold, launches, stock, sales, price index by area and quarter
+scripts/bnm.py                   Bank Negara loan approvals (Buyers tab) -- see Market page tabs
+data/bnm_loans.json              loans applied / approved a month, homes and non-residential, Jul 2021 on
+data/bnm_source.json             when Bank Negara was last read
+docs/market-tables.json          the two above for the page, fetched with market.json
 scripts/map.js                   the Map page (put into docs/index.html at build) -- see Map page
 scripts/map_data.py              docs/map.json: pins, areas, figures and rail for the Map page
 scripts/map_areas.py             area outlines -> docs/map-areas.json, data/map_states.json (by hand)
@@ -697,6 +703,65 @@ ways in, her call 10 Dec 2026: a **Prices** link in the tracker page's top bar,
 and a small gold **RM** tag after each name in the table and phone cards
 (`priceTag()`; shown once a project has prices or built % read). The name
 itself still opens Analysis.
+
+## Market page tabs -- Prices | Supply | Buyers (built 21 Dec 2026)
+
+Her calls, 21 Dec 2026, from drafts/market-supply-draft.html: the Market page
+has **three tabs under its one area picker** (`tab=` in the address). Prices is
+the page as it was plus two cards; Supply is new; Buyers is the DOSM income
+section plus Bank Negara. `scripts/market.js` builds all three; their figures
+are `docs/market-tables.json` (written by `market_tables()` in
+build_dashboard.py, stamped `DATA.napic.tv`), fetched with market.json. Nothing
+here touches projects.csv, the Excel trackers or the PDFs.
+
+- **Source: NAPIC's quarterly tables** (`scripts/napic_tables.py`), free Excel
+  files from napic.jpph.gov.my's archive pages (an October CMS AJAX call,
+  `onFilterArchives`): property market status (unsold), new launches, stock,
+  the state transaction tables and the MHPI. **From 2020 Q1** (her call), **KL,
+  Selangor and Johor only** (her call; Putrajaya was asked about and not
+  answered -- not read, and NAPIC has no Putrajaya price index).
+- **Exact figures or none.** Every file is checked against NAPIC's own printed
+  totals (17,598 checks when built); a file that does not add up is left out
+  and shown as a gap with NAPIC's own numbers, never fixed or estimated. 13
+  were left out when built; three show as state gaps: Johor unsold 2021 Q3, KL
+  stock 2021 Q1, Selangor stock 2022 Q4. A later file restating a quarter
+  fills it from there.
+- **Areas**: NAPIC's tables stop at the district, so Johor Bahru's mukims show
+  the district's figure, flagged on the Supply tab; KL stays by mukim.
+- **Supply tab**: a quarter picker (newest first) and an **All | Homes |
+  Serviced apartments** switch that **starts on All** (her call: in Johor Bahru
+  serviced apartments are most of the unsold stock). Homes being built and
+  approved are homes only (NAPIC files serviced apartments as commercial).
+  Launch take-up is worked out from NAPIC's counts, not its printed
+  percentages (a few are wrong). NAPIC followed each quarter's launches for 9
+  months until 2023 and 12 from 2024; serviced-apartment launches are listed
+  from the 2025 Q4 launches only, so earlier All is homes only, marked.
+- **"Overhang" vs "unsold completed"**: NAPIC renamed it in its English tables
+  from 2025 Q2 and its Malay ones from 2026 Q2; the count runs on unbroken, so
+  it is one line with a "name changed" mark.
+- **Prices tab, recorded sales**: NAPIC's full count beside the Market file's
+  count (her call: show both). The file also holds serviced apartments and
+  SOHOs, which NAPIC's home tables leave out -- in Johor Bahru 2022 Q4 to
+  2023 Q2 the file even holds more than NAPIC's home count. Newest quarters
+  are NAPIC's preliminary figures, tagged. **House price index** by state.
+- **Buyers tab, Bank Negara** (`scripts/bnm.py`): data.bnm.gov.my's
+  `loans_purpose_monthly.csv`, institution `banking_system` (= commercial +
+  Islamic + investment banks), July 2021 on. **Both** shares (her call): homes =
+  residential approved / applied; all property adds non-residential (the
+  papers' figure). Worked out from the amounts; Malaysia only. The page carries
+  BNM's line "Data and information are subject to Terms of Use for BNM
+  Datasets". curl gets an HTML page from that host where Python's request gets
+  the CSV; a reply without the CSV's columns is refused and nothing is saved.
+  The file also splits home loans by price band -- not used yet.
+- **Updates**: watch-launches.yml runs `napic_tables.py check` daily (NAPIC's
+  lists, about a minute) and `update` only when a file is new, installing
+  xlrd 2.0.2 / openpyxl 3.1.5 then; a re-issued older table means reading all
+  ~125 files again. `bnm.py due` reads Bank Negara once a week. Both
+  `continue-on-error`. `.github/workflows/napic-tables-test.yml` does a full
+  read on a claude/ branch without committing.
+- The site hides every `.sel` element (a phone's tracker menu): mark a picked
+  row `isel`. A Supply row marked `sel` vanished while this was built;
+  selftest.py checks.
 
 ## The Map page (built and live 10 Dec 2026)
 

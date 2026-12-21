@@ -28,6 +28,15 @@ free downloads from napic.jpph.gov.my, one set per quarter:
             type. Twice a year; the Q1 file holds Q1 and Q4 of the year
             before and Q1, the Q3 file Q3 of the year before and Q2 and Q3,
             so every quarter is covered.
+  hpi       Jadual Penerbitan MHPI: the house price index (2010 = 100) and
+            average price by state, every quarter since 2019 -- only the
+            newest file is read. NAPIC publishes no Putrajaya index.
+
+The daily step (watch-launches.yml) runs `check`, and `update` only when NAPIC
+lists a file not read yet: it lists the last two years, downloads only the
+new files and reads them on top of data/napic_quarterly.json, which gives the
+same result as reading everything again. A file for a quarter older than one
+already read (a re-issued table) makes it read every file again.
 
 File names change every quarter, so the list always comes from NAPIC's own
 archive search (the page's onFilterArchives form), never from a guessed name.
@@ -52,10 +61,11 @@ stale, so the rows' own quarter is used. Unsold completed homes were
 "overhang" in NAPIC's English titles until 2025 Q1; the Malay title (SIAP
 DIBINA TIDAK TERJUAL) did not change then, and the figures show no break.
 
+  python scripts/napic_tables.py check     exit 0 if NAPIC lists a file not read yet, 1 if not
+  python scripts/napic_tables.py update    read the new files on top of data/napic_quarterly.json
   python scripts/napic_tables.py list [--from 2020]          the files NAPIC lists
-  python scripts/napic_tables.py fetch DIR [--from 2020]     download them into DIR
-  python scripts/napic_tables.py build [--cache DIR] [--from 2020]
-                                       read every quarter, write data/napic_quarterly.json
+  python scripts/napic_tables.py fetch DIR [--from 2020]     download them all into DIR
+  python scripts/napic_tables.py build --cache DIR [--out F] read them all, write data/napic_quarterly.json
 """
 import html
 import http.cookiejar
@@ -79,6 +89,7 @@ CATEGORIES = {
     "laporan-status-harta-tanah": ("status", "launch", "launch_sa"),
     "inventori-harta-tanah": ("stock",),
     "jadual-data-transaksi-harta-tanah": ("tx",),
+    "indeks-harga-rumah-malaysia": ("hpi",),
 }
 
 
@@ -95,6 +106,8 @@ def kind_of(name):
         return "stock"
     if "transaksi harta tanah" in n:
         return "tx"
+    if "jadual penerbitan mhpi" in n:
+        return "hpi"
     return None
 
 
@@ -190,7 +203,9 @@ def listing(nap, first_year, last_year):
                                               "pindaan" not in f["url"].lower(),     # NAPIC's amended issue
                                               y not in f["url"]))
         out.append(dict(c[0], others=[f["url"] for f in c[1:] if f["url"] != c[0]["url"]]))
-    return out
+    # The price index file carries every quarter since 2019: only the newest is read.
+    hpi = [f for f in out if f["kind"] == "hpi"]
+    return [f for f in out if f["kind"] != "hpi"] + hpi[-1:]
 
 
 def cache_name(f):
@@ -722,6 +737,49 @@ def parse_tx(book, state, chk):
     return out, prelim
 
 
+# ---- house price index: Table I (index, 2010 = 100) and Table II (average price), by state
+HPI_PLACES = ["Malaysia"] + STATES       # NAPIC publishes no Putrajaya index
+
+
+def parse_hpi(book, chk):
+    """{"index": {place: {quarter: value}}, "price": {...}} for Malaysia and the three states."""
+    out = {}
+    for t, what in (("TABLE I", "index"), ("TABLE II", "price")):
+        rows = sheet(book, t)
+        if rows is None:
+            chk.fail("all", f"{t} missing")
+            continue
+        yi = next(i for i, r in enumerate(rows) if text(r[0]) == "State")
+        cols, y = [], None
+        for j in range(1, len(rows[yi + 1])):
+            if j < len(rows[yi]) and text(rows[yi][j]):
+                y = text(rows[yi][j])[:4]
+            qv = text(rows[yi + 1][j])
+            if re.match(r"Q[1-4]", qv) and y:
+                cols.append((j, f"{y} {qv[:2]}"))
+        got = {}
+        for r in rows[yi + 2:]:
+            place = text(r[0])
+            if place in HPI_PLACES and place not in got:     # the first block is the all-house one
+                got[place] = {q: round(num(r[j]), 2) for j, q in cols if j < len(r) and text(r[j])}
+        for place in HPI_PLACES:
+            v = got.get(place)
+            if not v:
+                chk.fail(place, f"{t}: no row")
+                continue
+            qs = sorted(v)
+            want = []
+            q = qs[0]
+            while q <= qs[-1]:
+                want.append(q)
+                q = f"{q[:4]} Q{int(q[-1]) + 1}" if not q.endswith("Q4") else f"{int(q[:4]) + 1} Q1"
+            chk.count += 1
+            if qs != want or any(x <= 0 for x in v.values()):
+                chk.fail(place, f"{t}: quarters missing or not positive")
+        out[what] = got
+    return out
+
+
 def own_quarter(book, kind, got):
     """The newest quarter a file says it holds, to catch a file listed under the wrong quarter."""
     if kind == "status":
@@ -732,6 +790,8 @@ def own_quarter(book, kind, got):
               for r in rows if r and re.match(r"^Q[1-4] \d{4}$", text(r[0]))}
     elif kind == "tx":
         qs = set(got)
+    elif kind == "hpi":
+        qs = set((got.get("index") or {}).get("Malaysia") or {})
     else:
         qs = {c for coh in got.values() for c in coh}
     return max(qs, default=None)
@@ -746,17 +806,42 @@ def prev_q(q):
 YTD = ("co", "st", "np")       # stock sections NAPIC counts from January
 
 
-def build(cache, first):
-    files = json.load(open(os.path.join(cache, "files.json")))
+def fkey(f):
+    return (f["quarter"], f["kind"], f["state"] or "")
+
+
+def newest(files, kind, state=""):
+    return max((f["quarter"] for f in files if f["kind"] == kind and (f["state"] or "") == state), default="")
+
+
+def build(files, cache, first, base=None):
+    """Read `files` (downloaded into `cache`) on top of `base`, the last
+    data/napic_quarterly.json, or from nothing. Every rule is the same either
+    way: a newer file's reading of a launch quarter or a sales quarter
+    replaces an older one, so reading the new files on top of the old result
+    gives the same bytes as reading them all again -- as long as no file is
+    older than one already read (update() checks that and reads everything)."""
+    import copy
     files = [f for f in files if int(f["quarter"][:4]) >= first]
-    unsold, launch, stock, sales, prelim = {}, {}, {}, {}, set()
-    seen_launch = {}            # (cohort, key) -> age of the reading kept
-    seen_sales = {}             # (quarter, state) -> file quarter of the reading kept
-    report, n_checks = [], 0
-    for f in sorted(files, key=lambda f: (f["quarter"], f["kind"], f["state"] or "")):
+    b = copy.deepcopy(base) if base else {}
+    unsold, launch, stock, sales = (b.get(k, {}) for k in ("unsold", "launch", "stock", "sales"))
+    prelim, hpi = set(b.get("preliminary", [])), b.get("hpi")
+    report, n_checks = b.get("checks", {}).get("left_out", []), b.get("checks", {}).get("count", 0)
+    done = {fkey(f): f for f in b.get("files", [])}
+    seen_launch = {}            # (cohort, key, kind) -> age of the reading kept
+    for c, d in launch.items():
+        for k, node in d.items():
+            if "landed" in node:
+                seen_launch[(c, k, "launch")] = len(node["landed"]) - 2
+            if "sa" in node:
+                seen_launch[(c, k, "launch_sa")] = len(node["sa"]) - 2
+    seen_sales = {(tq, k.split("|")[0]): newest(done.values(), "tx", k.split("|")[0])
+                  for tq, d in sales.items() for k in d}      # (quarter, state) -> file quarter kept
+    for f in sorted(files, key=fkey):
         label = f"{f['quarter']} {f['kind']}{' ' + f['state'] if f['state'] else ''}"
         path = os.path.join(cache, cache_name(f))
         chk = Checks(label)
+        done[fkey(f)] = {"quarter": f["quarter"], "kind": f["kind"], "state": f["state"] or "", "url": f["url"]}
         if not os.path.exists(path):
             report.append({"file": label, "state": "all", "left_out": True, "why": ["not downloaded"]})
             continue
@@ -768,6 +853,8 @@ def build(cache, first):
                 got = parse_launch(book, f["quarter"], chk, sa=f["kind"] == "launch_sa")
             elif f["kind"] == "stock":
                 got = parse_stock(book, chk)
+            elif f["kind"] == "hpi":
+                got = parse_hpi(book, chk)
             else:
                 st = next(s for s in STATES if s.replace(" ", "").lower() == f["state"].replace(" ", "").lower())
                 got, pre = parse_tx(book, st, chk)
@@ -784,12 +871,12 @@ def build(cache, first):
         bad = set(chk.failed)
         if "all" in bad:
             bad = {"all"}
-        for st, why in sorted(chk.failed.items()):
-            report.append({"file": label, "state": st, "left_out": True, "why": why[:12] + (
+        for st_, why in sorted(chk.failed.items()):
+            report.append({"file": label, "state": st_, "left_out": True, "why": why[:12] + (
                 [f"... and {len(why) - 12} more"] if len(why) > 12 else [])})
+
         def ok(k):
-            return "all" not in bad and k.split("|")[0] not in bad and not (
-                k.split("|")[0] == "Malaysia" and False)
+            return "all" not in bad and k.split("|")[0] not in bad
         q = f["quarter"]
         if f["kind"] == "status":
             for k, v in got.items():
@@ -820,6 +907,15 @@ def build(cache, first):
             for k, v in got.items():
                 if ok(k):
                     stock.setdefault(q, {})[k] = v
+        elif f["kind"] == "hpi":
+            if "all" in bad or "Malaysia" in bad:
+                continue
+            qs = sorted(q2 for q2 in got["index"]["Malaysia"] if int(q2[:4]) >= first)
+            places = [p_ for p_ in HPI_PLACES if p_ not in bad]
+            # "Jadual Penerbitan MHPI Q3 2026P.xlsx": NAPIC marks its newest quarter preliminary
+            hpi = {"quarters": qs, "preliminary": qs[-1] if re.search(r"\d{4}\s*P(_\w+)?\.xlsx?$", f["url"], re.I) else "",
+                   "index": {p_: [got["index"][p_].get(x) for x in qs] for p_ in places},
+                   "price": {p_: [round(got["price"][p_].get(x) or 0) for x in qs] for p_ in places}}
         else:
             if st in bad or "all" in bad:
                 continue
@@ -838,27 +934,27 @@ def build(cache, first):
     # Completions, starts and newly approved come from January to date: take each quarter's own.
     for q in sorted(stock):
         for k, v in stock[q].items():
-            for s in YTD:
-                if s not in v:
+            for s_ in YTD:
+                if s_ not in v:
                     continue
                 if q.endswith("Q1"):
-                    v[s + "_q"] = list(v[s])
+                    v[s_ + "_q"] = list(v[s_])
                 else:
-                    p = stock.get(prev_q(q), {}).get(k, {}).get(s)
+                    p = stock.get(prev_q(q), {}).get(k, {}).get(s_)
                     if p is not None:
-                        v[s + "_q"] = [v[s][0] - p[0], v[s][1] - p[1]]
-    have = {(f["quarter"], f["kind"], f["state"] or "") for f in files}
+                        v[s_ + "_q"] = [v[s_][0] - p[0], v[s_][1] - p[1]]
+                    else:
+                        v.pop(s_ + "_q", None)
     out = {
         "source": "NAPIC (JPPH) quarterly tables, napic.jpph.gov.my archives",
         "from": f"{first} Q1",
         "areas": AREAS,
-        "files": [{"quarter": f["quarter"], "kind": f["kind"], "state": f["state"] or "", "url": f["url"]}
-                  for f in sorted(files, key=lambda f: (f["quarter"], f["kind"], f["state"] or ""))],
-        "unsold": unsold, "launch": launch, "stock": stock, "sales": sales,
+        "files": [done[k] for k in sorted(done)],
+        "unsold": unsold, "launch": launch, "stock": stock, "sales": sales, "hpi": hpi,
         "preliminary": sorted(prelim),
         "checks": {"count": n_checks, "left_out": report},
     }
-    return out, have
+    return out
 
 
 def write_json(path, obj):
@@ -867,22 +963,92 @@ def write_json(path, obj):
         fh.write(s + "\n")
 
 
+OUT = os.path.join(DATA, "napic_quarterly.json")
+
+
+def load(path=OUT):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def new_files(listed, base):
+    """Files NAPIC lists that the last read did not use (new, or a different address)."""
+    have = {fkey(f): f["url"] for f in (base or {}).get("files", [])}
+    return [f for f in listed if have.get(fkey(f)) != f["url"]]
+
+
+def update(first, out=OUT):
+    """The daily step: read only the files NAPIC has added since the last
+    read, on top of it. A file for an older quarter than one already read
+    (NAPIC re-issuing a table) means reading everything again, so the result
+    is the same as a full read. Returns the number of files read."""
+    import tempfile
+    base = load(out)
+    nap = Napic()
+    this_year = time.gmtime().tm_year
+    newest_q = max((f["quarter"] for f in (base or {}).get("files", [])), default="")
+    since = max(first, int(newest_q[:4]) - 1) if base and newest_q else first
+    listed = listing(nap, since, this_year)
+    todo = new_files(listed, base)
+    if not todo:
+        print(f"napic tables: nothing new on NAPIC's list since {since}")
+        return 0
+    full = base is None or any(f["kind"] != "hpi" and f["quarter"] < newest(base["files"], f["kind"], f["state"] or "")
+                               for f in todo)
+    if full:
+        print("napic tables: an older quarter changed (or nothing read yet), so every file is read again")
+        listed = listing(nap, first, this_year)
+        todo, base = listed, None
+    cache = tempfile.mkdtemp(prefix="napic_")
+    for f in todo:
+        print("  get", f["quarter"], f["kind"], f["state"] or "", f["url"].rsplit("/", 1)[-1])
+        with open(os.path.join(cache, cache_name(f)), "wb") as fh:
+            fh.write(nap.download(f["url"]))
+    before = len((base or {}).get("checks", {}).get("left_out", []))
+    res = build(todo, cache, first, base)
+    write_json(out, res)
+    for r in res["checks"]["left_out"][0 if full else before:]:
+        print("  LEFT OUT", r["file"], r["state"], "|", "; ".join(r["why"][:3]))
+    print(f"napic tables: read {len(todo)} file(s); {len(res['files'])} files, {res['checks']['count']} checks, "
+          f"{len(res['checks']['left_out'])} left out -> {out}")
+    return len(todo)
+
+
 def main(argv):
-    if not argv or argv[0] not in ("list", "fetch", "build"):
+    if not argv or argv[0] not in ("list", "fetch", "build", "check", "update"):
         print(__doc__)
         return 2
     first = int(argv[argv.index("--from") + 1]) if "--from" in argv else 2020
     if argv[0] == "build":
         cache = argv[argv.index("--cache") + 1] if "--cache" in argv else os.path.join(ROOT, ".napic_cache")
-        out, _ = build(cache, first)
-        dst = argv[argv.index("--out") + 1] if "--out" in argv else os.path.join(DATA, "napic_quarterly.json")
+        with open(os.path.join(cache, "files.json")) as fh:
+            files = json.load(fh)
+        out = build(files, cache, first)
+        dst = argv[argv.index("--out") + 1] if "--out" in argv else OUT
         write_json(dst, out)
         ch = out["checks"]
         print(f"{len(out['files'])} files, {ch['count']} checks, {len(ch['left_out'])} left out -> {dst}")
         for r in ch["left_out"]:
             print("  LEFT OUT", r["file"], r["state"], "|", "; ".join(r["why"][:3]))
         return 0
+    if argv[0] == "update":
+        update(first, argv[argv.index("--out") + 1] if "--out" in argv else OUT)
+        return 0
     nap = Napic()
+    if argv[0] == "check":
+        # exit 0 when NAPIC lists a file the last read did not use; 1 when nothing is new
+        base = load()
+        newest_q = max((f["quarter"] for f in (base or {}).get("files", [])), default="")
+        since = max(first, int(newest_q[:4]) - 1) if newest_q else first
+        todo = new_files(listing(nap, since, time.gmtime().tm_year), base)
+        for f in todo:
+            print("new on NAPIC's list:", f["quarter"], f["kind"], f["state"] or "", f["url"].rsplit("/", 1)[-1])
+        if not todo:
+            print("napic tables: nothing new on NAPIC's list")
+        return 0 if todo else 1
     files = listing(nap, first, time.gmtime().tm_year)
     if argv[0] == "list":
         for f in files:
