@@ -741,8 +741,9 @@ here touches projects.csv, the Excel trackers or the PDFs.
   it is one line with a "name changed" mark.
 - **Prices tab, recorded sales**: NAPIC's full count beside the Market file's
   count (her call: show both). The file also holds serviced apartments and
-  SOHOs, which NAPIC's home tables leave out -- in Johor Bahru 2022 Q4 to
-  2023 Q2 the file even holds more than NAPIC's home count. Newest quarters
+  SOHOs, which NAPIC's home tables leave out -- in Johor Bahru in 2022 Q2,
+  2022 Q3 and 2023 Q1 the file even holds more than NAPIC's home count
+  (2022 Q2: 4,272 against 3,182). Newest quarters
   are NAPIC's preliminary figures, tagged. **House price index** by state.
 - **Buyers tab, Bank Negara** (`scripts/bnm.py`): data.bnm.gov.my's
   `loans_purpose_monthly.csv`, institution `banking_system` (= commercial +
