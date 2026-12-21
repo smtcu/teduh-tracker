@@ -40,7 +40,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
-             "rail", "map_data", "map_areas"]:
+             "rail", "map_data", "map_areas", "napic_tables"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -725,6 +725,25 @@ if NPC:
         ck(all(k in mk for k in ("quarters", "periods", "areas", "stats", "schemes", "newest")), "napic_market.json has what the page reads")
         ck(all(st + "|*" in mk["stats"] for st in mk["areas"]), "napic_market.json has an All-of figure for every state")
         ck("districts" in mk, "napic_market.json has whole-district prices (for the income section)")
+NQT = mods.get("napic_tables")
+if NQT:
+    section("NAPIC quarterly tables (reader rules, offline)")
+    ck([NQT.area_name(n) for n in ("Kulai Jaya", "Kulaijaya", "Hulu selangor", "Mukim Hulu Klang", "Seksyen 1 - 100",
+                                    "Bandar Kuala Lumpur", "Ledang")]
+       == ["Kulai", "Kulai", "Hulu Selangor", "Ulu Kelang", "KL City Centre", "KL City Centre", "Tangkak"],
+       "napic_tables: NAPIC's old and new district spellings read as the Market page's")
+    ck([NQT.state_name(t) for t in ("W.P. KUALA LUMPUR", "WP KUALA LUMPUR", "JOHOR Q3 2026", "MALAYSIA", "PUTRAJAYA")]
+       == ["Kuala Lumpur", "Kuala Lumpur", "Johor", "Malaysia", None], "napic_tables: state headings, with and without a quarter")
+    ck([NQT.band(t) for t in ("RM100,000 Or Less", "Below RM 100,000", "RM 300,001- RM 400,000",
+                              "RM 900,001 - RM 1,000,000", "More Than RM1,000,000", "RM 1,000,001 & Above")]
+       == ["Under 100k", "Under 100k", "300k–400k", "900k–1m", "Over 1m", "Over 1m"], "napic_tables: price ranges in every wording")
+    ck([NQT.num(v) for v in ("357*", "ND", "-", "1,544", 12.0, None)] == [357, 0, 0, 1544, 12, 0],
+       "napic_tables: footnote marks, ND and dashes read as numbers")
+    ck(NQT.age_of("2025 Q4", "2026 Q3") == 3 and NQT.prev_q("2026 Q1") == "2025 Q4", "napic_tables: quarter arithmetic")
+    if os.path.exists(os.path.join(NQT.DATA, "napic_quarterly.json")):
+        with open(os.path.join(NQT.DATA, "napic_quarterly.json"), encoding="utf-8") as fh:
+            nq = json.load(fh)
+        ck(all(k in nq for k in ("unsold", "launch", "stock", "sales", "checks")), "napic_quarterly.json has every table")
 DSM = mods.get("dosm")
 if DSM:
     section("DOSM income on the Market page")

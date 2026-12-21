@@ -1,0 +1,56 @@
+name: NAPIC quarterly tables (test run)
+
+# Reads NAPIC's quarterly Excel tables from 2020 with scripts/napic_tables.py:
+# lists the files from NAPIC's archive, downloads every one, checks each
+# against NAPIC's own totals and builds data/napic_quarterly.json. Writes
+# nothing to the repo and never commits. The result's SHA-256 is printed so
+# it can be compared with a build made elsewhere from the same files. Runs
+# when the reader changes on a claude/ branch, or from the Actions tab.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/napic_tables.py'
+      - '.github/workflows/napic-tables-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: List NAPIC's files and download them (outside the repo)
+        run: python scripts/napic_tables.py fetch /tmp/napic --from 2020
+      - name: Read every quarter and check it against NAPIC's totals
+        run: |
+          pip install --quiet xlrd==2.0.2 openpyxl==3.1.5
+          python scripts/napic_tables.py build --cache /tmp/napic --from 2020 --out /tmp/napic_quarterly.json | tee /tmp/build.txt
+          python - <<'PY'
+          import hashlib, json
+          raw = open("/tmp/napic_quarterly.json", "rb").read()
+          d = json.loads(raw)
+          ch = d["checks"]
+          sha = hashlib.sha256(raw).hexdigest()
+          print(f"::notice title=NAPIC tables::{len(d['files'])} files, {ch['count']} checks, "
+                f"{len(ch['left_out'])} left out, {len(raw):,} bytes, sha256 {sha}")
+          left = "; ".join(f"{r['file']} ({r['state']})" for r in ch["left_out"])
+          print(f"::notice title=Left out::{left or 'none'}")
+          u = d["unsold"].get("2026 Q3", {}).get("Malaysia|*", {}).get("c")
+          print(f"::notice title=Spot check 2026 Q3::Malaysia unsold completed homes {u and u[0] + u[1]}, "
+                f"Johor sales {d['sales'].get('2026 Q3', {}).get('Johor|*')}")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write(f"## NAPIC quarterly tables\n\n{len(d['files'])} files, {ch['count']:,} checks, "
+                       f"{len(ch['left_out'])} left out. sha256 `{sha}`\n\n| file | state | why |\n|---|---|---|\n")
+              for r in ch["left_out"]:
+                  fh.write(f"| {r['file']} | {r['state']} | {'; '.join(r['why'][:3])} |\n")
+          PY
+      - name: Self-test
+        run: python scripts/selftest.py
