@@ -636,6 +636,20 @@ GitHub. A page counts as read only when it names one of her projects. It asks
 About 20 credits a run. Not expected to help with social media (Run C):
 login walls stay. Not a watch step; nothing uses it until she decides.
 
+Results, two runs on 21 Dec 2026 (35 credits, no key, never a 429):
+Firecrawl read 23 of 24 pages (one 60 s timeout, CPI Land), always on its
+basic proxy. From GitHub, **Mah Sing, UEM and Titijaya were refused both
+times** and **Exsim** came back without its projects (it needs a browser);
+Firecrawl read all four (Exsim: 19 of her projects). **Armani, Lagenda and
+Maxim flip**: a 12-word page from GitHub in run 1, the real page in run 2.
+**Sunway, Majestic Gen, Shang Height and CPI Land read fine from GitHub both
+times**, so their "blocked" / "untested" probe notes are out of date. The
+search found real leads the watch lacks: the Berita Harian article (the
+news search is English only), agent pages, Facebook group posts. It also
+returned much noise: resale listings in the old Taman Selayang Mulia
+township, and 5-7 copies of one agent site's tag pages. "Majestic PD
+Township" got 0 results. The watch's resale words miss Malay "dijual".
+
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 
 Her calls, 8 Dec 2026: NAPIC (JPPH) recorded home sales get **their own page**
