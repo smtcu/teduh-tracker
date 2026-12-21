@@ -670,17 +670,19 @@ brochure check (8-minute cap, 420 s budget, `continue-on-error`).
   `last_run` in data/prelaunch_firecrawl.json (`--force` overrides) and
   stops asking at `MONTH_CAP` (800) credits in a month, under the keyless
   tier's 1,000. One credit a page: each front page and up to three
-  project-list pages under it (`W.listing_pages`); a page already read in
-  the run is not asked again (Armani's front page lists its own
-  our-developments row).
+  project-list pages under it (`listings()`: the daily watch's rule plus
+  hyphenated lists such as Maxim's /project-portfolio/ and Lagenda's
+  /our-development/); a page already read in the run is not asked again
+  (Armani's front page lists its own our-developments row).
 - **Finds on no-code rows**: the daily watch's own rule, ticks and Strong /
   Possible, source "<developer> website (via Firecrawl)". Links the daily
   watch already judged (prelaunch_seen.json) are not judged again.
 - **New-project notices**: a same-site link under a project word
-  (`PROJECT_PATH`: /project, /property, /development, /our-developments...),
-  no query or language copy, that was not on that page before and is not
-  one of her projects **by its whole name** (`tracked_as()`: "M Aurora 2"
-  is new; /hana-residences is Residensi Hana) becomes a finds line with no
+  (`PROJECT_PATH`: /project, /property, /development, /our-development,
+  /project-portfolio...), no query or language copy, not a search, guide,
+  loyalty or policy page, a state (/our-development/perak/) or a region or
+  category filter (`project_link()`), that was not on that page before and
+  is not one of her projects (`tracked_as()`) becomes a finds line with no
   project on the developer's tracker -- the purple "Check: new in <tracker>"
   banner. Its note opens "Name (Developer) -- ...", so Accept adds a code-less
   row with both. A page's first read is silent (it only remembers the
@@ -689,6 +691,14 @@ brochure check (8-minute cap, 420 s budget, `continue-on-error`).
   its addresses: remembered, named in the log, no notices. No notices for
   Titijaya (no tracker of its own) or for area trackers (the site does not
   show their notices).
+- **Her project or a new one** (`tracked_as()`): the link's words or address
+  are her name, or start or end with it where the rest is a place or a kind
+  of home -- Mah Sing writes SEO addresses (/old-klang-road-condo-m-aurora,
+  /penang-new-condo-m-zenni), Exsim adds the place (/the-queenswoodz-bukit-jalil),
+  /mmira is M Mira. A number or phase word in the rest makes it new ("M
+  Aurora 2", /allamanda-3-meridin-east), and a name of one short word
+  (Aurora) claims nothing. Filler words (Residensi, Residences, Suites, The)
+  are ignored: /hana-residences is Residensi Hana.
 - Writes only data/prelaunch_finds.csv (appends), its memory and its
   "firecrawl" line in data/prelaunch_runs.csv. Never projects.csv. The key
   (if any) is the `FIRECRAWL_API_KEY` secret, never printed. A refusal

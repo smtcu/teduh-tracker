@@ -66,12 +66,28 @@ REDESIGN = 6            # more new project pages than this on one site = new add
 MARK = "firecrawl"      # the probe-note word that sends a row here
 RUN_LABEL = "Developer sites via Firecrawl (every 2 days)"
 
-# A project page: an address with a project word and at least one part after it.
-PROJECT_PATH = re.compile(r"(?i)/(?:projects?|propert(?:y|ies)|developments?|our-developments?|residential|"
-                          r"portfolio|new-launch(?:es)?|upcoming|townships?)/[^/?#]+")
-NOT_PROJECT = re.compile(r"(?i)/(?:about(?:-us)?|contact(?:-us)?|careers?|news|media|press|blogs?|highlights|"
-                         r"investors?|privacy|terms|sustainability|csr|faq|login|signup|user|search|tags?|"
-                         r"category|awards?|events?|corporate|gallery|videos?|downloads?|wp-[a-z]+)(?:/|$)")
+# A project page: an address with a project word ("projects", "our-development",
+# "project-portfolio"...) and at least one part after it. The same words, ending
+# the address, make a project-list page worth reading (LISTING_MORE adds the
+# hyphenated ones the daily watch's LISTING_PATH does not follow: Maxim's
+# /project-portfolio/, Lagenda's /our-development/ -- found 21 Dec 2026).
+PROJECT_WORD = r"(?:projects?|propert(?:y|ies)|developments?|portfolio|residential|new-launch(?:es)?|upcoming|townships?)"
+PROJECT_PATH = re.compile(r"(?i)/(?:[a-z]+-)*" + PROJECT_WORD + r"(?:-[a-z]+)*/[^/?#]+")
+LISTING_MORE = re.compile(r"(?i)/(?:[a-z]+-)*" + PROJECT_WORD + r"(?:-[a-z]+)*/?$")
+# Not a project: a part of the address that is the company's own pages, or
+# words like these anywhere in it (UEM's /property/search-all,
+# /property/customer-care, /property/tresor-loyalty-programme and
+# /property/buyer-guide/... on 21 Dec 2026).
+NOT_PROJECT = re.compile(r"(?i)^(?:about(?:-us)?|contact(?:-us)?|careers?|news|media|press|blogs?|highlights|"
+                         r"investors?|investor-relations|privacy|terms|sustainability|csr|faqs?|login|signup|"
+                         r"user|tags?|awards?|events?|gallery|videos?|downloads?|calculator|promotions?)$|^wp-|"
+                         r"search|categor|customer|loyalty|programme|guide|policy|corporate")
+# A state or a filter as the last part is a list of projects, not one:
+# Lagenda's /our-development/perak/, UEM's /property/region/iskandar-puteri.
+STATES = {"johor", "kedah", "kelantan", "melaka", "malacca", "negeri-sembilan", "pahang", "perak", "perlis",
+          "penang", "pulau-pinang", "sabah", "sarawak", "selangor", "terengganu", "kuala-lumpur", "kl",
+          "putrajaya", "labuan", "wilayah-persekutuan"}
+FILTERS = {"region", "regions", "state", "states", "location", "locations", "category", "type", "types", "area"}
 FILE_END = re.compile(r"(?i)\.(?:pdf|jpe?g|png|gif|webp|svg|mp4|zip|docx?|xlsx?)$")
 LANG = {"bm", "ms", "my", "cn", "zh", "zh-hans", "zh-hant", "zh-cn", "zh-tw", "tc", "sc"}
 GENERIC = re.compile(r"(?i)^(?:learn|read|view|find out|see|discover|explore|know)(?:\s+(?:more|details?|now|project))?$"
@@ -184,13 +200,31 @@ def project_link(link, sites):
     u = urllib.parse.urlsplit(link)
     if W.site_of(link) not in sites or u.query:
         return False
-    segs = [s for s in u.path.split("/") if s]
-    if not segs or segs[0].lower() in LANG:
+    segs = [x.lower() for x in u.path.split("/") if x]
+    if not segs or segs[0] in LANG:
         return False                # /bm/, /cn/ copies of the same page
     path = "/" + "/".join(segs)
-    if NOT_PROJECT.search(path + "/") or FILE_END.search(path):
+    if any(NOT_PROJECT.search(x) for x in segs) or FILE_END.search(path):
+        return False
+    if segs[-1] in STATES or (len(segs) >= 2 and segs[-2] in FILTERS):
         return False
     return bool(PROJECT_PATH.search(path))
+
+
+def listings(links, sites):
+    """The daily watch's project-list pages, then hyphenated ones it does not
+    follow (/project-portfolio/, /our-development/), at most LISTING_MAX."""
+    out = list(W.listing_pages(links, sites))
+    for link, _ in links:
+        u = urllib.parse.urlsplit(link)
+        if W.site_of(link) not in sites or u.query or not LISTING_MORE.search(u.path):
+            continue
+        if any(NOT_PROJECT.search(x) for x in u.path.lower().split("/") if x):
+            continue
+        clean = urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, "", ""))
+        if clean.rstrip("/") not in {x.rstrip("/") for x in out}:
+            out.append(clean)
+    return out[:W.LISTING_MAX]
 
 
 def name_of(anchor, link):
@@ -226,17 +260,45 @@ def tracked_names(rows):
             k = name_key(v)
             if len(k) >= 3:
                 out.setdefault(k, n)
+                if " " in k and len(k) >= 6:
+                    out.setdefault(k.replace(" ", ""), n)    # Mah Sing's /projects/mmira/ is M Mira
     return out
 
 
+# What may sit beside her name in an address and still be the same project:
+# anything but a number or a phase word ("M Aurora 2", "Allamanda 3 Meridin East").
+NEW_PART = re.compile(r"\d|\b(?:ii|iii|iv|vi|vii|phase|fasa|tower|block|parcel|precint|precinct)\b")
+
+
 def tracked_as(anchor, link, names):
-    """Her project this link is the page of, or "": the link's words or its
-    address must BE one of her names, not merely contain one -- a new
-    "M Aurora 2" page contains "M Aurora" and is exactly what to report."""
+    """Her project this link is the page of, or "". The link's words or its
+    address must BE one of her names, or start or end with it where the rest
+    is a place or a kind of home -- Mah Sing's /old-klang-road-condo-m-aurora,
+    Exsim's /the-queenswoodz-bukit-jalil (21 Dec 2026). A rest with a number
+    or a phase word is a new project: "M Aurora 2" is exactly what to report.
+    A name used this way has two words or eight letters, so "Aurora" alone
+    never claims Mah Sing's M Aurora."""
     for t in (anchor, W.slug_words(link)):
         k = name_key(t)
+        if not k:
+            continue
         if k in names:
             return names[k]
+        if k.replace(" ", "") in names:
+            return names[k.replace(" ", "")]
+        for nk, n in names.items():
+            if " " not in nk and nk not in k.split():
+                continue                    # quick skip; also drops the space-free copies above
+            if " " not in nk and len(nk) < 8:
+                continue
+            if k.startswith(nk + " "):
+                rest = k[len(nk) + 1:]
+            elif k.endswith(" " + nk):
+                rest = k[:-len(nk) - 1]
+            else:
+                continue
+            if not NEW_PART.search(rest):
+                return n
     return ""
 
 
@@ -348,7 +410,7 @@ def main(argv=None):
         sites = {W.site_of(url), W.site_of(base)}
         front = W.links_of(html, base)
         pages = [(url, front, f"{dev} website (via Firecrawl)")]
-        for lp in W.listing_pages(front, sites):
+        for lp in listings(front, sites):
             if key_of(lp) in done:
                 continue
             done.add(key_of(lp))

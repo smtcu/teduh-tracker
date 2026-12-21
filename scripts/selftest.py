@@ -637,13 +637,29 @@ if WF and WPm:
        and not WF.project_link("https://dev.example/bm/projects/x", {"dev.example"})
        and not WF.project_link("https://dev.example/projects/", {"dev.example"})
        and not WF.project_link("https://dev.example/projects/brochure.pdf", {"dev.example"})
-       and not WF.project_link("https://other.example/projects/x", {"dev.example"}),
-       "Firecrawl: project pages are same-site, one level under a project word, not a file or a language copy")
-    _nm = WF.tracked_names([{"project": "M Aurora"}, {"project": "Residensi Hana"}, {"project": "KL Exchange (KLX)"}])
-    ck(WF.tracked_as("", "https://d.example/projects/hana-residences", _nm) == "Residensi Hana"
-       and WF.tracked_as("KLX", "https://d.example/projects/x1", _nm) == "KL Exchange (KLX)"
-       and WF.tracked_as("M Aurora 2", "https://d.example/projects/m-aurora-2", _nm) == "",
-       "Firecrawl: a page is hers only by its whole name -- 'M Aurora 2' is new, /hana-residences is Residensi Hana")
+       and not WF.project_link("https://other.example/projects/x", {"dev.example"})
+       and WF.project_link("https://dev.example/project-portfolio/residensi-max", {"dev.example"})
+       and not WF.project_link("https://dev.example/property/search-all", {"dev.example"})
+       and not WF.project_link("https://dev.example/property/tresor-loyalty-programme", {"dev.example"})
+       and not WF.project_link("https://dev.example/property/buyer-guide/greater-kuala-lumpur", {"dev.example"})
+       and not WF.project_link("https://dev.example/our-development/perak/", {"dev.example"})
+       and not WF.project_link("https://dev.example/property/region/iskandar-puteri", {"dev.example"}),
+       "Firecrawl: project pages are same-site, one level under a project word, not a file, a language copy, "
+       "a search, guide or loyalty page, a state or a region (UEM and Lagenda, 21 Dec 2026)")
+    ck(WF.listings([("https://dev.example/project-portfolio/", "Portfolio"), ("https://dev.example/projects/", "x")],
+                   {"dev.example"}) == ["https://dev.example/projects/", "https://dev.example/project-portfolio/"],
+       "Firecrawl: Maxim's /project-portfolio/ is followed as a project list")
+    _nm = WF.tracked_names([{"project": "M Aurora"}, {"project": "Residensi Hana"}, {"project": "KL Exchange (KLX)"},
+                            {"project": "The Queenswoodz"}, {"project": "Aurora"}, {"project": "M Mira"},
+                            {"project": "Allamanda @ Meridin East"}])
+    _ta = lambda path, a="": WF.tracked_as(a, "https://d.example/projects/" + path, _nm)
+    ck(_ta("hana-residences") == "Residensi Hana" and _ta("x1", "KLX") == "KL Exchange (KLX)"
+       and _ta("old-klang-road-condo-m-aurora") == "M Aurora" and _ta("the-queenswoodz-bukit-jalil") == "The Queenswoodz"
+       and _ta("mmira") == "M Mira" and _ta("allamanda-meridin-east-pasir-gudang") == "Allamanda @ Meridin East",
+       "Firecrawl: her project under an SEO address is hers (M Aurora, The Queenswoodz, M Mira as mmira)")
+    ck(_ta("m-aurora-2", "M Aurora 2") == "" and _ta("allamanda-3-meridin-east") == ""
+       and _ta("kepong-condo-aurora-sky") == "",
+       "Firecrawl: a number or phase word beside her name is a new project; a one-word short name claims nothing")
     _src = open(os.path.join(ROOT, "scripts", "watch_firecrawl.py"), encoding="utf-8").read()
     ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and "FIRECRAWL_API_KEY" in _src
        and not re.search(r"print\([^)]*\.key\b", _src),
