@@ -8,8 +8,9 @@ nothing here is committed and nothing in data/ is touched.
 
 1. Developer pages. The prelaunch_sources.csv developer rows the daily run
    skips (its own test: "blocked", "browser only", "laptop" or "untested" in
-   the probe note) plus Mah Sing and Titijaya, which GitHub has been refused
-   (403) since 9 and 21 Dec 2026 although they are marked ok. Each page is
+   the probe note; "firecrawl" too since 21 Dec 2026) plus Mah Sing and
+   Titijaya, which GitHub has been refused (403) since 9 and 21 Dec 2026 --
+   both marked "firecrawl" now, so EXTRA only matters on older notes. Each page is
    asked twice: the way the watch asks (watch_prelaunch.Fetcher, from
    GitHub) and through Firecrawl. A page counts as really read only when it
    names at least one of her projects for that developer -- a "Just a
@@ -35,10 +36,10 @@ from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watch_prelaunch as W   # noqa: E402 - the watch's own fetching, names and ticks
+from watch_firecrawl import Firecrawl, message   # noqa: E402 - the same client the every-2-days step uses
 
-API = "https://api.firecrawl.dev/v2/"
-SKIP_WORDS = ("blocked", "browser only", "laptop", "untested")   # the daily run's skip test
-EXTRA = ("Mah Sing", "Titijaya")        # marked ok, but refused from GitHub since Dec 2026
+SKIP_WORDS = W.SKIP_WORDS   # the daily run's skip test; "firecrawl" rows are skipped there too
+EXTRA = ("Mah Sing", "Titijaya")        # refused from GitHub since Dec 2026 (now marked "firecrawl")
 AREA_TRACKERS = ("seputeh", "status13", "johor", "ukay")
 SEARCH_ROWS = [("cpiland", "Selayang Mulia"), ("majesticgen", "Majestic PD Township*"),
                ("johor", "The Eclipse"), ("ukay", "Ukay Spring")]
@@ -47,70 +48,8 @@ CHECK_PAGE = re.compile(r"just a moment|attention required|access denied|verify 
                         r"request blocked|cloudflare ray id|403 forbidden", re.I)
 NAV_WORDS = re.compile(r"(?i)/(?:about|contact|career|news|media|investor|privacy|terms|"
                        r"sustainability|faq|login|search|tag|category|wp-)")
-PAUSE = 2.0             # seconds between Firecrawl requests
 BUDGET = 1080           # seconds; the workflow's hard limit is 25 minutes
 MYT = timezone(timedelta(hours=8))
-
-
-class Firecrawl:
-    def __init__(self, budget):
-        self.key = (os.environ.get("FIRECRAWL_API_KEY") or "").strip()
-        self.start, self.budget = time.time(), budget
-        self.calls, self.credits = 0, 0
-        self.stopped = ""       # why nothing more is asked, once Firecrawl refuses outright
-
-    def post(self, path, body, wait):
-        """(HTTP status or None, JSON answer, seconds). Waits out a 429 twice."""
-        if self.stopped:
-            return None, {"error": "not asked -- " + self.stopped}, 0
-        if time.time() - self.start > self.budget:
-            return None, {"error": "not asked -- the run's time budget was spent"}, 0
-        headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        if self.key:
-            headers["Authorization"] = "Bearer " + self.key
-        data = json.dumps(body).encode("utf-8")
-        for attempt in range(3):
-            time.sleep(PAUSE)
-            self.calls += 1
-            t0 = time.time()
-            req = urllib.request.Request(API + path, data=data, headers=headers, method="POST")
-            try:
-                with urllib.request.urlopen(req, timeout=wait) as r:
-                    return r.status, json.loads(r.read().decode("utf-8", "replace")), time.time() - t0
-            except urllib.error.HTTPError as e:
-                raw = e.read().decode("utf-8", "replace")
-                try:
-                    j = json.loads(raw)
-                except ValueError:
-                    j = {"error": raw[:300]}
-                if e.code == 429 and attempt < 2:
-                    try:
-                        pause = min(int(float(e.headers.get("Retry-After") or 30)), 90)
-                    except ValueError:
-                        pause = 30
-                    print(f"  Firecrawl 429 (rate limit) -- waiting {pause}s", flush=True)
-                    time.sleep(pause)
-                    continue
-                self.refused(e.code, j)
-                return e.code, j, time.time() - t0
-            except (urllib.error.URLError, OSError, ValueError) as e:
-                return None, {"error": f"{type(e).__name__} {getattr(e, 'reason', '')}".strip()}, time.time() - t0
-        return 429, {"error": "still rate-limited after two waits"}, 0
-
-    def refused(self, status, j):
-        """A refusal of us, not of one page, stops the run: no key accepted,
-        no credits, an address not allowed. A refusal of one website does not."""
-        msg = message(j)
-        if status in (401, 402) or (status == 403 and re.search(r"(?i)key|ip\b|address|credit|plan|country", msg)
-                                    and not re.search(r"(?i)website|domain|url", msg)):
-            self.stopped = f"Firecrawl answered {status}: {msg}"
-
-
-def message(j):
-    if not isinstance(j, dict):
-        return str(j)[:300]
-    parts = [str(j.get(k)) for k in ("error", "message", "code") if j.get(k)]
-    return " / ".join(parts)[:300] or json.dumps(j)[:300]
 
 
 KEEP_QUERY = {"id", "p", "fbid", "story_fbid", "v"}    # query keys that name a page, not a view of it

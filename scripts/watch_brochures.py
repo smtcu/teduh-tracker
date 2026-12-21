@@ -336,7 +336,7 @@ def main(argv=None):
         if s["kind"] != "developer":
             continue
         probe = (s.get("probe") or "").lower()
-        if any(w in probe for w in ("blocked", "browser only", "laptop", "untested")):
+        if any(w in probe for w in W.SKIP_WORDS):
             continue
         if args.only and args.only.lower() not in s["developer"].lower():
             continue

@@ -1,0 +1,41 @@
+name: Pre-launch via Firecrawl (test run)
+
+# Report only, asked for 21 Dec 2026 before the every-2-days step goes live:
+# scripts/watch_firecrawl.py reads the developer sites marked "firecrawl" in
+# prelaunch_sources.csv through Firecrawl and lists, on the run's Summary
+# page, what it would find on her no-code rows and every project page it
+# would remember on its first (silent) read. Nothing is committed and no data
+# file is written: read-only access, --report.
+#
+# Firecrawl is asked without a key (its keyless free tier) unless a
+# FIRECRAWL_API_KEY secret exists -- set by her in GitHub, never in this file.
+# About 10 credits a run. Runs when the script or this file changes on a
+# claude/ branch, or from the Actions tab.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/watch_firecrawl.py'
+      - '.github/workflows/firecrawl-watch-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Read the developer sites through Firecrawl (report only)
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: |
+          python scripts/watch_firecrawl.py --report report.md
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"

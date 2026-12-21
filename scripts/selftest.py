@@ -39,6 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "watch_prelaunch", "prelaunch_images", "watch_brochures",
+             "watch_firecrawl", "firecrawl_test",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
              "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
     try:
@@ -557,6 +558,96 @@ if os.path.exists(wb):
     src = open(wb, encoding="utf-8").read()
     ck("PROJECTS" in src and not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", src),
        "watch_brochures.py never writes projects.csv")
+
+# Skip words are a plain substring test, so a note that uses one in passing
+# keeps its row from being read. On 21 Dec 2026 four rows marked "ok -- read
+# from GitHub in the Firecrawl test" would have left the daily watch the day
+# "firecrawl" became a skip word; the stand-in run caught it before it went in.
+if WPm:
+    with open(os.path.join(ROOT, "prelaunch_sources.csv"), newline="", encoding="utf-8") as fh:
+        _src = list(csv.DictReader(fh))
+    _bad = [_r["url"] for _r in _src if (_r.get("probe") or "").strip().lower().startswith("ok")
+            and any(w in _r["probe"].lower() for w in WPm.SKIP_WORDS)]
+    ck(not _bad, "prelaunch_sources.csv: no 'ok' note uses a skip word" + (f" -- {', '.join(_bad)}" if _bad else ""))
+    _bad = [_r["url"] for _r in _src if "firecrawl" in (_r.get("probe") or "").lower() and _r["kind"] != "developer"]
+    ck(not _bad, "prelaunch_sources.csv: only developer rows go to Firecrawl" + (f" -- {', '.join(_bad)}" if _bad else ""))
+
+# Pre-launch via Firecrawl (21 Dec 2026), against a stand-in Firecrawl and
+# temporary files: the first read of a site is silent, a project page that
+# appears later is a "new in <tracker>" notice whose name Accept can read,
+# eight at once is a site changing its addresses (no notices), a link naming
+# a no-code row is a find on it, and the step waits two days between runs.
+WF = mods.get("watch_firecrawl")
+if WF and WPm:
+    import tempfile
+    import apply_prelaunch_resolutions as APR
+    _tmp = tempfile.mkdtemp()
+    _pages = {}
+    def _page(self, url):
+        self.credits += 1
+        return ("<html>" + " ".join(f'<a href="{h}">{t}</a>' for h, t in _pages.get(url, [])) + "</html>", url, "") \
+            if url in _pages else (None, url, "408: timed out")
+    _fake = {WPm.SOURCES: [{"kind": "developer", "url": "https://dev.example/", "developer": "Dev", "tracker": "devt",
+                            "probe": "firecrawl; blocked"},
+                           {"kind": "developer", "url": "https://ok.example/", "developer": "Ok", "tracker": "okt",
+                            "probe": "ok"}],
+             WPm.PROJECTS: [{"tracker": "devt", "project": "Dev Towers", "code": "900-1", "developer": "Dev",
+                             "total_units": "100"},
+                            {"tracker": "devt", "project": "Sapphire Hills", "code": "", "developer": "Dev",
+                             "total_units": "300"}]}
+    _saved = (WPm.read, WF.Firecrawl.page, WF.MEMORY, WPm.FINDS, WPm.RUNS, WPm.SEEN, WF.PAUSE)
+    WPm.read = lambda path: _fake.get(path, [])
+    WF.Firecrawl.page, WF.PAUSE = _page, 0
+    WF.MEMORY, WPm.FINDS, WPm.RUNS, WPm.SEEN = (os.path.join(_tmp, n) for n in ("m.json", "f.csv", "r.csv", "s.json"))
+    def _finds():
+        if not os.path.exists(WPm.FINDS):
+            return []
+        with open(WPm.FINDS, newline="", encoding="utf-8") as fh:
+            return list(csv.DictReader(fh, fieldnames=WPm.FIELDS))
+    try:
+        _pages["https://dev.example/"] = [("/projects/", "Projects"), ("/projects/dev-towers", "Dev Towers"),
+                                          ("/about-us", "About")]
+        _pages["https://dev.example/projects/"] = [("/projects/dev-towers", ""), ("/projects/old-park", "Old Park")]
+        WF.main(["--force"])
+        ck(_finds() == [], "Firecrawl: the first read of a site is silent")
+        _m = json.load(open(WF.MEMORY))
+        ck(set(_m["pages"]) == {"dev.example", "dev.example/projects"} and _m["credits"],
+           "Firecrawl: only 'firecrawl' rows are asked, front page and project list, credits counted")
+        _pages["https://dev.example/projects/"] += [("/projects/marina-bay?lang=zh", "x"), ("/projects/marina-bay", "Learn more"),
+                                                    ("/projects/sapphire-hills", "Sapphire Hills"), ("/news/award", "Award")]
+        WF.main(["--force"])
+        _f = _finds()
+        _new = [f for f in _f if not f["project"]]
+        _row = [f for f in _f if f["project"]]
+        ck(len(_new) == 1 and _new[0]["tracker"] == "devt" and _new[0]["url"].endswith("/projects/marina-bay")
+           and APR.name_from_note(_new[0]["note"])[:2] == ("Marina Bay", "Dev"),
+           "Firecrawl: a new project page is one notice, named 'Marina Bay (Dev)' for Accept")
+        ck(len(_row) == 1 and _row[0]["project"] == "Sapphire Hills" and _row[0]["by"] == "Developer",
+           "Firecrawl: a link naming a no-code row is a find on that row")
+        _pages["https://dev.example/projects/"] += [(f"/projects/p{i}-new", "") for i in range(WF.REDESIGN + 2)]
+        WF.main(["--force"])
+        ck(len(_finds()) == len(_f), "Firecrawl: a site changing all its addresses at once makes no notices")
+        _n = len(_finds())
+        _pages["https://dev.example/projects/"] += [("/projects/late-one", "Late One")]
+        WF.main([])
+        ck(len(_finds()) == _n, "Firecrawl: a second run the same day asks nothing")
+    finally:
+        WPm.read, WF.Firecrawl.page, WF.MEMORY, WPm.FINDS, WPm.RUNS, WPm.SEEN, WF.PAUSE = _saved
+    ck(WF.project_link("https://dev.example/property/region/kl/project/tenun", {"dev.example"})
+       and not WF.project_link("https://dev.example/bm/projects/x", {"dev.example"})
+       and not WF.project_link("https://dev.example/projects/", {"dev.example"})
+       and not WF.project_link("https://dev.example/projects/brochure.pdf", {"dev.example"})
+       and not WF.project_link("https://other.example/projects/x", {"dev.example"}),
+       "Firecrawl: project pages are same-site, one level under a project word, not a file or a language copy")
+    _nm = WF.tracked_names([{"project": "M Aurora"}, {"project": "Residensi Hana"}, {"project": "KL Exchange (KLX)"}])
+    ck(WF.tracked_as("", "https://d.example/projects/hana-residences", _nm) == "Residensi Hana"
+       and WF.tracked_as("KLX", "https://d.example/projects/x1", _nm) == "KL Exchange (KLX)"
+       and WF.tracked_as("M Aurora 2", "https://d.example/projects/m-aurora-2", _nm) == "",
+       "Firecrawl: a page is hers only by its whole name -- 'M Aurora 2' is new, /hana-residences is Residensi Hana")
+    _src = open(os.path.join(ROOT, "scripts", "watch_firecrawl.py"), encoding="utf-8").read()
+    ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and "FIRECRAWL_API_KEY" in _src
+       and not re.search(r"print\([^)]*\.key\b", _src),
+       "watch_firecrawl.py never writes projects.csv and never prints the key")
 
 # Her pre-launch answers: each file in data/prelaunch_resolved/ is named by
 # a find id and says accept or dismiss. A file whose find has gone (a note

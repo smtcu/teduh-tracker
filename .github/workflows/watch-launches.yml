@@ -57,7 +57,9 @@ jobs:
     runs-on: ubuntu-latest
     # 55 (developer watch) + 10 (pre-launch) + 8 (brochures) + 6 (pictures)
     # + build and commit. Raised from 60 on 6 Nov 2026 with the developer
-    # watch's limit, and to 90 on 21 Nov 2026 for the brochure check.
+    # watch's limit, and to 90 on 21 Nov 2026 for the brochure check. The
+    # Firecrawl step (8, every other day) was added 21 Dec 2026 without
+    # raising it: the whole job took 28-46 minutes in the week before.
     timeout-minutes: 90
     steps:
       # ref: main for the same reason as the refresh: a watch that waited
@@ -113,6 +115,24 @@ jobs:
         run: |
           pip install --quiet pypdf==6.19.0
           python scripts/watch_brochures.py
+
+      # Developer sites GitHub cannot read (21 Dec 2026, her call): the
+      # prelaunch_sources.csv rows marked "firecrawl" (Mah Sing, UEM Sunrise,
+      # Titijaya, Exsim, Armani, Lagenda, Maxim) are read through Firecrawl
+      # Cloud once every two days -- the script skips itself on the day in
+      # between -- inside Firecrawl's free tier: about 10 credits a run, and
+      # it stops at 800 in a month. Finds on no-code rows, and a project page
+      # that is new on a developer's own list, go to data/prelaunch_finds.csv
+      # (purple "Check: new in <tracker>"); its memory is
+      # data/prelaunch_firecrawl.json. Never projects.csv. Without a key
+      # unless the FIRECRAWL_API_KEY secret exists, which she sets herself.
+      - name: Pre-launch via Firecrawl (every 2 days)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        continue-on-error: true
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: python scripts/watch_firecrawl.py
 
       # One building picture per pre-launch card, from the project's official
       # pages, the developer's website or an established news site, linked
@@ -204,7 +224,7 @@ jobs:
             git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/dosm_income.json data/rail.json
             echo "any=yes" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json data/bnm_source.json data/dosm_source.json data/rail_source.json)" ]; then
+          if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/prelaunch_firecrawl.json data/teduh_watch_progress.json data/napic_source.json data/bnm_source.json data/dosm_source.json data/rail_source.json)" ]; then
             echo "mem=yes" >> "$GITHUB_OUTPUT"
           fi
 
@@ -224,7 +244,7 @@ jobs:
           # to its developer tracker automatically. The pre-launch watch never
           # writes it; its two files ride along when they changed.
           git add data/teduh_watch.csv projects.csv docs
-          git add data/prelaunch_finds.csv data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_images.csv data/prelaunch_brochures.json 2>/dev/null || true
+          git add data/prelaunch_finds.csv data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_images.csv data/prelaunch_brochures.json data/prelaunch_firecrawl.json 2>/dev/null || true
           # Where a cut-short developer walk resumes. Added when written, and
           # its deletion staged when a full walk clears it.
           git add -A data/teduh_watch_progress.json 2>/dev/null || true

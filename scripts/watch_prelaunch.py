@@ -40,7 +40,8 @@ request per source, a pause between each, nothing retried, and a time
 budget: a slow or broken source is skipped for the day and caught tomorrow.
 Social media, the Meta Ad Library and the sites that block GitHub stay on
 the laptop runs (prelaunch_sources.csv rows marked "blocked", "browser only",
-"laptop" or "untested" are skipped here).
+"laptop" or "untested" are skipped here). Rows marked "firecrawl" are read by
+scripts/watch_firecrawl.py every two days instead (21 Dec 2026).
 """
 import argparse, csv, html as htmlmod, json, os, re, sys, time
 import urllib.error, urllib.parse, urllib.request
@@ -92,6 +93,12 @@ STAGE_WORDS = [
     ("Register interest", ["register interest", "register your interest", "register now", "pre-register",
                            "daftar minat"]),
 ]
+# A prelaunch_sources.csv row whose probe note contains one of these is not
+# read from GitHub, by this watch or the brochure check. A plain
+# substring test, so a note must not use one of them in passing: "read by
+# hand on the laptop" keeps a row skipped. "firecrawl" rows are read by
+# watch_firecrawl.py instead.
+SKIP_WORDS = ("blocked", "browser only", "laptop", "untested", "firecrawl")
 TRACKING = re.compile(r"^(utm_|gclid$|gbraid$|wbraid$|gad_source$|gad_campaignid$|fbclid$|mc_eid$|igsh$)")
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug",
                                       "sep", "oct", "nov", "dec"], 1)}
@@ -600,7 +607,7 @@ def main():
         kind, url, probe = s["kind"], s["url"], (s.get("probe") or "").lower()
         if kind not in ("developer", "sitemap", "forum"):
             continue                                    # social links are for the laptop Run C
-        if any(w in probe for w in ("blocked", "browser only", "laptop", "untested")):
+        if any(w in probe for w in SKIP_WORDS):
             continue
         page = fetch.get(url, f"{kind} {s['developer']}")
         if page is None:

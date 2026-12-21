@@ -82,6 +82,8 @@ scripts/watch_brochures.py       APDL numbers on saved pages, project pages and 
 data/prelaunch_brochures.json    its memory: pages read when, PDFs opened (once), permit codes seen
 scripts/prelaunch_images.py      one building picture per pre-launch card -- see Pre-launch pictures
 scripts/firecrawl_test.py        Firecrawl test, report only, writes nothing -- see Firecrawl test
+scripts/watch_firecrawl.py       sites GitHub cannot read, via Firecrawl every 2 days -- see Pre-launch via Firecrawl
+data/prelaunch_firecrawl.json    its memory: last run, credits a month, pages and links already seen
 data/prelaunch_images.csv        every page it looked at, picture kept or why not
 data/prelaunch_images_removed/   her "Wrong picture? Remove" answers, one file per picture id
 scripts/napic.py                 NAPIC market data and her project matches -- see Market page
@@ -650,8 +652,51 @@ returned much noise: resale listings in the old Taman Selayang Mulia
 township, and 5-7 copies of one agent site's tag pages. "Majestic PD
 Township" got 0 results. The watch's resale words miss Malay "dijual".
 Same day, her call: those four probe notes were set to "ok -- read from
-GitHub in the Firecrawl test", so the daily watch and the brochure check read
-them now (a note must not contain a skip word, or the row stays skipped).
+GitHub in the test runs of 21 Dec 2026", so the daily watch and the brochure
+check read them now. (They first said "in the Firecrawl test", which became
+a skip word an hour later; the stand-in run caught it, and selftest.py now
+fails an "ok" note that contains any skip word.)
+
+**Pre-launch via Firecrawl, every 2 days** (built 21 Dec 2026, her calls:
+"Build it every 2 days", then "New-project notices").
+`scripts/watch_firecrawl.py` is a step in watch-launches.yml after the
+brochure check (8-minute cap, 420 s budget, `continue-on-error`).
+- **Which sites**: prelaunch_sources.csv developer rows whose probe note
+  contains `firecrawl` -- Mah Sing, Exsim, Titijaya, Armani (two rows), UEM
+  Sunrise, Lagenda, Maxim Global. "firecrawl" is in `SKIP_WORDS`
+  (watch_prelaunch.py, shared with the brochure check and the test), so
+  GitHub no longer tries them. To move a site, edit its note.
+- **When**: the script runs only when two days have passed since
+  `last_run` in data/prelaunch_firecrawl.json (`--force` overrides) and
+  stops asking at `MONTH_CAP` (800) credits in a month, under the keyless
+  tier's 1,000. One credit a page: each front page and up to three
+  project-list pages under it (`W.listing_pages`); a page already read in
+  the run is not asked again (Armani's front page lists its own
+  our-developments row).
+- **Finds on no-code rows**: the daily watch's own rule, ticks and Strong /
+  Possible, source "<developer> website (via Firecrawl)". Links the daily
+  watch already judged (prelaunch_seen.json) are not judged again.
+- **New-project notices**: a same-site link under a project word
+  (`PROJECT_PATH`: /project, /property, /development, /our-developments...),
+  no query or language copy, that was not on that page before and is not
+  one of her projects **by its whole name** (`tracked_as()`: "M Aurora 2"
+  is new; /hana-residences is Residensi Hana) becomes a finds line with no
+  project on the developer's tracker -- the purple "Check: new in <tracker>"
+  banner. Its note opens "Name (Developer) -- ...", so Accept adds a code-less
+  row with both. A page's first read is silent (it only remembers the
+  links), so nothing on the sites today is reported. More than `REDESIGN` (6)
+  new project pages on one site in one run is taken as the site changing
+  its addresses: remembered, named in the log, no notices. No notices for
+  Titijaya (no tracker of its own) or for area trackers (the site does not
+  show their notices).
+- Writes only data/prelaunch_finds.csv (appends), its memory and its
+  "firecrawl" line in data/prelaunch_runs.csv. Never projects.csv. The key
+  (if any) is the `FIRECRAWL_API_KEY` secret, never printed. A refusal
+  (401, 402, a 403 about the key or address) stops asking at once and is
+  logged; the run goes on.
+- `--report FILE` reads and lists, writes nothing:
+  `.github/workflows/firecrawl-watch-test.yml` runs it on a claude/ branch
+  push. selftest.py runs it against a stand-in Firecrawl in a temp folder.
 
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 
