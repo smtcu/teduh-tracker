@@ -649,6 +649,9 @@ news search is English only), agent pages, Facebook group posts. It also
 returned much noise: resale listings in the old Taman Selayang Mulia
 township, and 5-7 copies of one agent site's tag pages. "Majestic PD
 Township" got 0 results. The watch's resale words miss Malay "dijual".
+Same day, her call: those four probe notes were set to "ok -- read from
+GitHub in the Firecrawl test", so the daily watch and the brochure check read
+them now (a note must not contain a skip word, or the row stays skipped).
 
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 

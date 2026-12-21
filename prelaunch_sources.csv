@@ -25,7 +25,7 @@ developer,https://www.tslawland.com/en,TS Law,tslaw,ok -- was tslawland.com unti
 developer,https://sksgroup.com.my/property/,SKS Group,sks,ok
 developer,https://exsim.com.my/our-developments/,Exsim,exsim,browser only
 developer,https://setiaawan.com/residential/,Setia Awan,setiaawan,ok
-developer,https://sunwayproperty.com/,Sunway Property,,browser only -- was www.sunwayproperty.com until 20 Nov 2026 (it redirects)
+developer,https://sunwayproperty.com/,Sunway Property,,"ok -- read from GitHub in the Firecrawl test, 21 Dec 2026 (was marked as needing a browser); was www.sunwayproperty.com until 20 Nov 2026 (it redirects)"
 developer,https://oskproperty.com.my/,OSK Property,,ok -- was www.oskproperty.com.my until 20 Nov 2026 (it redirects)
 developer,https://titijaya.com.my/en/,Titijaya,,ok -- was www.titijaya.com.my until 20 Nov 2026 (it redirects)
 developer,https://armanigroup.com.my/our-developments/,Armani,armani,blocked -- laptop
@@ -34,9 +34,9 @@ developer,https://www.magnaprima.com.my/,Magna Prima (Hallson),armani,added 3 No
 developer,https://www.uemsunrise.com/,UEM Sunrise,uem,blocked -- laptop
 developer,https://lagendaproperties.com/,Lagenda,lagenda,blocked -- laptop
 developer,https://maximglobal.com.my/,Maxim Global,maxim,blocked -- laptop
-developer,https://majesticgen.com.my/,Majestic Gen,majesticgen,blocked -- laptop
-developer,https://www.shangheight.com/,Shang Height,status13,untested -- was shangheight.com.my (wrong address) until 29 Oct
-developer,https://www.cpiland.com/,CPI Land,cpiland,untested -- site found 29 Oct
+developer,https://majesticgen.com.my/,Majestic Gen,majesticgen,"ok -- read from GitHub in the Firecrawl test, 21 Dec 2026 (refused from GitHub 29 Oct, so read by hand until now)"
+developer,https://www.shangheight.com/,Shang Height,status13,"ok -- read from GitHub in the Firecrawl test, 21 Dec 2026; was shangheight.com.my (wrong address) until 29 Oct"
+developer,https://www.cpiland.com/,CPI Land,cpiland,"ok -- read from GitHub in the Firecrawl test, 21 Dec 2026; site found 29 Oct"
 sitemap,https://www.mahsing.com.my/sitemap.xml,Mah Sing,mahsing,ok
 sitemap,https://paramountproperty.my/sitemap_index.xml,Paramount Property,paramount,ok
 facebook,https://www.facebook.com/armanigroup,Armani,armani,laptop -- Run C; site footer 29 Oct
