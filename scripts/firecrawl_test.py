@@ -113,10 +113,30 @@ def message(j):
     return " / ".join(parts)[:300] or json.dumps(j)[:300]
 
 
+KEEP_QUERY = {"id", "p", "fbid", "story_fbid", "v"}    # query keys that name a page, not a view of it
+
+
 def norm(url):
-    """An address for known-or-new: no tracking codes, scheme, www or end slash."""
+    """An address for known-or-new: no scheme, www, end slash, or view options
+    (askhenry.site/project/ukay-spring?lang=ms is the saved page)."""
     u = urllib.parse.urlsplit(W.clean_url(url))
-    return (W.site_of(url) + u.path.rstrip("/") + ("?" + u.query if u.query else "")).lower()
+    q = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(u.query) if k in KEEP_QUERY])
+    return (W.site_of(url) + u.path.rstrip("/") + ("?" + q if q else "")).lower()
+
+
+def plain_words(s):
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", (s or "").lower())).strip()
+
+
+def headlines(finds):
+    """News finds are kept as Google News links, so an article the watch has
+    can only be matched by its headline: the note's text before '; dated'."""
+    return [plain_words(f.get("note", "").split("; dated")[0]) for f in finds if f.get("kind") == "news"]
+
+
+def known_news(title, heads):
+    t = plain_words(re.sub(r"\s+[-|]\s+[^-|]+$", "", title or ""))[:45].strip()
+    return len(t) >= 20 and any(t in h for h in heads)
 
 
 def her_rows(src, projects):
@@ -224,6 +244,8 @@ def pages_part(fc, projects, nocode_names, raw):
             if isinstance(meta.get("creditsUsed"), (int, float)) else "",
             f"cache {meta.get('cacheState')}" if meta.get("cacheState") else "",
             f"{secs:.0f}s" if secs else ""] if x)
+        if ok:
+            how += f", {len(own_links(links, sites, url))} same-site links"
         print(f"  Firecrawl: {fire} [{how}]", flush=True)
         out.append({"dev": dev, "url": url, "probe": s.get("probe", ""), "plain": plain,
                     "plain_names": plain_names, "fire": fire, "how": how, "ok": ok, "names": names,
@@ -238,6 +260,7 @@ def pages_part(fc, projects, nocode_names, raw):
 
 def search_part(fc, projects, known, finds, pages, raw):
     today = date.today()
+    heads = headlines(finds)
     places = W.read_places()
     out = []
     for tracker, project in SEARCH_ROWS:
@@ -268,8 +291,9 @@ def search_part(fc, projects, known, finds, pages, raw):
             url = r.get("url") or ""
             text = ((r.get("title") or "") + " " + (r.get("description") or "")).lower()
             t = W.ticks_for(row, text, {"date": None}, today, False, places)
+            seen = "known" if norm(url) in known else "known (news)" if known_news(r.get("title"), heads) else ""
             results.append({"url": url, "site": W.site_of(url), "title": r.get("title") or "",
-                            "known": norm(url) in known, "level": W.level(t),
+                            "known": seen, "level": W.level(t),
                             "ticks": W.tick_line(t).replace("Ticks: ", "")})
         has_now = sum(1 for f in finds if f["tracker"] == tracker and f["project"] == project)
         saved = sum(1 for p in pages if p["tracker"] == tracker and p["project"] == project)
@@ -315,7 +339,8 @@ def report(fc, page_out, search_out, started):
 
     L += ["", "## 2. Web search for four no-code rows", "",
           "The words the watch's news search uses, Malaysia only, no date limit, 10 results. "
-          "**Known** = the address is already in prelaunch_finds.csv or prelaunch_pages.csv. "
+          "**Known** = the address is already in prelaunch_finds.csv or prelaunch_pages.csv; "
+          "**known (news)** = the watch has a news find with that headline (it keeps news as Google News links). "
           "The verdict and ticks are the watch's own rules, from the title and summary only.", ""]
     for s in search_out:
         L.append(f"### {cell(s['row'], 80)}")
@@ -325,13 +350,14 @@ def report(fc, page_out, search_out, started):
         res = s["results"]
         new = [r for r in res if not r["known"]]
         lv = {k: sum(1 for r in new if r["level"] == k) for k in ("strong", "possible", "weak")}
-        L.append(f"Search: `{s['query']}` -- {len(res)} results: {len(res) - len(new)} already known, "
+        L.append(f"Search: `{s['query']}` -- {len(res)} results from {len({r['site'] for r in res})} sites: "
+                 f"{len(res) - len(new)} already known, "
                  f"{len(new)} new (of the new: {lv['strong']} Strong, {lv['possible']} Possible, {lv['weak']} Weak). "
                  f"The watch has {s['has_now']} finds and {s['saved']} saved pages for this row.")
         L += ["", "| # | Site | Title | Known? | Watch's verdict | Ticks |", "|---|---|---|---|---|---|"]
         for i, r in enumerate(res, 1):
             L.append(f"| {i} | {cell(r['site'], 35)} | [{cell(r['title'], 70)}]({r['url']}) | "
-                     f"{'known' if r['known'] else '**new**'} | {r['level'].title()} | {cell(r['ticks'], 120)} |")
+                     f"{r['known'] or '**new**'} | {r['level'].title()} | {cell(r['ticks'], 120)} |")
         L.append("")
     return "\n".join(L) + "\n"
 
