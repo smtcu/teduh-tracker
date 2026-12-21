@@ -9,7 +9,7 @@ name: Pre-launch via Firecrawl (test run)
 #
 # Firecrawl is asked without a key (its keyless free tier) unless a
 # FIRECRAWL_API_KEY secret exists -- set by her in GitHub, never in this file.
-# About 10 credits a run. Runs when the script or this file changes on a
+# About 15 credits a run. Runs when the script or this file changes on a
 # claude/ branch, or from the Actions tab.
 
 on:

@@ -583,7 +583,9 @@ if WF and WPm:
     import apply_prelaunch_resolutions as APR
     _tmp = tempfile.mkdtemp()
     _pages = {}
+    _asked = []
     def _page(self, url):
+        _asked.append(url)
         self.credits += 1
         return ("<html>" + " ".join(f'<a href="{h}">{t}</a>' for h, t in _pages.get(url, [])) + "</html>", url, "") \
             if url in _pages else (None, url, "408: timed out")
@@ -631,6 +633,27 @@ if WF and WPm:
         _pages["https://dev.example/projects/"] += [("/projects/late-one", "Late One")]
         WF.main([])
         ck(len(_finds()) == _n, "Firecrawl: a second run the same day asks nothing")
+        # Maxim's layout (21 Dec 2026): front page -> /project-portfolio/ ->
+        # /ongoing-projects/ and /completed-projects/; project pages at the top
+        # level with no project word. The completed list is never asked.
+        _fake[WPm.SOURCES] = [{"kind": "developer", "url": "https://flat.example/", "developer": "Flat",
+                               "tracker": "flatt", "probe": "firecrawl"}]
+        _fake[WPm.PROJECTS] = _fake[WPm.PROJECTS] + [{"tracker": "flatt", "project": "Residensi Max II", "code": "1-1",
+                                                      "developer": "Flat", "total_units": "10"}]
+        _pages["https://flat.example/"] = [("/project-portfolio/", "PROJECTS"), ("/contact-us/", "CONTACT")]
+        _pages["https://flat.example/project-portfolio/"] = [("/contact-us/", "CONTACT"), ("/ongoing-projects/", "Ongoing"),
+                                                             ("/completed-projects/", "Completed")]
+        _pages["https://flat.example/ongoing-projects/"] = [("/contact-us/", "CONTACT"), ("/residensi-max-ii/", "Residensi Max II")]
+        WF.main(["--force"])
+        _n = len(_finds())
+        _pages["https://flat.example/ongoing-projects/"].append(("/the-address-jb/", "The Address, Johor Bahru"))
+        del _asked[:]
+        WF.main(["--force"])
+        _new = _finds()[_n:]
+        ck(len(_new) == 1 and _new[0]["tracker"] == "flatt" and _new[0]["url"].endswith("/the-address-jb/")
+           and APR.name_from_note(_new[0]["note"])[:2] == ("The Address", "Flat")
+           and not any("completed" in u for u in _asked),
+           "Firecrawl: Maxim's flat project pages under Ongoing Projects; the completed list is never asked")
     finally:
         WPm.read, WF.Firecrawl.page, WF.MEMORY, WPm.FINDS, WPm.RUNS, WPm.SEEN, WF.PAUSE = _saved
     ck(WF.project_link("https://dev.example/property/region/kl/project/tenun", {"dev.example"})

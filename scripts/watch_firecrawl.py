@@ -35,9 +35,9 @@ their links:
    changing its addresses: remembered, named in the log, no notices.
 
 Every two days: skipped unless EVERY_DAYS have passed since "last_run" in
-data/prelaunch_firecrawl.json (--force runs anyway). One credit a page, at
-most ~32 a run; the month's count is kept there too and asking stops at
-MONTH_CAP, under the free 1,000. Firecrawl is asked without a key unless the
+data/prelaunch_firecrawl.json (--force runs anyway). One credit a page,
+about 15 a run (16 at most on the 21 Dec 2026 tests); the month's count is
+kept there too and asking stops at MONTH_CAP, under the free 1,000. Firecrawl is asked without a key unless the
 FIRECRAWL_API_KEY secret exists, which she sets herself; the key is never
 printed. A refusal, a timeout or a spent budget is logged and skipped: this
 never fails the run and never writes projects.csv. It writes only
@@ -196,7 +196,11 @@ def key_of(url):
     return (W.site_of(url) + u.path.rstrip("/") + ("?" + u.query if u.query else "")).lower()
 
 
-def project_link(link, sites):
+def project_link(link, sites, flat=False):
+    """A project's own page. With flat=True the project word is not needed:
+    for a link found on a project list but not on the front page, on a site
+    whose addresses carry no project word (Maxim's /residensi-max-ii/ and
+    /the-address-jb/ sit on /ongoing-projects/ only, 21 Dec 2026)."""
     u = urllib.parse.urlsplit(link)
     if W.site_of(link) not in sites or u.query:
         return False
@@ -210,6 +214,8 @@ def project_link(link, sites):
         return False
     if "page" in segs or segs[-1].isdigit():
         return False                # Exsim's /ongoing-project/page/2/
+    if flat:
+        return not (LISTING_MORE.search(path) or W.LISTING_PATH.search(path) or PAST.search(path))
     return bool(PROJECT_PATH.search(path))
 
 
@@ -444,8 +450,13 @@ def main(argv=None):
                 lists += [x for x in listings(sub_links, sites) if key_of(x) not in done and x not in lists]
 
         site_new, site_links, new_keys, others = [], [], set(), {}
+        # A site whose addresses carry no project word: its projects are the
+        # links on its project lists that the front page does not carry.
+        flat = len(pages) > 1 and not any(project_link(l, sites) for _, ls, _ in pages for l, _ in ls)
+        front_keys = {key_of(l) for l, _ in front}
         for page_url, links, via in pages:
             first_read = key_of(page_url) not in mem["pages"]
+            on_list = page_url != url
             if not report:
                 mem["pages"].setdefault(key_of(page_url), today.isoformat())
             for link, anchor in links:
@@ -453,7 +464,8 @@ def main(argv=None):
                     continue
                 url_c, k = W.clean_url(link), key_of(link)
                 text = ((anchor or W.slug_words(link)) + " " + W.slug_words(link)).lower()
-                is_project = project_link(link, sites)
+                is_project = project_link(link, sites) or (flat and on_list and k not in front_keys
+                                                           and project_link(link, sites, flat=True))
                 fresh = k not in mem["links"]
                 if not report:
                     mem["links"].setdefault(k, today.isoformat())

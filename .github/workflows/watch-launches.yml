@@ -120,7 +120,7 @@ jobs:
       # prelaunch_sources.csv rows marked "firecrawl" (Mah Sing, UEM Sunrise,
       # Titijaya, Exsim, Armani, Lagenda, Maxim) are read through Firecrawl
       # Cloud once every two days -- the script skips itself on the day in
-      # between -- inside Firecrawl's free tier: about 10 credits a run, and
+      # between -- inside Firecrawl's free tier: about 15 credits a run, and
       # it stops at 800 in a month. Finds on no-code rows, and a project page
       # that is new on a developer's own list, go to data/prelaunch_finds.csv
       # (purple "Check: new in <tracker>"); its memory is
