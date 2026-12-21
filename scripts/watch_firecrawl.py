@@ -208,18 +208,24 @@ def project_link(link, sites):
         return False
     if segs[-1] in STATES or (len(segs) >= 2 and segs[-2] in FILTERS):
         return False
+    if "page" in segs or segs[-1].isdigit():
+        return False                # Exsim's /ongoing-project/page/2/
     return bool(PROJECT_PATH.search(path))
+
+
+PAST = re.compile(r"(?i)complet|past|previous|sold-out")    # Exsim's /portcat/completed-project/: no launches there
 
 
 def listings(links, sites):
     """The daily watch's project-list pages, then hyphenated ones it does not
-    follow (/project-portfolio/, /our-development/), at most LISTING_MAX."""
-    out = list(W.listing_pages(links, sites))
+    follow (/project-portfolio/, /our-development/), at most LISTING_MAX. A
+    list of completed projects is not read: a credit a run for no launch."""
+    out = [u for u in W.listing_pages(links, sites) if not PAST.search(urllib.parse.urlsplit(u).path)]
     for link, _ in links:
         u = urllib.parse.urlsplit(link)
         if W.site_of(link) not in sites or u.query or not LISTING_MORE.search(u.path):
             continue
-        if any(NOT_PROJECT.search(x) for x in u.path.lower().split("/") if x):
+        if any(NOT_PROJECT.search(x) for x in u.path.lower().split("/") if x) or PAST.search(u.path):
             continue
         clean = urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, "", ""))
         if clean.rstrip("/") not in {x.rstrip("/") for x in out}:
@@ -251,17 +257,22 @@ def name_key(s):
 
 
 def tracked_names(rows):
-    """name_key -> her project name, for every projects.csv row: the whole
-    name, the name before "@", and a bracketed alias (KL Exchange (KLX))."""
+    """name_key -> (her project name, the trackers it is on), for every
+    projects.csv row: the whole name, the name before "@", and a bracketed
+    alias with and without its place (MENARA SURIA KENCANA (PHOENIZ SUITES @
+    KL CITY CENTRE) is also Phoeniz Suites)."""
     out = {}
+    def add(k, n, tracker):
+        if len(k) >= 3:
+            out.setdefault(k, (n, set()))[1].add(tracker)
     for p in rows:
-        n = p["project"]
-        for v in [n.replace("@", " "), W.simple(n)] + re.findall(r"\((.*?)\)", n):
+        n, tracker = p["project"], p.get("tracker", "")
+        for v in [n.replace("@", " "), W.simple(n)] + [x for a in re.findall(r"\((.*?)\)", n)
+                                                      for x in (a.replace("@", " "), W.simple(a))]:
             k = name_key(v)
-            if len(k) >= 3:
-                out.setdefault(k, n)
-                if " " in k and len(k) >= 6:
-                    out.setdefault(k.replace(" ", ""), n)    # Mah Sing's /projects/mmira/ is M Mira
+            add(k, n, tracker)
+            if " " in k and len(k) >= 6:
+                add(k.replace(" ", ""), n, tracker)    # Mah Sing's /projects/mmira/ is M Mira
     return out
 
 
@@ -270,26 +281,25 @@ def tracked_names(rows):
 NEW_PART = re.compile(r"\d|\b(?:ii|iii|iv|vi|vii|phase|fasa|tower|block|parcel|precint|precinct)\b")
 
 
-def tracked_as(anchor, link, names):
+def tracked_as(anchor, link, names, tracker=""):
     """Her project this link is the page of, or "". The link's words or its
     address must BE one of her names, or start or end with it where the rest
     is a place or a kind of home -- Mah Sing's /old-klang-road-condo-m-aurora,
-    Exsim's /the-queenswoodz-bukit-jalil (21 Dec 2026). A rest with a number
-    or a phase word is a new project: "M Aurora 2" is exactly what to report.
-    A name used this way has two words or eight letters, so "Aurora" alone
-    never claims Mah Sing's M Aurora."""
+    Exsim's /the-queenswoodz-bukit-jalil and /hanaz-suites-kl-city-centre
+    (21 Dec 2026). A rest with a number or a phase word is a new project:
+    "M Aurora 2" is exactly what to report. A one-word name counts this way
+    only on its own developer's site and from five letters: Exsim's Hanaz,
+    never Scientex's Jasmine on Mah Sing's /pasir-gudang-house-jasmine."""
     for t in (anchor, W.slug_words(link)):
         k = name_key(t)
         if not k:
             continue
-        if k in names:
-            return names[k]
-        if k.replace(" ", "") in names:
-            return names[k.replace(" ", "")]
-        for nk, n in names.items():
-            if " " not in nk and nk not in k.split():
-                continue                    # quick skip; also drops the space-free copies above
-            if " " not in nk and len(nk) < 8:
+        for whole in (k, k.replace(" ", "")):
+            if whole in names:
+                return names[whole][0]
+        words = k.split()
+        for nk, (n, trackers) in names.items():
+            if " " not in nk and (nk not in words or len(nk) < 5 or tracker not in trackers):
                 continue
             if k.startswith(nk + " "):
                 rest = k[len(nk) + 1:]
@@ -410,7 +420,10 @@ def main(argv=None):
         sites = {W.site_of(url), W.site_of(base)}
         front = W.links_of(html, base)
         pages = [(url, front, f"{dev} website (via Firecrawl)")]
-        for lp in listings(front, sites):
+        # A developer with no tracker of its own (Titijaya) gets no notices, so
+        # only the daily watch's own lists are read for it: fewer credits.
+        lists = listings(front, sites) if tracker in dev_trackers else W.listing_pages(front, sites)
+        for lp in lists:
             if key_of(lp) in done:
                 continue
             done.add(key_of(lp))
@@ -423,7 +436,7 @@ def main(argv=None):
             pages.append((lp, W.links_of(sub, sub_base),
                           f"{dev} website {urllib.parse.urlsplit(lp).path} (via Firecrawl)"))
 
-        site_new, site_links, new_keys = [], [], set()
+        site_new, site_links, new_keys, others = [], [], set(), {}
         for page_url, links, via in pages:
             first_read = key_of(page_url) not in mem["pages"]
             if not report:
@@ -437,7 +450,9 @@ def main(argv=None):
                 fresh = k not in mem["links"]
                 if not report:
                     mem["links"].setdefault(k, today.isoformat())
-                mine = tracked_as(anchor, link, names) if is_project else ""
+                mine = tracked_as(anchor, link, names, tracker) if is_project else ""
+                if not is_project and report:
+                    others.setdefault(k, (url_c, anchor))     # shown when a site has no project pages
                 if is_project and k not in {x["key"] for x in site_links}:
                     site_links.append({"key": k, "url": url_c, "anchor": anchor, "mine": mine})
                 if not fresh or k in watch_keys or url_c in known_urls or k in known_keys or url_c in taken:
@@ -492,7 +507,7 @@ def main(argv=None):
                                  f"project list, read through Firecrawl",
                                  urllib.parse.urlsplit(link).path] if x)})
         log.append({"dev": dev, "url": url, "tracker": tracker, "pages": [p[0] for p in pages],
-                    "links": site_links, "error": ""})
+                    "links": site_links, "others": list(others.values()), "error": ""})
 
     found = sum(1 for r in new_rows if r["project"])
     notices = len(new_rows) - found
@@ -562,6 +577,11 @@ def write_report(path, fc, log, new_rows, problems, dev_trackers, mem):
                          f"{cell(x['mine'], 60) or '**not on your trackers**'} |")
             if len(b["links"]) > 40:
                 L.append(f"| ... and {len(b['links']) - 40} more | | |")
+        elif b.get("others"):
+            # No project pages: what its links look like, so the project-page rule can be fitted to it.
+            L += ["", f"No address here looks like a project page. Its other links ({len(b['others'])}):", ""]
+            L += [f"- {cell(urllib.parse.urlsplit(u).path, 80)} {('-- ' + cell(a, 40)) if a else ''}"
+                  for u, a in b["others"][:60]]
         L.append("")
     if problems:
         L += ["## Problems", ""] + [f"- {cell(p, 220)}" for p in problems] + [""]

@@ -649,17 +649,29 @@ if WF and WPm:
     ck(WF.listings([("https://dev.example/project-portfolio/", "Portfolio"), ("https://dev.example/projects/", "x")],
                    {"dev.example"}) == ["https://dev.example/projects/", "https://dev.example/project-portfolio/"],
        "Firecrawl: Maxim's /project-portfolio/ is followed as a project list")
-    _nm = WF.tracked_names([{"project": "M Aurora"}, {"project": "Residensi Hana"}, {"project": "KL Exchange (KLX)"},
-                            {"project": "The Queenswoodz"}, {"project": "Aurora"}, {"project": "M Mira"},
-                            {"project": "Allamanda @ Meridin East"}])
-    _ta = lambda path, a="": WF.tracked_as(a, "https://d.example/projects/" + path, _nm)
-    ck(_ta("hana-residences") == "Residensi Hana" and _ta("x1", "KLX") == "KL Exchange (KLX)"
-       and _ta("old-klang-road-condo-m-aurora") == "M Aurora" and _ta("the-queenswoodz-bukit-jalil") == "The Queenswoodz"
-       and _ta("mmira") == "M Mira" and _ta("allamanda-meridin-east-pasir-gudang") == "Allamanda @ Meridin East",
-       "Firecrawl: her project under an SEO address is hers (M Aurora, The Queenswoodz, M Mira as mmira)")
-    ck(_ta("m-aurora-2", "M Aurora 2") == "" and _ta("allamanda-3-meridin-east") == ""
-       and _ta("kepong-condo-aurora-sky") == "",
-       "Firecrawl: a number or phase word beside her name is a new project; a one-word short name claims nothing")
+    _nm = WF.tracked_names([{"project": "M Aurora", "tracker": "mahsing"}, {"project": "Residensi Hana", "tracker": "x"},
+                            {"project": "KL Exchange (KLX)", "tracker": "tslaw"},
+                            {"project": "The Queenswoodz", "tracker": "exsim"}, {"project": "Hanaz Suites", "tracker": "exsim"},
+                            {"project": "MENARA SURIA KENCANA (PHOENIZ SUITES @ KL CITY CENTRE)", "tracker": "exsim"},
+                            {"project": "Jasmine", "tracker": "scientex"}, {"project": "M Mira", "tracker": "mahsing"},
+                            {"project": "Allamanda @ Meridin East", "tracker": "mahsing"}])
+    _ta = lambda path, tk, a="": WF.tracked_as(a, "https://d.example/projects/" + path, _nm, tk)
+    ck(_ta("hana-residences", "x") == "Residensi Hana" and _ta("x1", "tslaw", "KLX") == "KL Exchange (KLX)"
+       and _ta("old-klang-road-condo-m-aurora", "mahsing") == "M Aurora"
+       and _ta("the-queenswoodz-bukit-jalil", "exsim") == "The Queenswoodz"
+       and _ta("hanaz-suites-kl-city-centre", "exsim") == "Hanaz Suites"
+       and _ta("phoeniz-suites-city-centre", "exsim").startswith("MENARA SURIA")
+       and _ta("mmira", "mahsing") == "M Mira"
+       and _ta("allamanda-meridin-east-pasir-gudang", "mahsing") == "Allamanda @ Meridin East",
+       "Firecrawl: her project under an SEO address is hers (M Aurora, Queenswoodz, Hanaz, Phoeniz, mmira)")
+    ck(_ta("m-aurora-2", "mahsing", "M Aurora 2") == "" and _ta("allamanda-3-meridin-east", "mahsing") == ""
+       and _ta("pasir-gudang-house-jasmine", "mahsing") == "" and _ta("hanaz-heights", "mahsing") == "",
+       "Firecrawl: a number or phase word makes it new; a one-word name claims pages only on its own developer's site")
+    ck(not WF.project_link("https://exsim.com.my/portcat/ongoing-project/page/2/", {"exsim.com.my"})
+       and WF.listings([("https://exsim.com.my/portcat/completed-project/", "x"),
+                        ("https://exsim.com.my/portcat/ongoing-project/", "y")], {"exsim.com.my"})
+       == ["https://exsim.com.my/portcat/ongoing-project/"],
+       "Firecrawl: Exsim's page/2 is no project, and its completed-projects list is not read")
     _src = open(os.path.join(ROOT, "scripts", "watch_firecrawl.py"), encoding="utf-8").read()
     ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and "FIRECRAWL_API_KEY" in _src
        and not re.search(r"print\([^)]*\.key\b", _src),
