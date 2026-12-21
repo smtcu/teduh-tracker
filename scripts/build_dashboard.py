@@ -336,7 +336,13 @@ def prelaunch(projects):
         if not (f.get("project") or "").strip():
             tk = (f.get("tracker") or "").strip()
             if tk and tk not in AREA_TRACKERS:
-                new_in_area.append(find_of(f))
+                fo = find_of(f)
+                # Whether Accept can take a project name from the note -- its
+                # own rule, so the banner never shows a name Accept would not
+                # add. "Posted 17 Nov: 'Aderyn 1 & 2 are sold out ..." showed
+                # a sentence as the name (21 Dec 2026); Accept found none.
+                fo["named"] = bool(PR.name_from_note(f.get("note") or "")[0])
+                new_in_area.append(fo)
             continue
         r = owner.get(key(f.get("tracker"), f.get("project")))
         if r is not None:
@@ -1689,6 +1695,10 @@ table.pct tr.live td.l{color:var(--orange)}
   --gold:#C19044; --gold-ink:#86601D; --goldsoft:#F7EFDF;
   --orange:#E8622C; --today-ink:#B0441A; --today-bg:#FDF1EB;
   --blue:#2A78D6; --track:#D3E3F7;
+  /* Small text in blue or orange: --blue and --orange give 4.06:1 and 3.11:1
+     on the light greys, under the 4.5:1 small text needs (21 Dec 2026).
+     Text only; charts, bars and borders keep --blue and --orange. */
+  --blue-ink:#256BBF; --orange-ink:#BB4414;
   --check:#7A4FD0; --checkbg:#F1ECFB;
   --hl:rgba(42,120,214,.09); --pinbg:#F7EFDF;
   --newbg:rgba(232,98,44,.11);
@@ -1704,6 +1714,7 @@ html[data-theme="dark"]{
   --gold:#D6A75C; --gold-ink:#E6C084; --goldsoft:#2D2A1F;
   --orange:#F07A45; --today-ink:#F6A27C; --today-bg:#2F221D;
   --blue:#5B9CEA; --track:#22405E;
+  --blue-ink:var(--blue); --orange-ink:var(--orange);
   --check:#A98CEF; --checkbg:#272038;
   --hl:rgba(91,156,234,.16); --pinbg:#2D2A1F;
   --newbg:rgba(240,122,69,.2);
@@ -2028,6 +2039,57 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
   #mpwrap:not(.pnl) .mptag{bottom:40px}
 }
 @media print{.secnav{display:none}}
+
+/* ---- Phone, iPad and touch fixes, 21 Dec 2026 (measured on the live site) ---- */
+.wnrow.seen .wnlink{color:var(--blue-ink)}
+.ins th.best{color:var(--blue-ink)}
+.ext{color:var(--orange-ink)}
+.plnoname{color:var(--muted);font-weight:600}
+/* iPad widths: four frozen columns (414px) plus Remarks pinned on the right
+   (230px) left -5px for the figures at 768px and 47px at 820px. Up to 1100px
+   each remark goes on a line under its project, as on a phone, and the page
+   starts compact (Code and Developer hidden). Wider screens are unchanged. */
+@media (min-width:641px) and (max-width:1100px){
+  .rem{display:none}
+  tr.noterow{display:table-row}
+  tr.noterow td{background:var(--sunk);border-right:0;padding:0}
+  tr.noterow .notebox{position:sticky;left:0;box-sizing:border-box;width:var(--boxw,calc(100vw - 140px));
+    white-space:normal;line-height:1.38;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:7px 12px}
+  tr.noterow .notebox b{font-weight:750;color:var(--muted);letter-spacing:.04em;font-size:10.5px}
+  tr.pinnedNote td{position:sticky;z-index:3}
+}
+/* Phones: the table's first row began 783px down an 812px screen. The intro
+   and the blue Seen lines fold behind "About this table · N seen"; the purple
+   Check and orange Auto banners stay open, since they need her. */
+.aboutbtn{display:none}
+@media (max-width:640px){
+  #sec-table:not(.aboutopen) #tblnote,#sec-table:not(.aboutopen) .wnrow.seen{display:none}
+  .aboutbtn{display:flex;align-items:center;gap:8px;width:100%;margin:2px 0 10px;min-height:40px;padding:0 12px;
+    border:1.5px solid var(--rule);border-radius:10px;background:var(--surface);font:inherit;font-size:14px;
+    font-weight:650;color:var(--ink-2);text-align:left;cursor:pointer}
+  .aboutn{color:var(--blue-ink);font-weight:750;white-space:nowrap}
+  .aboutcar{margin-left:auto;transition:transform .15s}
+  #sec-table.aboutopen .aboutcar{transform:rotate(180deg)}
+}
+/* Touch screens (phone, iPad): bigger places to tap, the layout barely moves.
+   At 768px the project name was 18px tall with the RM tag (20px) right under
+   it, heading sort buttons 16px, "Pre-launch ›" and "See more" 20px, Market's
+   "to confirm" link 15px, map buttons 25-31px. A heading's whole cell sorts. */
+@media (pointer:coarse){
+  .anlink{position:relative}
+  .anlink::after{content:"";position:absolute;left:-4px;right:-4px;top:-5px;bottom:-5px}
+  .prtag{position:relative;padding:3px 10px;line-height:18px;margin:4px 0 0 8px;vertical-align:middle}
+  .prtag::after{content:"";position:absolute;inset:-4px}
+  .thb::after{content:"";position:absolute;inset:0}
+  .wnlink{display:inline-block;padding:7px 6px;margin:-7px -2px}
+  #sec-market .mkjump{display:inline-block;padding:10px 0}
+  /* #sec-...: Leaflet's own stylesheet loads after this one and would win a tie */
+  #sec-map .leaflet-touch .leaflet-bar a,#sec-market .leaflet-touch .leaflet-bar a{width:40px;height:40px;line-height:40px;font-size:20px}
+  #sec-map .mpreg button,#sec-map .mptool{min-height:36px}
+  /* Safari zooms the whole page when a box under 16px gets focus: the
+     tracker picker, Sort, Suggest, Analysis's menus, Market and Map search. */
+  input,select,textarea{font-size:16px!important}
+}
 </style>
 </head>
 <body>
@@ -2064,6 +2126,7 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
 <div id="mainview">
 <div class="card" id="sec-table">
   <h2>Weekly tracker</h2>
+  <button type="button" class="aboutbtn" id="aboutbtn" aria-expanded="false" aria-controls="tblnote">About this table<span class="aboutn"></span><span class="aboutcar" aria-hidden="true">▾</span></button>
   <p class="note" id="tblnote"></p>
   <div class="watchnote" id="watchnote" hidden></div>
   <div class="tbar">
@@ -2979,14 +3042,15 @@ function table() {
     const row = el('div', 'wnrow seen');
     row.appendChild(el('b', '', 'Seen: '));
     row.appendChild(document.createTextNode(r.name + ' (no TEDUH code yet) — ' + plSummary(r) + ' '));
-    const a = el('button', 'wnlink', 'Pre-launch ›');
-    a.style.color = 'var(--blue)';
+    const a = el('button', 'wnlink', 'Pre-launch ›');   // blue: .wnrow.seen .wnlink
     // Straight to this project's row, outlined, not just the top of the list.
     a.onclick = () => { route('prelaunch'); plFilter = 'all'; plFocus = r.name; render(); };
     row.appendChild(a);
     wn.appendChild(row);
   });
   wn.hidden = !finds.length && !seen.length;
+  /* Phones fold the intro and the Seen lines behind this button (CSS). */
+  $('#aboutbtn .aboutn').textContent = seen.length ? ' · ' + seen.length + ' seen' : '';
 
   const tb = el('table');
   const r1 = el('tr'), r2 = el('tr');
@@ -3126,20 +3190,40 @@ function table() {
   tb.appendChild(bd); host.appendChild(tb);
   host.classList.toggle('compact', compact);
   cards(weeks, live);
-  requestAnimationFrame(fixHead);
+  requestAnimationFrame(() => fixHead(true));
 }
 
 /* The header is two rows of variable height (and the table can be zoomed on
    phones), so measure it rather than guess. Row 2 sticks under row 1 and the
    pinned row under both. Floored, so the rows overlap by a hair instead of
-   leaving a slit that scrolling rows show through. */
-function fixHead() {
-  const tb = $('#table table'); if (!tb) return;
-  const r1 = tb.querySelector('thead tr'), head = tb.querySelector('thead');
+   leaving a slit that scrolling rows show through.
+   The table scrolls in its own box, so its headings stick to the top of that
+   box, not of the screen: once the page itself scrolled, the sticky menu bar
+   (#secnav) covered them -- 42 of their 75px on an iPad, all of them on a
+   phone (21 Dec 2026). `off` is how far the box has gone under the bar; the
+   headings and the pinned rows move down by that much. Each cell's own `top`
+   is written, and only when `off` changes (the page's scroll calls this): one
+   shared CSS value would restyle the whole table on every scroll.
+   fixHead(true) re-measures; render, zoom and resize pass it. */
+let headOff = -1, headTb = null;
+function fixHead(force) {
+  const host = $('#table'), tb = host.querySelector('table'); if (!tb) return;
+  const head = tb.tHead, r1 = head && head.rows[0];
   if (!r1 || !r1.getBoundingClientRect().height) return;   // hidden (Cards view)
   const z = parseFloat(getComputedStyle(tb).zoom) || 1;
-  tb.style.setProperty('--r1h', Math.floor(r1.getBoundingClientRect().height / z) + 'px');
-  const top = Math.floor(head.getBoundingClientRect().height / z);
+  const nav = $('#secnav'), box = host.getBoundingClientRect();
+  const navB = nav && !nav.hidden ? nav.getBoundingClientRect().bottom : 0;
+  const headH = head.getBoundingClientRect().height;
+  const off = Math.round(Math.min(Math.max(0, navB - box.top), Math.max(0, box.height - headH - 40)) / z);
+  if (force !== true && off === headOff && tb === headTb) return;
+  headOff = off; headTb = tb;
+  const r1h = Math.floor(r1.getBoundingClientRect().height / z);
+  tb.style.setProperty('--r1h', r1h + 'px');
+  // iPad widths put each remark on a line of its own, as wide as the box.
+  tb.style.setProperty('--boxw', Math.floor(host.clientWidth / z) + 'px');
+  for (const th of r1.cells) th.style.top = off + 'px';
+  for (let i = 1; i < head.rows.length; i++) for (const th of head.rows[i].cells) th.style.top = (off + r1h) + 'px';
+  const top = off + Math.floor(headH / z);
   tb.querySelectorAll('tr.pinned td').forEach(td => { td.style.top = top + 'px'; });
   tb.querySelectorAll('tr.pinned').forEach(tr => {
     const nr = tr.nextElementSibling;
@@ -3243,20 +3327,31 @@ function applyView() {
   $('#zseg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.z === tzoom)));
   $('#table').style.setProperty('--z', tzoom);
   try { localStorage.setItem('teduh.pview2', pview); localStorage.setItem('teduh.tzoom', tzoom); } catch (e) {}
-  requestAnimationFrame(fixHead);
+  requestAnimationFrame(() => fixHead(true));
 }
 $('#vseg').onclick = e => { const v = e.target.dataset && e.target.dataset.v; if (v) { pview = v; applyView(); } };
 $('#zseg').onclick = e => { const z = e.target.dataset && e.target.dataset.z; if (z) { tzoom = +z; applyView(); } };
 applyView();
-addEventListener('resize', () => requestAnimationFrame(fixHead));
+addEventListener('resize', () => requestAnimationFrame(() => fixHead(true)));
+let headRaf = 0;
+addEventListener('scroll', () => { if (!headRaf) headRaf = requestAnimationFrame(() => { headRaf = 0; fixHead(); }); }, { passive: true });
 
-/* Narrow screens start compact so the newest week's numbers are visible without scrolling. */
-let compact = innerWidth < 640;
+/* Narrow screens start compact so the newest week's numbers are visible
+   without scrolling. iPads too, up to 1100px wide (21 Dec 2026): with the
+   remarks moved under each row, Code and Developer (227px) took the room
+   instead and the figures still began off screen at 768 and 820px. */
+let compact = innerWidth <= 1100;
 $('#cols').textContent = compact ? 'Show all columns' : 'Compact columns';
 $('#cols').onclick = () => {
   compact = !compact;
   $('#cols').textContent = compact ? 'Show all columns' : 'Compact columns';
   $('#table').classList.toggle('compact', compact);
+  requestAnimationFrame(() => fixHead(true));
+};
+$('#aboutbtn').onclick = () => {
+  const open = $('#sec-table').classList.toggle('aboutopen');
+  $('#aboutbtn').setAttribute('aria-expanded', String(open));
+  requestAnimationFrame(() => fixHead(true));
 };
 
 /* ---------- project picker (chips on desktop, dropdown on phones) ---------- */
@@ -4062,9 +4157,16 @@ function prelaunchView() {
     row.appendChild(el('b', '', 'Check: '));
     /* One short line -- the project and developer in bold -- and the rest
        behind "See more" (her call, 3 Nov 2026: the whole note was too long). */
-    const h = plHead(f.note);
-    row.appendChild(document.createTextNode('new in ' + area + (h.name ? ' — ' : '')));
+    /* f.named is Accept's own name rule (build_dashboard.py, from
+       apply_prelaunch_resolutions.name_from_note). When it finds no name the
+       banner says so, and Accept asks for one, rather than showing a
+       sentence as the project. */
+    const h = f.named === false
+      ? { name: '', dev: '', facts: (f.note || '').split(';').map(x => x.trim()).filter(Boolean) }
+      : plHead(f.note);
+    row.appendChild(document.createTextNode('new in ' + area + ' — '));
     if (h.name) row.appendChild(el('b', 'plnm', h.name));
+    else row.appendChild(el('span', 'plnoname', 'no project name in the source yet'));
     if (h.dev) { row.appendChild(document.createTextNode(' (')); row.appendChild(el('b', 'plnm', h.dev)); row.appendChild(document.createTextNode(')')); }
     const more = el('div', 'plnewmore'); more.hidden = true;
     if (h.facts.length) {
@@ -4079,7 +4181,8 @@ function prelaunchView() {
       if (f.url) ln.appendChild(plLink(f.url, f.source || 'source'));
       more.appendChild(ln);
     }
-    const res = plResolve(f, [['Add to the ' + area + ' tracker', 'accept'], ['Not new / not relevant — dismiss', 'dismiss']]);
+    const res = plResolve(f, [['Add to the ' + area + ' tracker' + (h.name ? '' : ' (type its name after “accept”)'), 'accept'],
+                              ['Not new / not relevant — dismiss', 'dismiss']]);
     if (more.childNodes.length) {
       const btn = el('button', 'wnlink', 'See more');
       btn.onclick = e => { e.stopPropagation(); more.hidden = !more.hidden; btn.textContent = more.hidden ? 'See more' : 'See less'; };

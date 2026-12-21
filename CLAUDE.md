@@ -60,7 +60,7 @@ worker.js / wrangler.toml        Cloudflare sign-in gate for the website (unrela
                                  to cloudflare-worker/ above — different Worker)
 scripts/scrape_teduh.py          the scraper — writes all the data files
 scripts/unit_types.py            unit-number parsing, classification, block notes
-scripts/build_dashboard.py       builds docs/index.html (self-contained, ~47KB)
+scripts/build_dashboard.py       builds docs/index.html (self-contained, ~4.9 MB)
 scripts/build_trackers.py        builds the three weekly .xlsx trackers
 scripts/build_daily_xlsx.py      builds the daily workbook
 scripts/build_pdf.py             weekly and daily PDF reports (landscape A4)
@@ -1061,6 +1061,34 @@ multiples use `minmax(0,1fr)` columns: plain `1fr` let nowrap titles push the
 whole page wider than the phone. Pre-launch shows the first 3 purple Check
 banners and folds the rest behind "Show N more to check". `docs/mobile-draft.html`
 is the static draft these came from; it is not rebuilt by the daily run.
+
+**Phone, iPad and touch fixes, 21 Dec 2026** (found on the live site, shown to
+her in a device draft first; the CSS block is at the end of the page's styles,
+selftest checks each):
+
+- **iPad widths (641-1100px)** take the phone's remark line under each row
+  instead of Remarks pinned on the right, and start in Compact columns
+  (`compact = innerWidth <= 1100`). Four frozen columns plus Remarks left -5px
+  for the figures at 768px and 47px at 820px. Wider screens are unchanged.
+- **Headings stay under the menu bar.** The table scrolls in its own box, so
+  its sticky headings only stuck inside it and `#secnav` covered them once the
+  page scrolled. `fixHead()` now also runs on page scroll, works out how far
+  the box is under the bar and moves each heading (and the pinned rows) down
+  by that much, writing only when the figure changes. `fixHead(true)`
+  re-measures (render, zoom, resize, Compact, About).
+- **Phones fold** the table's intro and the blue Seen lines behind "About this
+  table · N seen" (`#aboutbtn`); the first row had started 783px down an 812px
+  screen. Check and Auto banners stay open.
+- **Touch screens** (`@media (pointer:coarse)`): bigger tap areas (a
+  heading's whole cell sorts, name, RM tag, Seen and See more links, map
+  buttons), and every box at 16px so Safari does not zoom on focus.
+- **Small blue / orange text** uses `--blue-ink` / `--orange-ink` (#256BBF /
+  #BB4414 light; dark mode keeps --blue / --orange, which pass). Chart colours
+  are untouched.
+- **Pre-launch Check banners** name a project only when Accept's own rule
+  (`name_from_note`) finds one -- build_dashboard.py marks each new-in-area
+  find `named`. Otherwise "no project name in the source yet", and the accept
+  link says to type the name.
 
 ## Practical constraints
 
