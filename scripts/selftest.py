@@ -1136,8 +1136,11 @@ if BD:
     ck("addEventListener('scroll', () => { if (!headRaf)" in T and "fixHead();" in T
        and "navB - box.top" in T and "requestAnimationFrame(fixHead)" not in T,
        "the table headings follow the menu bar on scroll (fixHead), and render / resize re-measure (fixHead(true))")
-    ck("@media (min-width:641px) and (max-width:1100px)" in T and "let compact = innerWidth <= 1100;" in T,
-       "iPad widths: remarks under each row and compact columns, up to 1100px")
+    ck("@media (min-width:641px) and (max-width:1100px)" in T and "let compact = true, figs = false;" in T,
+       "iPad widths: remarks under each row; compact columns are the start on every screen")
+    ck('id="figs"' in T and "#table.figs .rem,#table.figs tr.noterow{display:none}" in T
+       and "host.classList.toggle('figs', figs);" in T,
+       "Full table view leaves the project name and the figures, on every tracker")
     ck('id="aboutbtn"' in T and "$('#aboutbtn')" in T and "#sec-table:not(.aboutopen) #tblnote" in T,
        "phones fold the table's intro and Seen lines behind About this table")
     ck("@media (pointer:coarse)" in T and "input,select,textarea{font-size:16px!important}" in T,

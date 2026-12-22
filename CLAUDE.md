@@ -1254,7 +1254,7 @@ selftest checks each):
 
 - **iPad widths (641-1100px)** take the phone's remark line under each row
   instead of Remarks pinned on the right, and start in Compact columns
-  (`compact = innerWidth <= 1100`). Four frozen columns plus Remarks left -5px
+  (every screen does since 22 Dec 2026, see below). Four frozen columns plus Remarks left -5px
   for the figures at 768px and 47px at 820px. Wider screens are unchanged.
 - **Headings stay under the menu bar.** The table scrolls in its own box, so
   its sticky headings only stuck inside it and `#secnav` covered them once the
@@ -1275,6 +1275,13 @@ selftest checks each):
   (`name_from_note`) finds one -- build_dashboard.py marks each new-in-area
   find `named`. Otherwise "no project name in the source yet", and the accept
   link says to type the name.
+
+**Table columns, her calls 22 Dec 2026.** Every screen starts in **Compact
+columns** (Code and Developer hidden); "Show all columns" brings them back.
+**Full table view**, the button beside it, leaves only the project name and the
+figures: `#`, APDL date, Total units, Code, Developer, Remarks and the note
+lines all go. Leaving it restores the columns showing before. Both hold across
+trackers and start afresh on the next visit (`applyCols()`). Website only.
 
 ## Practical constraints
 

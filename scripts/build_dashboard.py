@@ -1070,6 +1070,14 @@ tr:last-child td{border-bottom:0}
 .sel{display:none;width:100%;font:inherit;font-weight:650;color:var(--ink);background:var(--surface);
   border:1.5px solid var(--border);border-radius:10px;padding:11px 12px;min-height:44px;margin:2px 0 14px}
 .compact .opt{display:none}
+#cols[hidden]{display:none}
+/* Full table view: the project name and the figures, nothing else. The table
+   sits in #table, so these outrank the width rules that show the note lines. */
+#table.figs .opt,#table.figs .stick,#table.figs .stick3,#table.figs .stick4,
+#table.figs .rem,#table.figs tr.noterow{display:none}
+#table.figs .stick2{left:0;border-right:2px solid var(--rule);box-shadow:5px 0 6px -4px rgba(0,0,0,.16)}
+html[data-theme="dark"] #table.figs .stick2{box-shadow:5px 0 7px -4px rgba(0,0,0,.6)}
+#table.figs tr.focused td.stick2{border-left:3px solid var(--orange)}
 /* DEVELOPER is the only free-width column, so the table handed it every spare
    pixel and pushed TODAY underneath the pinned Remarks column. Cap it and let
    it wrap instead -- the figures are what the page is for. */
@@ -1608,7 +1616,7 @@ table.pct tr.live td.l{color:var(--orange)}
   .tbar .vonly{display:inline-flex}
   .tbar{align-items:center}
   #table table{zoom:var(--z,1)}
-  #sec-table.cardmode #table,#sec-table.cardmode #zseg,#sec-table.cardmode #cols{display:none}
+  #sec-table.cardmode #table,#sec-table.cardmode #zseg,#sec-table.cardmode #cols,#sec-table.cardmode #figs{display:none}
   #sec-table.cardmode #pcards{display:block}
 }
 @media print{.ghost,.chips,.tip{display:none!important}.card{break-inside:avoid;box-shadow:none}}
@@ -2065,7 +2073,7 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
 /* iPad widths: four frozen columns (414px) plus Remarks pinned on the right
    (230px) left -5px for the figures at 768px and 47px at 820px. Up to 1100px
    each remark goes on a line under its project, as on a phone, and the page
-   starts compact (Code and Developer hidden). Wider screens are unchanged. */
+   starts compact (Code and Developer hidden), as every screen now does. */
 @media (min-width:641px) and (max-width:1100px){
   .rem{display:none}
   tr.noterow{display:table-row}
@@ -2150,6 +2158,7 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
     <div class="seg vonly" id="vseg"><button data-v="table">Table</button><button data-v="cards">Cards</button></div>
     <div class="seg vonly" id="zseg"><button data-z="1">100%</button><button data-z="0.75">75%</button><button data-z="0.55">55%</button></div>
     <button class="ghost" id="cols">Show all columns</button>
+    <button class="ghost" id="figs" aria-pressed="false">Full table view</button>
     <select class="ssel" id="sortSel" aria-label="Sort projects"></select>
     <button class="ghost" id="fbtn" aria-expanded="false" aria-controls="fpanel">Filter</button>
   </div>
@@ -3206,6 +3215,7 @@ function table() {
   }
   tb.appendChild(bd); host.appendChild(tb);
   host.classList.toggle('compact', compact);
+  host.classList.toggle('figs', figs);
   cards(weeks, live);
   requestAnimationFrame(() => fixHead(true));
 }
@@ -3353,18 +3363,24 @@ addEventListener('resize', () => requestAnimationFrame(() => fixHead(true)));
 let headRaf = 0;
 addEventListener('scroll', () => { if (!headRaf) headRaf = requestAnimationFrame(() => { headRaf = 0; fixHead(); }); }, { passive: true });
 
-/* Narrow screens start compact so the newest week's numbers are visible
-   without scrolling. iPads too, up to 1100px wide (21 Dec 2026): with the
-   remarks moved under each row, Code and Developer (227px) took the room
-   instead and the figures still began off screen at 768 and 820px. */
-let compact = innerWidth <= 1100;
-$('#cols').textContent = compact ? 'Show all columns' : 'Compact columns';
-$('#cols').onclick = () => {
-  compact = !compact;
+/* Every screen starts compact: Code and Developer hidden until she asks for
+   them (her call, 22 Dec 2026; before that only screens up to 1100px did).
+   Full table view goes further and leaves only the project name and the
+   figures. Leaving it puts back whichever columns were showing before. Both
+   hold while moving between trackers and start afresh on the next visit. */
+let compact = true, figs = false;
+function applyCols() {
   $('#cols').textContent = compact ? 'Show all columns' : 'Compact columns';
+  $('#cols').hidden = figs;
+  $('#figs').textContent = figs ? 'Exit full table view' : 'Full table view';
+  $('#figs').setAttribute('aria-pressed', String(figs));
   $('#table').classList.toggle('compact', compact);
+  $('#table').classList.toggle('figs', figs);
   requestAnimationFrame(() => fixHead(true));
-};
+}
+$('#cols').onclick = () => { compact = !compact; applyCols(); };
+$('#figs').onclick = () => { figs = !figs; applyCols(); };
+applyCols();
 $('#aboutbtn').onclick = () => {
   const open = $('#sec-table').classList.toggle('aboutopen');
   $('#aboutbtn').setAttribute('aria-expanded', String(open));
