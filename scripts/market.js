@@ -138,6 +138,7 @@ const MK = (() => {
     const B = el('div'); B.id = 'mkb'; body.appendChild(B);
     if (D.income) { const ib = el('div'); ib.id = 'mkincome'; B.appendChild(ib); }
     const bb = el('div'); bb.id = 'mkbnm'; B.appendChild(bb);
+    const ob = el('div'); ob.id = 'mkopr'; B.appendChild(ob);
 
     body.appendChild(todo());
     controls(); figures(); picker();
@@ -153,14 +154,14 @@ const MK = (() => {
       ? 'NAPIC’s quarterly tables (JPPH), ' + (N() ? N().quarters[0] + ' to ' + N().quarters[N().quarters.length - 1] : '') + ': new launches and how fast they sell, unsold units, and homes in the pipeline, for Kuala Lumpur, Selangor and Johor.'
         + (N() ? ' Every figure is NAPIC’s own, checked against NAPIC’s printed totals (' + nf(N().checks) + ' checks); a quarter whose table does not add up is left out, not guessed.' : '')
       : t === 'buyers'
-      ? 'Who can buy: household income for the area from DOSM, and how much of what was asked for the banks lent, from Bank Negara.'
+      ? 'Who can buy: household income for the area from DOSM; how much of what was asked for the banks lent, and the OPR and SBR home-loan rates are priced on, from Bank Negara.'
       : 'Recorded home sales from NAPIC’s open data (JPPH): Kuala Lumpur, Selangor, Putrajaya and Johor, '
         + D.quarters[0] + ' to ' + D.quarters[D.quarters.length - 1] + ' (' + nf(D.sales) + ' sales, newest ' + dmy(D.newest) + ').'
         + ' Resale and new homes together — NAPIC does not mark which. These are the prices homes changed hands at, not asking prices.'
         + (src.read ? ' File read ' + dmy(src.read) + '.' : '');
     if (t === 'prices') { kpis(); chart(); types(); salesCard(); hpiCard(); schemes(); }
     else if (t === 'supply') supply();
-    else { income(); bnmCard(); }
+    else { income(); bnmCard(); oprCard(); }
   }
   function tabbar() {
     const h = $id('mktabs'); h.textContent = '';
@@ -483,9 +484,10 @@ const MK = (() => {
   }
   const evPt = e => e.touches ? e.touches[0] : e;
   /* xs: the labels along the bottom; series: [{name, color, vals}] (null = a gap).
-     opt: type 'bars' | 'lines', yfmt, tfmt, xlab(x, i), marks [{i, text}],
-     pick (index shaded), tip(i) -> extra tooltip rows, title(i), ends (name
-     the lines at their right end), aria. */
+     opt: type 'bars' | 'lines', yfmt, tfmt, xlab(x, i), marks [{i, text,
+     f (how far into slot i, 0-1), color}], pick (index shaded), tip(i) ->
+     extra tooltip rows, title(i), ends (name the lines at their right end),
+     step (lines hold their level and change at the slot's left edge), aria. */
   function qchart(host, xs, series, opt) {
     host.classList.add('mkc');
     host._draw = () => {
@@ -507,9 +509,9 @@ const MK = (() => {
       xs.forEach((x, i) => { const t = opt.xlab ? opt.xlab(x, i) : ''; if (t) g += '<text x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(t) + '</text>'; });
       (opt.marks || []).forEach(m => {
         if (m.i < 0) return;
-        const x = L + m.i * step;
-        g += '<line x1="' + x + '" x2="' + x + '" y1="' + (T - 12) + '" y2="' + (T + ph) + '" stroke="var(--orange)" stroke-dasharray="3 3"/>'
-          + '<text x="' + (x + (m.i > n * .7 ? -4 : 4)) + '" y="' + (T - 6) + '"' + (m.i > n * .7 ? ' text-anchor="end"' : '') + '>' + esc(m.text) + '</text>';
+        const x = L + (m.i + (m.f || 0)) * step;
+        g += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (T - (m.text ? 12 : 0)) + '" y2="' + (T + ph) + '" stroke="' + (m.color || 'var(--orange)') + '" stroke-dasharray="3 3"/>'
+          + (m.text ? '<text x="' + (x + (m.i > n * .7 ? -4 : 4)) + '" y="' + (T - 6) + '"' + (m.i > n * .7 ? ' text-anchor="end"' : '') + '>' + esc(m.text) + '</text>' : '');
       });
       if (opt.type === 'bars') {
         const k = series.length, gap = 2, bw = Math.max(1.5, Math.min(14, (step * .78 - gap * (k - 1)) / k)), gw = bw * k + gap * (k - 1);
@@ -522,7 +524,13 @@ const MK = (() => {
       } else {
         series.forEach(sr => {
           let d = '', pen = false;
-          sr.vals.forEach((v, i) => { if (!isNum(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; });
+          if (opt.step) sr.vals.forEach((v, i) => {      // hold the level; change at the slot's left edge
+            if (!isNum(v)) { pen = false; return; }
+            d += pen ? (v !== sr.vals[i - 1] ? 'H' + (L + i * step).toFixed(1) + 'V' + Y(v).toFixed(1) : '') : 'M' + X(i).toFixed(1) + ',' + Y(v).toFixed(1);
+            if (pen && (i === n - 1 || !isNum(sr.vals[i + 1]))) d += 'H' + X(i).toFixed(1);
+            pen = true;
+          });
+          else sr.vals.forEach((v, i) => { if (!isNum(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1); pen = true; });
           g += '<path d="' + d + '" fill="none" stroke="' + sr.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
           sr.vals.forEach((v, i) => { if (isNum(v) && !isNum(sr.vals[i - 1]) && !isNum(sr.vals[i + 1])) g += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="3" fill="' + sr.color + '"/>'; });
         });
@@ -585,7 +593,12 @@ const MK = (() => {
   }
   function legend(items) {
     const lg = el('div', 'mkleg');
-    items.forEach(([c, t]) => { const s = el('span'), i = el('i'); i.style.background = c; s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s); });
+    items.forEach(([c, t, dash]) => {
+      const s = el('span'), i = el('i');
+      if (dash) { i.style.cssText = 'height:0;width:14px;border-radius:0;border-top:2px dashed ' + c + ';vertical-align:3px'; }
+      else i.style.background = c;
+      s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s);
+    });
     return lg;
   }
   function tableBox(rowsHtml, id, open) {
@@ -838,16 +851,78 @@ const MK = (() => {
     if (y1 >= 0) kp.appendChild(kpi('Home loans, a year earlier (' + monthName(M[y1]) + ')', homes[y1].toFixed(1) + '%', 'all property ' + allp[y1].toFixed(1) + '%'));
     box.appendChild(kp);
     const ser = [{ name: 'Homes', color: 'var(--blue)', vals: homes }, { name: 'All property', color: 'var(--orange)', vals: allp }];
-    box.appendChild(legend(ser.map(s2 => [s2.color, s2.name])));
+    // OPR changes inside these months, drawn on the day they were decided
+    const oc = oprDecisions().filter(d => d[1] && M.includes(d[0].slice(0, 7)));
+    const marks = oc.map(d => ({ i: M.indexOf(d[0].slice(0, 7)), f: (+d[0].slice(8) - 1) / daysIn(d[0]), color: 'var(--muted)' }));
+    box.appendChild(legend(ser.map(s2 => [s2.color, s2.name]).concat(oc.length ? [['var(--muted)', 'OPR changed', true]] : [])));
     const ch = el('div'); box.appendChild(ch);
     qchart(ch, M, ser, { type: 'lines', ends: true, yfmt: v => v + '%', tfmt: v => v.toFixed(1) + '%', title: j => monthName(M[j]),
-      xlab: m => m.endsWith('-01') ? m.slice(0, 4) : '', aria: 'Share of property loans approved, by month',
-      tip: j => [{ value: bn(h.approved[j]) + ' of ' + bn(h.applied[j]), label: 'homes' }, { value: bn(h.approved[j] + o.approved[j]) + ' of ' + bn(h.applied[j] + o.applied[j]), label: 'all property' }] });
+      xlab: m => m.endsWith('-01') ? m.slice(0, 4) : '', aria: 'Share of property loans approved, by month', marks,
+      tip: j => [{ value: bn(h.approved[j]) + ' of ' + bn(h.applied[j]), label: 'homes' }, { value: bn(h.approved[j] + o.approved[j]) + ' of ' + bn(h.applied[j] + o.applied[j]), label: 'all property' }]
+        .concat(oc.filter(d => d[0].slice(0, 7) === M[j]).map(d => ({ value: oprMove(d), label: 'OPR, ' + dlong(d[0]) }))) });
     box.appendChild(tableBox('<tr><th class="l">Month</th><th>Homes:<br>applied</th><th>approved</th><th>share</th><th>All property:<br>applied</th><th>approved</th><th>share</th></tr>'
       + M.map((m, j) => '<tr><td class="l">' + monthName(m) + '</td>' + cell(bn(h.applied[j])) + cell(bn(h.approved[j])) + cell(homes[j].toFixed(1) + '%')
         + cell(bn(h.applied[j] + o.applied[j])) + cell(bn(h.approved[j] + o.approved[j])) + cell(allp[j].toFixed(1) + '%') + '</tr>').reverse().join('')));
     box.appendChild(el('p', 'note', 'Homes = loans to buy residential property. All property adds non-residential property (shops, offices, factories, land); it is the figure the papers quote. The shares are worked out from Bank Negara’s amounts. '
+      + (oc.length ? 'Dashed lines: the days the OPR changed (see below). ' : '')
       + 'Source: Bank Negara Malaysia, loans by purpose (data.bnm.gov.my)' + (B.read ? ', read ' + dmy(B.read) : '') + '. Data and information are subject to Terms of Use for BNM Datasets.'));
+  }
+
+  /* ---------- Buyers: the OPR and the SBR (her call, 21 Dec 2026) ----------
+     Every Monetary Policy Committee decision from Bank Negara's API, one
+     point per meeting. The SBR is the OPR at every bank from 1 Aug 2022, so
+     one line carries both; before that each bank set its own Base Rate,
+     which is not published, so the SBR is shown from then only. The coming
+     meeting dates are kept by hand (data/bnm_mpc_dates.csv), from Bank
+     Negara's November statement. */
+  const oprDecisions = () => (T && T.opr && T.opr.decisions) || [];
+  const daysIn = d => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7), 0)).getUTCDate();
+  const dlong = d => +d.slice(8, 10) + ' ' + MON[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const pc2 = v => v.toFixed(2) + '%';
+  const sgn = v => (v > 0 ? '+' : '−') + Math.abs(v).toFixed(2);
+  const oprMove = d => !d[1] ? 'held at ' + pc2(d[2]) : (d[1] > 0 ? 'raised ' : 'cut ') + Math.abs(d[1]).toFixed(2) + ' to ' + pc2(d[2]);
+  const OPR_FROM = '2020';                      // her window for the Market tabs
+  function oprCard() {
+    const box = $id('mkopr'); if (!box) return; box.textContent = '';
+    box.appendChild(el('h3', '', 'OPR and SBR, Malaysia'));
+    const O = T && T.opr, all = oprDecisions();
+    if (!O || !all.length) { box.appendChild(el('p', 'note', 'Bank Negara’s OPR decisions are not read yet; the morning launch watch reads them every day.')); return; }
+    const sbr0 = O.sbr_from || '2022-08-01', last = all[all.length - 1];
+    const D2 = all.filter(d => d[0] >= OPR_FROM), n = D2.length;
+    box.appendChild(el('p', 'note', 'The OPR is Bank Negara’s Overnight Policy Rate, decided by its Monetary Policy Committee six times a year. The SBR (Standardised Base Rate) is what new floating-rate home loans are priced on: since ' + dlong(sbr0) + ' it is the OPR, at every bank. Malaysia only: it does not follow the area picker.'));
+    // the tiles: today, the last change, the next decision
+    const kp = el('div', 'mkkpis');
+    kp.appendChild(kpi('OPR and SBR today', pc2(last[2]), 'SBR = OPR at every bank since ' + dlong(sbr0)));
+    let lc = all.length - 1; while (lc > 0 && !all[lc][1]) lc--;
+    const held = all.length - 1 - lc;
+    if (all[lc][1]) kp.appendChild(kpi('Last change, ' + dlong(all[lc][0]), sgn(all[lc][1]),
+      'from ' + pc2(all[lc][2] - all[lc][1]) + ' to ' + pc2(all[lc][2]) + (held ? ' · held at the ' + held + ' meeting' + (held > 1 ? 's' : '') + ' since' : '')));
+    const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);    // Malaysia's date
+    const nx = (O.next || [])[0];
+    if (nx) {
+      const wd = DAYS[new Date(nx[0] + 'T00:00:00Z').getUTCDay()];
+      kp.appendChild(kpi('Next decision', dlong(nx[0]),
+        nx[0] < today ? 'decided; Bank Negara’s list adds it a few days later' : nx[0] === today ? 'today, statement at 3pm' : wd + ', statement at 3pm'));
+    } else kp.appendChild(kpi('Next decision', '–', 'Bank Negara’s next meeting dates are not entered yet'));
+    box.appendChild(kp);
+    // one point per meeting since 2020, the level held between meetings
+    const xs = D2.map(d => d[0]), sbrAt = xs.findIndex(d => d >= sbr0);
+    const ser = [{ name: 'OPR', color: 'var(--blue)', vals: D2.map(d => d[2]) }];
+    box.appendChild(legend([['var(--blue)', 'OPR (and SBR, from ' + MON[+sbr0.slice(5, 7) - 1] + ' ' + sbr0.slice(0, 4) + ')'], ['var(--muted)', 'SBR starts', true]]));
+    const ch = el('div'); box.appendChild(ch);
+    qchart(ch, xs, ser, { type: 'lines', step: true, ends: true, yfmt: pc2, tfmt: pc2, aria: 'OPR at each Monetary Policy Committee meeting since 2020',
+      xlab: (x, i) => i === 0 || x.slice(0, 4) !== xs[i - 1].slice(0, 4) ? x.slice(0, 4) : '',
+      title: i => 'MPC meeting, ' + dlong(xs[i]),
+      marks: sbrAt > 0 ? [{ i: sbrAt, color: 'var(--muted)' }] : [],
+      tip: i => [{ value: oprMove(D2[i]), label: 'decision' },
+        { value: xs[i] >= sbr0 ? pc2(D2[i][2]) : 'not yet', label: xs[i] >= sbr0 ? 'SBR' : 'SBR (each bank had its own Base Rate)' }] });
+    box.appendChild(tableBox('<tr><th class="l">Meeting</th><th class="l">Decision</th><th>OPR after</th><th>SBR</th></tr>'
+      + D2.map(d => '<tr><td class="l">' + dlong(d[0]) + '</td><td class="l">' + (d[1] ? '<b>' + (d[1] > 0 ? 'raised ' : 'cut ') + Math.abs(d[1]).toFixed(2) + '</b>' : 'held') + '</td>'
+        + cell(pc2(d[2])) + cell(d[0] >= sbr0 ? pc2(d[2]) : '–') + '</tr>').reverse().join('')));
+    box.appendChild(el('p', 'note', 'One step along the line per meeting, six a year; it holds its level until the OPR changes. Tap or hover for any meeting. A home loan’s rate is the SBR plus the bank’s own spread, which stays fixed for the life of the loan unless the borrower’s credit risk changes. '
+      + 'Banks apply a change a few days after the decision (after the 9 Jul 2025 cut: Maybank on 11 Jul, CIMB on 14 Jul, HSBC on 17 Jul). Before ' + dlong(sbr0) + ' each bank set its own Base Rate, which Bank Negara does not publish as a series. '
+      + 'Source: Bank Negara Malaysia, OPR decisions (api.bnm.gov.my), newest ' + dlong(last[0]) + (nx && nx[1] ? '; next meeting dates from ' + nx[1].replace(/^Bank Negara Malaysia, /, 'Bank Negara’s ') : '') + '.'));
   }
 
   /* ---------- DOSM household income, for the area picked ---------- */

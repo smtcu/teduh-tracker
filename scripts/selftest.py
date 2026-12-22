@@ -772,6 +772,21 @@ if BNM:
        "bnm: a month with an amount missing is left out, never filled")
     ck(BNM.rates(lb, 0) == (35.0, 40.0), "bnm: homes = 14 of 40 (35.0%), all property = 20 of 50 (40.0%); other banks and purposes ignored")
     ck(BNM.build(csv_text) == lb, "bnm: the same file builds the same figures")
+    # OPR and SBR (21 Dec 2026): every decision must be the one before plus its change.
+    good = [["2025-05-08", 0.0, 3.0], ["2025-07-09", -0.25, 2.75], ["2025-09-04", 0.0, 2.75]]
+    ck(BNM.opr_check(good) == [], "bnm opr: 3.00, cut 0.25 to 2.75, held -- adds up")
+    ck(BNM.opr_check([good[0], ["2025-07-09", -0.25, 2.5]]) != [], "bnm opr: an OPR that is not the one before plus the change is caught")
+    m, probs = BNM.opr_merge(good[:2], {2025}, good)
+    ck(m == good and probs == [], "bnm opr: re-reading a year replaces it and adds the new decision")
+    m, probs = BNM.opr_merge(good, {2025}, good[:2])
+    ck(probs != [], "bnm opr: an answer that loses a saved decision is not saved")
+    ck(BNM.opr_merge([["2024-11-06", 0.0, 3.0]] + good, {2025}, good)[1] == [],
+       "bnm opr: years not re-read are kept as saved")
+    saved = BNM.opr_load()
+    if saved:
+        ck(BNM.opr_check(saved) == [], f"data/bnm_opr.json: {len(saved)} decisions, in order, each the one before plus its change")
+    rows, bad = BNM.mpc_dates()
+    ck(not bad, "data/bnm_mpc_dates.csv: dates like 2027-01-21, in order, none twice" + (f" ({'; '.join(bad)})" if bad else ""))
 DSM = mods.get("dosm")
 if DSM:
     section("DOSM income on the Market page")
@@ -829,6 +844,8 @@ if BD:
         bd_src = fh.read()
     ck("market-tables.json" in mkjs and '"tv": market_tables()' in bd_src,
        "market.js fetches market-tables.json by the stamp build_dashboard.py writes")
+    ck("bnm_opr.json" in bd_src and "bnm_mpc_dates.csv" in bd_src and "oprCard()" in mkjs and "'mkopr'" in mkjs,
+       "the Buyers tab's OPR card gets the decisions and the coming meeting dates")
     # The site hides every .sel (a phone's tracker menu): a row marked "sel" vanished on 21 Dec 2026.
     ck(not re.search(r"""['"]sel['"]|class=\\?"sel\\?"|class="sel"|'sel """, mkjs),
        "market.js marks a picked row isel, never sel (which the site hides)")

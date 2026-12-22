@@ -175,6 +175,16 @@ jobs:
             python scripts/bnm.py update
           fi
 
+      # Bank Negara's OPR decisions (the Buyers tab's OPR and SBR card, her
+      # call 21 Dec 2026; scripts/bnm.py). Two requests a day, last year and
+      # this year; the file changes only when a Monetary Policy Committee
+      # decision is added (six a year), so a quiet day commits nothing.
+      - name: Bank Negara OPR decisions (every morning)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        continue-on-error: true
+        run: python scripts/bnm.py opr
+
       - name: DOSM household income (read once a month; changes only when DOSM's figures do)
         if: ${{ !cancelled() }}
         timeout-minutes: 5
@@ -197,11 +207,11 @@ jobs:
         id: found
         if: ${{ !cancelled() }}
         run: |
-          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/dosm_income.json data/rail.json)" ]; then
+          if [ -z "$(git status --porcelain -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/bnm_opr.json data/dosm_income.json data/rail.json)" ]; then
             echo "Nothing new. Skipping the site rebuild."
             echo "any=no" >> "$GITHUB_OUTPUT"
           else
-            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/dosm_income.json data/rail.json
+            git --no-pager diff --stat -- data/teduh_watch.csv projects.csv data/prelaunch_finds.csv data/prelaunch_images.csv data/napic_market.json data/napic_schemes.csv data/napic_quarterly.json data/bnm_loans.json data/bnm_opr.json data/dosm_income.json data/rail.json
             echo "any=yes" >> "$GITHUB_OUTPUT"
           fi
           if [ -n "$(git status --porcelain -- data/prelaunch_seen.json data/prelaunch_runs.csv data/prelaunch_brochures.json data/teduh_watch_progress.json data/napic_source.json data/bnm_source.json data/dosm_source.json data/rail_source.json)" ]; then
@@ -228,7 +238,7 @@ jobs:
           # Where a cut-short developer walk resumes. Added when written, and
           # its deletion staged when a full walk clears it.
           git add -A data/teduh_watch_progress.json 2>/dev/null || true
-          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json data/napic_quarterly.json data/bnm_loans.json data/bnm_source.json data/dosm_income.json data/dosm_source.json data/rail.json data/rail_source.json 2>/dev/null || true
+          git add data/napic_market.json data/napic_schemes.csv data/napic_source.json data/napic_quarterly.json data/bnm_loans.json data/bnm_source.json data/bnm_opr.json data/dosm_income.json data/dosm_source.json data/rail.json data/rail_source.json 2>/dev/null || true
           if git diff --staged --quiet; then
             echo "Nothing new to commit."
             exit 0
