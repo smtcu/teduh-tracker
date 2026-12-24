@@ -1148,6 +1148,9 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #mpcard .ct .note{margin:0;flex:1;min-width:0}
 #mpcard .ct button{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
 #mpcard .cl{font-size:13px;margin-top:3px}
+/* What the pin colours mean, on the map itself: the full key is in the panel, which starts hidden. */
+#sec-map .pk{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12.5px}
+#sec-map .pk i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #mpcard .ca{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 #mpcard .ca .go{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 /* Full screen (her call, 15 Dec 2026): the Map page fills the window, with
@@ -1289,10 +1292,12 @@ body.mpfull #mptop .sp{flex:1 1 0}
 #sec-market .mkmaptop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:13px;color:var(--muted)}
 #sec-market #mkmap{height:320px;border:1px solid var(--border);border-radius:10px;background:var(--sunk);z-index:0}
 @media (max-width:640px){#sec-market #mkmap{height:230px}}
-#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:12px 0 4px}
+/* auto-fit, and values that may wrap: with auto-fill and nowrap a long figure ran
+   under the next box ("M40 nationally", 24 Dec 2026). */
+#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0 4px}
 #sec-market .mkkpi{background:var(--sunk,rgba(0,0,0,.04));border-radius:12px;padding:10px 12px}
 #sec-market .mkkpi .k{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700}
-#sec-market .mkkpi .v{font-size:21px;font-weight:750;margin-top:2px;white-space:nowrap}
+#sec-market .mkkpi .v{font-size:21px;font-weight:750;margin-top:2px;overflow-wrap:break-word}
 #sec-market .mkkpi .s{font-size:12px;color:var(--muted)}
 #sec-market .mkkpi .v.long{font-size:16px;white-space:normal;line-height:1.3;margin-top:5px}
 #sec-market .mkjump{color:var(--blue);font-weight:650;text-decoration:none}
@@ -1508,7 +1513,7 @@ td.stale,tr.stale td{color:var(--muted);font-style:italic}
 #prcard .prodd{border-left:3px solid var(--orange);padding:6px 0 6px 10px;margin:0 0 12px;max-width:80ch}
 .prtag.odd{border-color:var(--orange);color:var(--orange-ink)}
 #prcard .prfoot{font-size:12px;color:var(--muted);margin-top:10px}
-#prcard .kpi .v{font-size:22px;white-space:nowrap}
+#prcard .kpi .v{font-size:22px}
 @media (max-width:640px){#prcard .kpi .v{font-size:18px}}
 
 /* Sticky section shortcuts under the tracker buttons. */
@@ -2400,6 +2405,15 @@ function showTip(ev, rows, title) {
 }
 const hideTip = () => { tip.style.opacity = '0'; };
 addEventListener('scroll', hideTip, true);
+/* A tap has to work as well as a mouse. On a touch screen the finger lifting
+   sends pointerleave at once, so hiding on every pointerleave meant the tracker
+   charts never showed a figure on an iPad (found 24 Dec 2026). A tapped figure
+   stays until the next tap elsewhere or a scroll. */
+function onHit(hit, show) {
+  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+  hit.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+}
+document.addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('.hit'))) hideTip(); }, true);
 
 const ALL = DATA.projects;
 /* Order and grouping are decided in Python now, so the switcher does not have
@@ -3700,9 +3714,7 @@ function weekly() {
       rows.push({ value: d.avg.toFixed(1) + ' units', label: '4-week average', color: 'var(--orange)' });
     }
     rows.push({ value: nf(d.total) + ' total', label: 'sold to date' });
-    hit.addEventListener('pointermove', e => showTip(e, rows,
-      p.name + ' — ' + (d.live ? 'Today, ' : '') + fdate(d.d)));
-    hit.addEventListener('pointerleave', hideTip);
+    onHit(hit, e => showTip(e, rows, p.name + ' — ' + (d.live ? 'Today, ' : '') + fdate(d.d)));
     svg.appendChild(hit);
   });
   host.appendChild(svg);
@@ -3782,8 +3794,7 @@ function hbars(host, rows, opts) {
     const v = sv('text', { x: LW + (opts.track ? PW : w) + 8, y: y + BH / 2 + 4, class: 'vlab' });
     v.textContent = r.value; svg.appendChild(v);
     const hit = sv('rect', { x: 0, y: y - GAP / 2, width: W, height: BH + GAP, class: 'hit' });
-    hit.addEventListener('pointermove', e => showTip(e, r.tip, r.label));
-    hit.addEventListener('pointerleave', hideTip);
+    onHit(hit, e => showTip(e, r.tip, r.label));
     svg.appendChild(hit);
   });
   host.appendChild(svg);
@@ -3918,8 +3929,7 @@ function trends() {
     const band = (W - PL - PR) / pts.length;
     pts.forEach((pt, i) => {
       const hit = sv('rect', { x: X(i) - band / 2, y: 0, width: band, height: H, class: 'hit' });
-      hit.addEventListener('pointermove', e => showTip(e, [{ value: nf(pt.v) + ' sold', label: fdate(pt.d), color: 'var(--blue)' }], p.name));
-      hit.addEventListener('pointerleave', hideTip);
+      onHit(hit, e => showTip(e, [{ value: nf(pt.v) + ' sold', label: fdate(pt.d), color: 'var(--blue)' }], p.name));
       svg.appendChild(hit);
     });
     card.appendChild(svg); host.appendChild(card);

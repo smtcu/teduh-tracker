@@ -794,11 +794,17 @@ const MAP = (() => {
       ${row('b40')}${row('m40')}${row('t20')}</table>
       <p class="note">A month. DOSM gives the groups by state and for Malaysia, not by district.${med != null ? ` Highlighted: the band this area's typical household (${r(med)}) falls in, in ${H(a.state)} and in Malaysia.` : ''} Average = the mean income of the group's households in ${H(a.state)}.</p>`;
   }
+  /* The pin colours on show and how many of each, for the tag and the card. */
+  function pinKey() {
+    if (!S.pins) return '';
+    const n = {}; view().forEach(p => { const k = stOf(p); n[k] = (n[k] || 0) + 1; });
+    return '<div class="pk">' + Object.keys(ST).filter(k => n[k]).map(k => `<span><i style="background:${ST[k][1]}"></i>${ST[k][0]} <b>${fmt(n[k])}</b></span>`).join('') + '</div>';
+  }
   function tag() {
     const n = D.projects.filter(p => !p.ll && passes(p)).length;
     $q('#mptag').innerHTML = (baseErr ? `<b class="warn">${H(baseErr)}</b><br>` : '')
       + (S.drawing ? '<b>Tap the map</b> where the circle should be centred<br>' : S.area || S.circle ? '' : '<b>Tap a shaded area</b> for its income and prices<br>')
-      + `${S.shade === 'psf' ? 'Typical RM psf' : 'Household income'}${S.fill ? '' : ' (off)'} · ${fmt(view().length)} pins` + (n ? ` · ${n} not on map` : '');
+      + `${S.shade === 'psf' ? 'Typical RM psf' : 'Household income'}${S.fill ? '' : ' (off)'} · ${fmt(view().length)} pins` + (n ? ` · ${n} not on map` : '') + pinKey();
   }
 
   /* ---- the search box at the top of the site, while Map is open (her call,
@@ -984,7 +990,7 @@ const MAP = (() => {
     c.hidden = !h || PANEL;
     $q('#mptag').hidden = !c.hidden || (PANEL && phone() && sheetAt === 2);
     if (c.hidden) return;
-    c.innerHTML = h + `<div class="ca"><button type="button" class="mpbtn go" data-a="more">${more} &rsaquo;</button></div>`;
+    c.innerHTML = h + pinKey() + `<div class="ca"><button type="button" class="mpbtn go" data-a="more">${more} &rsaquo;</button></div>`;
     L.DomEvent.disableClickPropagation(c); L.DomEvent.disableScrollPropagation(c);
     c.querySelector('[data-a=more]').onclick = () => { if (!S.area && !S.circle) S.tab = 'projects'; setPanel(true); };
     c.querySelector('[data-a=x]').onclick = () => {

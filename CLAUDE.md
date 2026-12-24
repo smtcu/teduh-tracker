@@ -1029,6 +1029,8 @@ small and half, blocked by the panel"):
   income with its B40 / M40 / T20 band, and her projects there; a circle's
   projects, units, unsold and sold this week; or how many projects a filter
   leaves. "More" opens the panel on it; × clears the pick.
+- **The pin colours' key** (`pinKey()`, 24 Dec 2026) is on the tag and the card
+  with a count of each, following the filters; the full key is in the panel.
 - map.js has its **own `render()`**: anything in it that leaves the Map page
   must call `window.render()` (the page's). Calling its own left "Full
   figures on the Market page" changing the address but not the page, live
@@ -1278,6 +1280,17 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
 The dashboard uses a validated two-colour palette, `#2a78d6` blue and `#eb6834`
 orange. Bars are weekly sales, the overlaid line is the 4-week average pace — same
 units, **one axis**. Never introduce a dual axis.
+
+**Every chart must answer a tap** (24 Dec 2026, from the whole-site check in
+drafts/visual-draft.html). The tracker charts hid their figures on every
+`pointerleave`, which a touch screen sends as the finger lifts, so on an iPad
+they never showed one. Use `onHit()` for a chart's hit areas, never a bare
+`pointerleave` or an SVG `<title>`.
+
+**PDF headings**: "+N over these 4 weeks" is the sum of the NEW figures printed
+under it (`new_figures()` in build_pdf.py). Until 24 Dec 2026 it was last
+column less first, which dropped the first week: Johor said +303 for +396, and
+Armani +484 for +101 because of the Hallson KLCC glitch.
 
 ## Table colours
 

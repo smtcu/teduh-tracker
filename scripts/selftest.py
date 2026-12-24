@@ -1276,6 +1276,33 @@ if BD:
         os.path.join(ROOT, "scripts", "build_dashboard.py"), encoding="utf-8").read(),
        "the pre-launch Check banner names a project only when Accept's name rule does")
 
+# --------------------------------------------------------------------------
+section("PDF totals, taps, Market boxes and the Map's key (24 Dec 2026)")
+# --------------------------------------------------------------------------
+BP = mods.get("build_pdf")
+if BP:
+    # 4 weeks shown, one before them, a glitch in the first: the heading adds the
+    # NEW column up (-400 -76 -14 +508 = +18), never last less first (+418).
+    _s = {"w0": 1095, "w1": 695, "w2": 619, "w3": 605, "w4": 1113}
+    ck(BP.new_figures(_s, "w0", ["w1", "w2", "w3", "w4"]) == [-400, -76, -14, 508]
+       and BP.new_figures({"w2": 5, "w4": 9}, "w0", ["w1", "w2", "w3", "w4"]) == [None, None, None, 4],
+       "new_figures(): each column's NEW, nothing for a first reading or a gap")
+    _b = open(os.path.join(ROOT, "scripts", "build_pdf.py"), encoding="utf-8").read()
+    ck(_b.count("new_figures(s, prior, cols)") == 3 and "moved += sum(v or 0 for v in new_figures(s, prior, cols))" in _b,
+       "a PDF heading's 'over these weeks' is the sum of the NEW figures printed under it")
+if BD:
+    T = BD.TEMPLATE
+    _mk = open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8").read()
+    _mp = open(os.path.join(ROOT, "scripts", "map.js"), encoding="utf-8").read()
+    ck("hit.addEventListener('pointerdown', show)" in T and T.count("onHit(hit, e =>") == 3
+       and "addEventListener('pointerleave', hideTip)" not in T and "createElementNS(ns, 'title')" not in _mk,
+       "tracker charts and Market's price per sq ft chart show their figures on a tap (onHit)")
+    ck("#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fit" in T
+       and not any("nowrap" in ln for ln in T.splitlines() if ".mkkpi .v" in ln or "#prcard .kpi .v" in ln),
+       "a long figure in a Market or Prices box wraps instead of running under the next box")
+    ck(_mp.count("pinKey()") == 3 and "#sec-map .pk i{" in T,
+       "the Map says what its pin colours mean with the panel hidden (tag and card)")
+
 print()
 if FAILS:
     print(f"{len(FAILS)} check(s) FAILED")
