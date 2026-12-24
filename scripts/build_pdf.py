@@ -123,6 +123,21 @@ def load(pcsv, hcsv, daily_csv=None):
     return projects, series, dates
 
 
+def new_figures(s, prior, cols):
+    """The NEW figure for each column: its reading less the last one before it,
+    None where there is nothing to subtract. The heading adds these same
+    figures up. Until 24 Dec 2026 it took last column less first instead, which
+    left out the first column's own NEW: 3 weeks of sales called 4, and +484
+    for Armani where the columns came to +101."""
+    prev, out = s.get(prior) if prior else None, []
+    for d in cols:
+        cur = s.get(d)
+        out.append(cur - prev if cur is not None and prev is not None else None)
+        if cur is not None:
+            prev = cur
+    return out
+
+
 def build(pcsv, hcsv, out, daily=False, periods=4, only=None, seed_from=None):
     # Daily columns drop the percentage: it barely moves day to day, and dropping it
     # is what keeps the numbers from colliding at this width.
@@ -185,12 +200,9 @@ def build(pcsv, hcsv, out, daily=False, periods=4, only=None, seed_from=None):
         for p in mine:
             u = num(p.get("total_units")) or 0
             units += u
-            cur = series.get(first_code(p), {}).get(latest)
-            first = series.get(first_code(p), {}).get(cols[0])
-            if cur is not None:
-                sold += cur
-                if first is not None:
-                    moved += cur - first
+            s = series.get(first_code(p), {})
+            sold += s.get(latest) or 0
+            moved += sum(v or 0 for v in new_figures(s, prior, cols))
 
         story += [Paragraph(label, S_H2),
                   Paragraph(f"{len(mine)} projects · {sold:,} of {units:,} units sold "
@@ -221,16 +233,12 @@ def build(pcsv, hcsv, out, daily=False, periods=4, only=None, seed_from=None):
                    Paragraph(p["developer"].replace("\n", " ").strip(), S_DEV),
                    datetime.strptime(apdl, "%Y-%m-%d").strftime("%b %Y") if apdl else "–",
                    f"{u:,}"]
-            prev = s.get(prior) if prior else None
-            for d in cols:
+            for d, delta in zip(cols, new_figures(s, prior, cols)):
                 cur = s.get(d)
-                delta = (cur - prev) if (cur is not None and prev is not None) else None
                 row += ["" if delta is None else f"{delta:+d}",
                         "" if cur is None else f"{cur:,}"]
                 if show_pct:
                     row.append("" if (cur is None or not u) else f"{cur / u * 100:.1f}%")
-                if cur is not None:
-                    prev = cur
             data.append(row)
 
         fixed = [16, 116, 114, 54, 38]

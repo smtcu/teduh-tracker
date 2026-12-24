@@ -119,6 +119,7 @@ data/teduh_history.csv           WEEKLY series — Fridays only — drives the E
 data/teduh_daily.csv             DAILY series — every run — drives the website
 data/teduh_by_type.csv           sold/unsold by unit type, per run
 data/teduh_unit_types_weekly.csv weekly unit-type series
+data/teduh_price_bands_weekly.csv units and sold by price band, Fridays only -- Analysis Price tab
 data/teduh_units.csv             per-unit rows for the classified Johor projects
 docs/index.html                  the dashboard
 docs/downloads/                  generated .xlsx and .pdf files
@@ -361,7 +362,26 @@ page by build_dashboard.py; its header comment carries the agreed rules (what
 figure. No AI and no server: a typed question is read by `parse()`, which names
 the words it does not know and offers the nearest analyses rather than guess.
 
-Five analyses: Top, Pace, Compare developers / places, Compare projects,
+**Opens on Summary since 24 Dec 2026** (her calls that day, from
+drafts/analysis-draft.html), with two more new tabs, Price and New launches:
+- **Summary**: the four weeks to the last Friday against the four before, over
+  projects read on all three Fridays; its sentences are worked out, not typed.
+  No "check before quoting" list and no CPI Land comparison (her call).
+- **Price**: sold % by list-price band, permits from two calendar years back.
+  `data/teduh_price_bands_weekly.csv` is saved each Friday; "Sold in the last 4
+  weeks" appears by itself once two Fridays 28 days apart are saved (8 Jan
+  2027; 11 and 18 Dec 2026 were recovered from git).
+- **New launches**: first APDL in the last 183 days.
+- **Same name joins only within a state**: Scientex has a Daisy in Selangor and
+  in Perak, a Jasmine in Selangor and in Penang. Such names show their state.
+- **`GLITCH` in analysis.js** skips readings TEDUH got wrong, on this page only:
+  Armani Hallson KLCC 22 Nov - 15 Dec 2026 (she confirmed). TEDUH was under
+  maintenance 15-17 Nov 2026 (`DOWN`, marked under the weekly chart).
+- **No sales** leaves out projects TEDUH shows as sold out though her total is
+  higher. There were 48 when built; none since their totals were set to TEDUH's
+  the same day (see Settled data decisions).
+
+The five older analyses: Top, Pace, Compare developers / places, Compare projects,
 Launches and unsold. The address carries every setting, so an answer can be
 shared. Excel files are written by hand (`xlsx()`), no library. A row showing
 more sold than its total (Emilia: 80 of 24 on 23 Nov 2026) is left out and named.
@@ -820,6 +840,11 @@ scripts/fetch_details.py; panel only, no table columns -- her call) went live
 with it on 10 Dec 2026. Its prices fill on the first scrape after that
 (data/teduh_prices.csv), built % and handover over the following week, as
 fetch_details.py reads a seventh of the codes each run.
+**Wrong prices on TEDUH are flagged, not used** (her call, 24 Dec 2026): a list
+or SPA price under RM 25,000 or over RM 100m, or an SPA price under a fifth of
+its list price, is a typing mistake (Phase A2 lists units at RM 910 billion).
+prices.py leaves it out of every price figure, the unit still counts, and the
+site shows "RM !" and a short note in the panel. 24 projects when built.
 The card sits under Weekly sales and follows the project picked there. Two
 ways in, her call 10 Dec 2026: a **Prices** link in the tracker page's top bar,
 and a small gold **RM** tag after each name in the table and phone cards
@@ -1004,6 +1029,8 @@ small and half, blocked by the panel"):
   income with its B40 / M40 / T20 band, and her projects there; a circle's
   projects, units, unsold and sold this week; or how many projects a filter
   leaves. "More" opens the panel on it; × clears the pick.
+- **The pin colours' key** (`pinKey()`, 24 Dec 2026) is on the tag and the card
+  with a count of each, following the filters; the full key is in the panel.
 - map.js has its **own `render()`**: anything in it that leaves the Map page
   must call `window.render()` (the page's). Calling its own left "Full
   figures on the Market page" changing the address but not the page, live
@@ -1210,6 +1237,13 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
 - **HillView Senibong Cove total units = 1500.** TEDUH says 416; her Excel had 383
   at one point. She chose 1500.
 - **Parkland total units = 2156**, despite a 2152 conflict elsewhere. Her call.
+- **54 totals now follow TEDUH** (her call, 24 Dec 2026: "fix the total follow
+  teduh"): the 53 projects whose total was higher than TEDUH's although TEDUH
+  shows every unit sold (BSP21 2602 -> 2149, 3,120 units in all), and Emilia
+  24 -> 99. TEDUH drops some completed projects' units from its list, so these
+  rows now read 100% sold. The other totals that differ (HillView, 20Trees, The
+  Shang Residence, Sapphire Springs, Tamansari, Sentrio, Lavender, Taman Kinding
+  Flora, Accent PJ, Haus on 15) were left as they were.
 - **The June 19 / June 26 gaps stay as they are.** "Skip june gap."
 - **Calia** is 281 on 31.07 and 284 on 07.08. An earlier 119 was a typo producing
   a false −156.
@@ -1222,8 +1256,10 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
   phase 1 is Embun, 12369-1, 51 units, completed Dec 2016. Phase 2 is
   **Emery**: its first 16 units are TEDUH's `12369-2` (registered as "EMBUN",
   APDL 2014-06-25, all sold), and the remaining 36 units are **not on TEDUH**
-  -- no 12369-3 exists. Emery's tracker row carries total_units 52 on her
-  instruction; the phase walk will catch 12369-3 when it registers.
+  -- no 12369-3 exists. Emery's tracker row carried total_units 52 on her
+  instruction. Since then 12369-3 has registered (RESIDENSI EMERI, 70 units, its
+  own row), and on 24 Dec 2026 her "follow teduh" made Embun 32 and Emery 7,
+  the units TEDUH still lists. Emery's remark still says "First 16 units".
 - **Aetas naming (avaland tracker), 04 Sep 2026.** `20017-1` (Residensi Aetas
   Damansara) is **Aetas Damansara** -- it was mislabelled "Aetas Taman Desa" in
   an earlier sheet. Aetas Taman Desa is a separate, not-yet-launched Avaland
@@ -1244,6 +1280,17 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
 The dashboard uses a validated two-colour palette, `#2a78d6` blue and `#eb6834`
 orange. Bars are weekly sales, the overlaid line is the 4-week average pace — same
 units, **one axis**. Never introduce a dual axis.
+
+**Every chart must answer a tap** (24 Dec 2026, from the whole-site check in
+drafts/visual-draft.html). The tracker charts hid their figures on every
+`pointerleave`, which a touch screen sends as the finger lifts, so on an iPad
+they never showed one. Use `onHit()` for a chart's hit areas, never a bare
+`pointerleave` or an SVG `<title>`.
+
+**PDF headings**: "+N over these 4 weeks" is the sum of the NEW figures printed
+under it (`new_figures()` in build_pdf.py). Until 24 Dec 2026 it was last
+column less first, which dropped the first week: Johor said +303 for +396, and
+Armani +484 for +101 because of the Hallson KLCC glitch.
 
 ## Table colours
 

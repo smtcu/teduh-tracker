@@ -17,6 +17,11 @@ cost no extra request. scrape_teduh.py calls unit_prices() on each code's
 reply and summarise() on a project's units (all its codes together), and
 writes the rows with save(); build_dashboard.py reads them with load().
 
+  - Prices TEDUH plainly typed wrong (RM 910,827,145,041 at Phase A2, RM 1,240
+    at Setia Eco Glades) are left out of every price figure and flagged with a
+    short note (her call, 24 Dec 2026). See odd_list() and odd_spa(). The unit
+    itself still counts in units and sold.
+
 Counts here are TEDUH's own: a completed project whose unsold units have
 dropped off TEDUH's listing has fewer units here than her total units.
 """
@@ -30,9 +35,16 @@ import statistics
 BANDS = [0, 300_000, 500_000, 700_000, 1_000_000, 1_500_000,
          2_000_000, 3_000_000, 5_000_000]
 
+# A price outside these is a typing mistake, not a home: the cheapest real ones
+# on TEDUH are RM 42,000 low-cost homes, the dearest RM 37.8m (Eden, 24 Dec 2026).
+ODD_BELOW, ODD_ABOVE = 25_000, 100_000_000
+# A signed price under a fifth of its own list price has digits missing: across
+# every project the real ones stop at about half, the wrong ones start at 18%.
+ODD_SPA_SHARE = 0.2
+
 FIELDS = ["codes", "date", "units", "sold", "priced", "list_lo", "list_hi",
           "unsold_from", "spa_n", "spa_lo", "spa_hi", "gap", "gap_lo", "gap_hi",
-          "bumi", "bumi_sold", "bands"]
+          "bumi", "bumi_sold", "bands", "odd", "odd_eg"]
 
 
 def money(v):
@@ -54,6 +66,18 @@ def unit_prices(payload):
                         u.get("status") == "sold",
                         str(u.get("kuotaBumi") or "").strip().lower() == "ya"))
     return out
+
+
+def odd_list(price):
+    return bool(price) and not ODD_BELOW <= price <= ODD_ABOVE
+
+
+def odd_spa(lst, spa):
+    if not spa:
+        return False
+    if not ODD_BELOW <= spa <= ODD_ABOVE:
+        return True
+    return bool(lst) and not odd_list(lst) and spa < lst * ODD_SPA_SHARE
 
 
 def band_of(price):
@@ -78,7 +102,24 @@ def _med(xs):
 
 
 def summarise(units, codes, date):
-    """One row for a project from all its codes' units (see FIELDS)."""
+    """One row for a project from all its codes' units (see FIELDS).
+
+    odd counts the units with a price TEDUH typed wrong; odd_eg holds those
+    prices, [["list" | "SPA", RM], ...], furthest out first, four at most.
+    """
+    odd, eg = 0, set()
+    clean = []
+    for lst, spa, is_sold, bumi in units:
+        ol, os_ = odd_list(lst), odd_spa(lst, spa)
+        odd += ol or os_
+        if ol:
+            eg.add(("list", lst))
+        elif os_:
+            eg.add(("SPA", spa))
+        clean.append((None if ol else lst, None if os_ else spa, is_sold, bumi))
+    units = clean
+    eg = sorted(eg, key=lambda x: (-x[1] if x[1] > ODD_ABOVE else x[1]))
+    eg = sorted(eg, key=lambda x: x[1] <= ODD_ABOVE)[:4]
     priced = [u for u in units if u[0]]
     sold = [u for u in units if u[2]]
     unsold = [u for u in priced if not u[2]]
@@ -109,6 +150,7 @@ def summarise(units, codes, date):
         "bumi": sum(1 for u in units if u[3]),
         "bumi_sold": sum(1 for u in units if u[3] and u[2]),
         "bands": json.dumps(bands, separators=(",", ":")),
+        "odd": odd, "odd_eg": json.dumps([list(x) for x in eg], separators=(",", ":")) if eg else "",
     }
 
 
@@ -124,7 +166,7 @@ def load(path):
                 v = r.get(k, "")
                 if k in ("codes", "date"):
                     row[k] = v
-                elif k == "bands":
+                elif k in ("bands", "odd_eg"):
                     row[k] = json.loads(v) if v else []
                 elif v == "":
                     row[k] = None
@@ -132,6 +174,60 @@ def load(path):
                     row[k] = float(v) if "." in v else int(v)
             out[row["codes"]] = row
     return out
+
+
+WEEK_FIELDS = ["week", "codes", "bands"]
+
+
+def save_week(path, date, fresh):
+    """Friday's units and sold units by price band, one row per project.
+
+    Kept every Friday (her call, 24 Dec 2026) so the Analysis page's Price tab
+    can show what sold in the last four weeks; teduh_prices.csv holds only the
+    newest reading. bands is [[band, units, sold], ...]. A second run on the
+    same Friday replaces that Friday's rows; other weeks are never touched.
+    """
+    rows = {}
+    if os.path.exists(path):
+        with open(path, newline="", encoding="utf-8") as f:
+            rows = {(r["week"], r["codes"]): r["bands"] for r in csv.DictReader(f)}
+    for r in fresh:
+        bands = [[b[0], b[1], b[2]] for b in json.loads(r["bands"] or "[]")]
+        rows[(date, r["codes"])] = json.dumps(bands, separators=(",", ":"))
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(WEEK_FIELDS)
+        for (week, codes) in sorted(rows):
+            w.writerow([week, codes, rows[(week, codes)]])
+    return len(fresh)
+
+
+def week_change(path, days=28):
+    """What sold by band between the newest saved Friday and the one `days`
+    before it: (weeks saved, from, to, {codes: {band: units sold}}).
+
+    from is "" until a Friday that far back is saved. A project with no row on
+    the earlier Friday is left out: build_dashboard decides if it is new.
+    """
+    from datetime import date, timedelta
+    by = {}
+    if os.path.exists(path):
+        with open(path, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                by.setdefault(r["week"], {})[r["codes"]] = {b[0]: b[2] for b in json.loads(r["bands"] or "[]")}
+    weeks = sorted(by)
+    if not weeks:
+        return [], "", "", {}
+    to = weeks[-1]
+    frm = (date.fromisoformat(to) - timedelta(days=days)).isoformat()
+    if frm not in by:
+        return weeks, "", to, {}
+    out = {}
+    for codes, now in by[to].items():
+        then = by[frm].get(codes)
+        if then is not None:
+            out[codes] = {i: now.get(i, 0) - then.get(i, 0) for i in sorted(set(now) | set(then))}
+    return weeks, frm, to, out
 
 
 def save(path, fresh, keep_codes):

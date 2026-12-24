@@ -866,6 +866,11 @@ if BD:
     if shutil.which("node"):
         rc = subprocess.run(["node", "--check", os.path.join(ROOT, "scripts", "analysis.js")], capture_output=True)
         ck(rc.returncode == 0, "analysis.js parses")
+    for a in ["summary", "price", "launch"]:
+        ck(f"ANSWERS.{a} = " in ajs and f"['{a}', " in ajs, f"the Analysis page has its {a} tab")
+    ck("a: 'summary'," in ajs, "the Analysis page opens on Summary")
+    ck("const nameKey = p => baseKey(p) + (inTwo(p)" in ajs, "one name in two states is two projects (Daisy, Jasmine)")
+    ck("GLITCH[c]" in ajs and "x[0] < bad[0] || x[0] > bad[1]" in ajs, "readings TEDUH got wrong are skipped on the Analysis page")
 
 # --------------------------------------------------------------------------
 section("Weekly sales chart axis")
@@ -904,6 +909,32 @@ if PRX:
     ck(int(r["units"]) == len(units) and int(r["sold"]) == 3, "unit and sold counts are every unit, priced or not")
     ck(PRX.label(0) == "Below 300k" and PRX.label(len(PRX.BANDS) - 1).endswith("and above"), "band labels read whole")
     ck(PRX.band_of(300000) == 1 and PRX.band_of(299999) == 0, "a price on a band edge goes to the higher band")
+    # Prices TEDUH typed wrong (24 Dec 2026): out of every figure, flagged, units still counted.
+    ou = [(536888, 536888, True, False), (910827145041, 910827145041, True, False), (1240, 1240, True, False),
+          (555412, 6163, True, False), (828900, 117700, True, False), (42000, 42000, True, False), (825000, 441000, True, False)]
+    o = PRX.summarise(ou, ["1-1"], "2026-12-24")
+    ck((o["units"], o["sold"], o["priced"], o["odd"]) == (7, 7, 5, 4), "a wrong price is flagged; its unit still counts as a unit and as sold")
+    ck((o["list_lo"], o["list_hi"], o["spa_lo"], o["spa_hi"]) == (42000, 828900, 42000, 536888), "wrong prices stay out of the price ranges; RM 42,000 homes and a 47% discount stay in")
+    ck(_j.loads(o["odd_eg"])[0] == ["list", 910827145041] and r["odd"] == 0 and r["odd_eg"] == "", "the wrong prices are kept for the note, and only when there are any")
+    if BD:
+        ck("function oddNote(" in BD.TEMPLATE and "'RM !'" in BD.TEMPLATE and "oddNote(r)" in BD.TEMPLATE, "the page flags a wrong TEDUH price with a short note")
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        wf = os.path.join(td, "w.csv")
+        r0 = dict(r, bands="[[1,3,1,0,0,0],[4,1,0,0,0,0]]")
+        PRX.save_week(wf, "2026-12-11", [r0]); PRX.save_week(wf, "2026-12-18", [r0])
+        ck(PRX.week_change(wf)[1] == "", "price bands: no four-week figure until a Friday four weeks back is saved")
+        r1 = dict(r, bands="[[1,3,3,0,0,0],[4,1,0,0,0,0]]")
+        PRX.save_week(wf, "2027-01-08", [r0]); PRX.save_week(wf, "2027-01-08", [r1])
+        wk = PRX.week_change(wf)
+        ck(wk == (["2026-12-11", "2026-12-18", "2027-01-08"], "2026-12-11", "2027-01-08", {"1-1": {1: 2, 4: 0}}),
+           "price bands: sold in four weeks is Friday less Friday, and a second run replaces its own Friday")
+    bw = os.path.join(ROOT, "data", "teduh_price_bands_weekly.csv")
+    if os.path.exists(bw):
+        from datetime import date as _d
+        with open(bw, newline="", encoding="utf-8") as fh:
+            wks = {x["week"] for x in csv.DictReader(fh)}
+        ck(all(_d.fromisoformat(w).weekday() == 4 for w in wks), "teduh_price_bands_weekly.csv holds Fridays only")
     pf = os.path.join(ROOT, "data", "teduh_prices.csv")
     if os.path.exists(pf):
         # load() hands the bands back already decoded.
@@ -1244,6 +1275,33 @@ if BD:
     ck("f.named === false" in T and 'fo["named"] = bool(PR.name_from_note(' in open(
         os.path.join(ROOT, "scripts", "build_dashboard.py"), encoding="utf-8").read(),
        "the pre-launch Check banner names a project only when Accept's name rule does")
+
+# --------------------------------------------------------------------------
+section("PDF totals, taps, Market boxes and the Map's key (24 Dec 2026)")
+# --------------------------------------------------------------------------
+BP = mods.get("build_pdf")
+if BP:
+    # 4 weeks shown, one before them, a glitch in the first: the heading adds the
+    # NEW column up (-400 -76 -14 +508 = +18), never last less first (+418).
+    _s = {"w0": 1095, "w1": 695, "w2": 619, "w3": 605, "w4": 1113}
+    ck(BP.new_figures(_s, "w0", ["w1", "w2", "w3", "w4"]) == [-400, -76, -14, 508]
+       and BP.new_figures({"w2": 5, "w4": 9}, "w0", ["w1", "w2", "w3", "w4"]) == [None, None, None, 4],
+       "new_figures(): each column's NEW, nothing for a first reading or a gap")
+    _b = open(os.path.join(ROOT, "scripts", "build_pdf.py"), encoding="utf-8").read()
+    ck(_b.count("new_figures(s, prior, cols)") == 3 and "moved += sum(v or 0 for v in new_figures(s, prior, cols))" in _b,
+       "a PDF heading's 'over these weeks' is the sum of the NEW figures printed under it")
+if BD:
+    T = BD.TEMPLATE
+    _mk = open(os.path.join(ROOT, "scripts", "market.js"), encoding="utf-8").read()
+    _mp = open(os.path.join(ROOT, "scripts", "map.js"), encoding="utf-8").read()
+    ck("hit.addEventListener('pointerdown', show)" in T and T.count("onHit(hit, e =>") == 3
+       and "addEventListener('pointerleave', hideTip)" not in T and "createElementNS(ns, 'title')" not in _mk,
+       "tracker charts and Market's price per sq ft chart show their figures on a tap (onHit)")
+    ck("#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fit" in T
+       and not any("nowrap" in ln for ln in T.splitlines() if ".mkkpi .v" in ln or "#prcard .kpi .v" in ln),
+       "a long figure in a Market or Prices box wraps instead of running under the next box")
+    ck(_mp.count("pinKey()") == 3 and "#sec-map .pk i{" in T,
+       "the Map says what its pin colours mean with the panel hidden (tag and card)")
 
 print()
 if FAILS:

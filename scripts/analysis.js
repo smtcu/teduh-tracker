@@ -13,8 +13,16 @@
      100% after the last one below it. A project already sold out at its first
      reading was never seen selling out, so its time is only "at most" (APDL to
      that reading) and is drawn pale; it ranks by that figure (25 Nov 2026);
-   - rows with the same name on one tracker are one project, but a year or type
-     only brings in the phases that fit it;
+   - rows with the same name on one tracker *and in one state* are one project,
+     but a year or type only brings in the phases that fit it. The same name in
+     two states (Scientex's Daisy and Jasmine) is two projects, and each name
+     then carries its state (24 Dec 2026);
+   - the page opens on Summary: four weeks to the last Friday against the four
+     before, over the projects read at all three Fridays, and every sentence is
+     worked out from the figures under it (24 Dec 2026);
+   - "no sales" leaves out a project TEDUH itself shows as sold out: her total
+     is higher than TEDUH's there, but nothing is left on TEDUH to sell;
+   - readings TEDUH got wrong are skipped (GLITCH below), on this page only;
    - "last five years" is calendar years, by APDL date;
    - pace is four weeks, Friday to Friday, unless another period is picked;
    - every total is her total units. A row that shows more sold than its total
@@ -57,16 +65,28 @@ const AN = (() => {
     : v.startsWith('a:') ? (p.tracker === v.slice(2) || p.codes.some(c => codesOf.get(v) && codesOf.get(v).has(c)))
     : (p.tracker + '|' + p.group === v.slice(2) || p.codes.some(c => codesOf.get(v) && codesOf.get(v).has(c)));
   const whyOut = p => !p.codes.length ? 'nocode' : nil(p.todaySold) ? 'noread' : !p.units ? 'nounits' : p.todaySold > p.units ? 'over' : '';
-  const nameKey = p => p.tracker + '|' + p.name.trim().toLowerCase();
+  const baseKey = p => p.tracker + '|' + p.name.trim().toLowerCase();
+  const nameStates = new Map();       // the states one name is used in
+  ALL.forEach(p => { if (!p.codes.length || !p.state) return; const k = baseKey(p); if (!nameStates.has(k)) nameStates.set(k, new Set()); nameStates.get(k).add(p.state); });
+  const inTwo = p => (nameStates.get(baseKey(p)) || new Set()).size > 1;
+  const nameKey = p => baseKey(p) + (inTwo(p) ? '|' + (p.state || '').toLowerCase() : '');
+  const showName = p => p.name.trim() + (inTwo(p) && p.state ? ' (' + p.state + ')' : '');
   const phaseCount = new Map();
   ALL.forEach(p => { if (!whyOut(p)) phaseCount.set(nameKey(p), (phaseCount.get(nameKey(p)) || 0) + 1); });
 
   /* ---------- readings ---------- */
+  /* Readings TEDUH got wrong, by code: every reading from-to is skipped and the
+     one before it stands. Armani Hallson KLCC fell from 1,095 to 602 and came
+     back to 1,109 in one day; she confirmed it was a glitch (24 Dec 2026). */
+  const GLITCH = { '30256-2': ['2026-11-22', '2026-12-15'] };
+  /* Days TEDUH was down, marked under the weekly chart. */
+  const DOWN = [{ from: '2026-11-15', to: '2026-11-17', text: 'TEDUH maintenance' }];
   const reads = new Map();
   const readsOf = p => {
     if (!reads.has(p)) {
       const m = new Map(); p.weekly.forEach(x => m.set(x.d, x.v)); p.series.forEach(x => m.set(x.d, x.v));
-      reads.set(p, [...m].sort((a, b) => a[0] < b[0] ? -1 : 1));
+      const bad = p.codes.map(c => GLITCH[c]).find(Boolean);
+      reads.set(p, [...m].filter(x => !bad || x[0] < bad[0] || x[0] > bad[1]).sort((a, b) => a[0] < b[0] ? -1 : 1));
     }
     return reads.get(p);
   };
@@ -102,11 +122,11 @@ const AN = (() => {
   }
 
   /* ---------- what is being asked ---------- */
-  const blank = () => ({ a: 'top', n: 10, by: 'pct', dir: -1, dev: new Set(), place: new Set(), type: '', y0: '', y1: '', name: [],
-    per: 'w4', pm: 'fast', gby: 'dev', ents: [], picks: [], sv: 'year', ly: 'pct' });
+  const blank = () => ({ a: 'summary', n: 10, by: 'pct', dir: -1, dev: new Set(), place: new Set(), type: '', y0: '', y1: '', name: [],
+    per: 'w4', pm: 'fast', gby: 'dev', ents: [], picks: [], sv: 'year', ly: 'pct', pr: 'date' });
   let S = blank();
 
-  const fitsName = (p, list) => !list.length || list.some(n => norm(p.name).includes(n) || norm(p.teduhName).includes(n) || p.codes.includes(n.replace(/ /g, '-')));
+  const fitsName = (p, list) => !list.length || list.some(n => norm(p.name).includes(n) || norm(showName(p)) === n || norm(p.teduhName).includes(n) || p.codes.includes(n.replace(/ /g, '-')));
   function rowsFor(Q) {
     let L = Q.dev.size ? ALL.filter(p => Q.dev.has(p.tracker)) : ONCE;
     if (Q.place.size) L = L.filter(p => [...Q.place].some(v => inPlace(p, v)));
@@ -122,7 +142,7 @@ const AN = (() => {
       const units = rows.reduce((a, p) => a + p.units, 0), sold = rows.reduce((a, p) => a + p.todaySold, 0);
       const ap = rows.map(p => p.apdl).filter(Boolean).sort(), dv = [...new Set(rows.map(p => p.developer).filter(Boolean))];
       const kinds = [...new Set(rows.map(p => p.kind).filter(Boolean))];
-      return { key, rows, name: rows[0].name.trim(), tracker: rows[0].tracker, dev: dv.length === 1 ? dv[0] : rows[0].trackerLabel,
+      return { key, rows, name: showName(rows[0]), tracker: rows[0].tracker, dev: dv.length === 1 ? dv[0] : rows[0].trackerLabel,
         units, sold, unsold: units - sold, pct: sold / units, apdl: ap[0] || '', phases: rows.length, all: phaseCount.get(key) || rows.length,
         state: [...new Set(rows.map(p => p.state).filter(Boolean))].join(' / '), kind: kinds.length > 1 ? 'Mixed' : kinds[0] || '',
         perMonth: ap[0] ? sold / Math.max(1, days(ap[0], DATA.todayDate) / 30.44) : null };
@@ -218,6 +238,7 @@ const AN = (() => {
     outK: { h: 'How known', t: 'text', f: g => g.seen ? 'Seen selling out' : 'At most: already sold out at first reading' },
     inP: { h: 'Sold in period', t: 'plus', f: g => g.inP }, pw: { h: 'Per week', t: 'dec', f: g => g.pw }, months: { h: 'Months left', t: 'dec', f: g => g.months },
   };
+  const goneOnTeduh = g => g.rows.every(p => p.price && p.price.units > 0 && p.price.sold >= p.price.units);
   const cols = keys => keys.split(' ').map(k => COL[k]);
   const BY = { pct: 'sold %', sold: 'units sold', perMonth: 'units sold per month since APDL', soldOut: 'time to sell out' };
   const ranker = (k, dir) => (a, b) => {
@@ -227,7 +248,7 @@ const AN = (() => {
   };
   const cut = (list, n) => n > 0 ? list.slice(0, n) : list;
 
-  /* ---------- the five answers ----------
+  /* ---------- the answers ----------
      Each returns {head, line, note, cols, rows, chart}. */
   const ANSWERS = {
     top(Q) {
@@ -250,8 +271,9 @@ const AN = (() => {
          filter says the same), so those two lists leave them out. */
       const fresh = g => g.rows.every(p => p.apdl > per.from), weak = Q.pm === 'slow' || Q.pm === 'stalled';
       const young = weak ? out.filter(g => g.unsold > 0 && fresh(g)) : [];
-      const open = out.filter(g => g.unsold > 0 && !(weak && fresh(g)));
-      const seen = weak ? out.filter(g => !fresh(g)) : out;
+      const gone = weak ? out.filter(g => g.unsold > 0 && !fresh(g) && g.inP <= 0 && goneOnTeduh(g)) : [];
+      const open = out.filter(g => g.unsold > 0 && !(weak && fresh(g)) && !gone.includes(g));
+      const seen = weak ? out.filter(g => !fresh(g) && !gone.includes(g)) : out;
       const defs = {
         fast: ['Fastest selling', () => out.filter(g => g.inP > 0).sort(ranker('inP', -1))],
         slow: ['Slowest selling', () => open.slice().sort((a, b) => (a.inP - b.inP) || (b.unsold - a.unsold))],
@@ -266,7 +288,7 @@ const AN = (() => {
         : Q.pm === 'stalled' ? plural(full.length, 'project') + ' of ' + nf(seen.length) + ' sold nothing ' + per.label + ', holding ' + nf(full.reduce((a, g) => a + g.unsold, 0)) + ' unsold units.'
         : L[0].name + ' would sell its last ' + nf(L[0].unsold) + ' units in ' + num(L[0].months, 1) + ' months at its pace ' + per.label + '.';
       let note = among(seen.length, seen.reduce((a, g) => a + g.phases, 0)) + ' Sales are net of cancellations, ' + per.label + ' (' + fdate(per.from, true) + ' reading to ' + fdate(per.to, true) + ').'
-        + (Q.pm === 'left' ? ' Months left is unsold units at the same weekly pace; a short period makes it jumpy.' : '') + COMB + (young.length ? ' Not counted: ' + plural(young.length, 'project') + ' launched inside the period.' : '') + leftText(P.left, short) + tail;
+        + (Q.pm === 'left' ? ' Months left is unsold units at the same weekly pace; a short period makes it jumpy.' : '') + COMB + (young.length ? ' Not counted: ' + plural(young.length, 'project') + ' launched inside the period.' : '') + (gone.length ? ' Not counted: ' + plural(gone.length, 'project') + ' that TEDUH shows as sold out, so nothing is left there to sell.' : '') + leftText(P.left, short) + tail;
       if (!out.length && short.length) {
         const first = short.flatMap(g => g.rows).map(p => (readsOf(p)[0] || [''])[0]).filter(Boolean).sort()[0];
         note = 'No readings that far back: the earliest for these projects is ' + fdate(first) + '. Pick a shorter period.';
@@ -509,6 +531,160 @@ const AN = (() => {
     host.appendChild(svg);
   }
 
+  /* ---------- Summary, Price and New launches (24 Dec 2026) ---------- */
+  const noYears = Q => ({ ...Q, y0: '', y1: '' });
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v));
+  const minus = v => v < 0 ? '−' + nf(-v) : nf(v);
+  const PRICE_FROM = String(THIS_YEAR - 2), NEW_DAYS = 183, FEW = 200;
+  const newFrom = () => addDays(DATA.todayDate, -NEW_DAYS);
+  const kept = c => ({ h: c[0], t: c[1], f: c[2] });
+  function launched(Q) {
+    const P = pool(noYears(Q)), from = newFrom(), all = P.list.filter(g => g.apdl && g.apdl >= from);
+    return { P, from, all, units: all.reduce((a, g) => a + g.units, 0), sold: all.reduce((a, g) => a + g.sold, 0), none: all.filter(g => !g.sold) };
+  }
+  /* A plain table of our own: heads are strings ("<" in front = left-aligned),
+     cells are strings, or {g} for a project's name, or {d} for a coloured change. */
+  function table(host, heads, rows, cls) {
+    const sc = el('div', 'scroll antab ' + (cls || '')), tb = el('table'), th = el('thead'), hr = el('tr'), bd = el('tbody');
+    const left = heads.map(h => h[0] === '<');
+    heads.forEach((h, i) => hr.appendChild(el('th', left[i] ? 'l' : '', left[i] ? h.slice(1) : h)));
+    th.appendChild(hr); tb.appendChild(th);
+    rows.forEach(r => { const tr = el('tr'); r.forEach((c, i) => {
+      const td = el('td', left[i] ? 'l' : '');
+      if (c && c.g) { td.classList.add('nm'); const b = el('button', 'anlink', c.g.name); b.title = 'Open on the ' + labelOf(c.g.tracker) + ' tracker'; b.onclick = () => goTo(c.g); td.appendChild(b); td.appendChild(el('span', 'sotag', c.g.state || labelOf(c.g.tracker))); }
+      else if (c && typeof c === 'object') { td.textContent = signed(c.d); if (c.d) td.classList.add(c.d > 0 ? 'up' : 'dn'); }
+      else td.textContent = c;
+      tr.appendChild(td); }); bd.appendChild(tr); });
+    tb.appendChild(bd); sc.appendChild(tb); host.appendChild(sc);
+  }
+  /* Units added and units put back to unsold, by week ending Friday, from the
+     day-to-day readings. A project counts from its second reading. */
+  function weeklyMoves(rows, n) {
+    const last = DATA.weekLatest, W = [];
+    for (let i = n - 1; i >= 0; i--) W.push({ to: addDays(last, -7 * i), from: addDays(last, -7 * i - 7), up: 0, down: 0 });
+    rows.forEach(p => { const R = readsOf(p); for (let i = 1; i < R.length; i++) {
+      const v = R[i][1] - R[i - 1][1]; if (!v) continue;
+      const w = W.find(x => R[i][0] > x.from && R[i][0] <= x.to); if (w) { if (v > 0) w.up += v; else w.down -= v; }
+    } });
+    return W;
+  }
+  function moves(host, W) {
+    const lg = el('div', 'lg');
+    [['var(--blue)', 'Added to sold'], ['var(--orange)', 'Put back to unsold']].forEach(([col, t]) => { const s = el('span'), i = el('i', 'sw'); i.style.background = col; s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s); });
+    host.appendChild(lg);
+    const box = el('div', 'anwk'); host.appendChild(box);
+    const w = Math.max(600, CW(host)), up = Math.max(1, ...W.map(x => x.up)), dn = Math.max(0, ...W.map(x => x.down)), k = 170 / (up + dn), top = 20, base = top + up * k, H = base + dn * k + 54;
+    const svg = sv('svg', { width: '100%', viewBox: `0 0 ${w} ${H}`, role: 'img', 'aria-label': 'Units added to sold and put back to unsold, by week' }), step = w / W.length, bw = Math.min(56, step * .62);
+    svg.appendChild(sv('line', { x1: 0, x2: w, y1: base, y2: base, class: 'gl' }));
+    W.forEach((x, i) => {
+      const cx = step * (i + .5), t = (y, s, c) => { const e = sv('text', { x: cx, y, 'text-anchor': 'middle', class: c }); e.textContent = s; svg.appendChild(e); };
+      svg.appendChild(sv('rect', { x: cx - bw / 2, y: base - x.up * k, width: bw, height: Math.max(1, x.up * k), rx: 3, fill: 'var(--blue)', class: 'mark' }));
+      if (x.down) svg.appendChild(sv('rect', { x: cx - bw / 2, y: base + 2, width: bw, height: Math.max(1, x.down * k), rx: 3, fill: 'var(--orange)', class: 'mark' }));
+      t(base - x.up * k - 5, nf(x.up), 'vlab'); if (x.down) t(base + x.down * k + 15, nf(x.down), 'vlab');
+      t(H - 18, fdate(x.to, true), 'tk');
+      const d = DOWN.find(q => q.to > x.from && q.from <= x.to); if (d) t(H - 4, d.text, 'tk');
+      hot(svg, step * i, 0, step, H, e => showTip(e, [{ value: nf(x.up), label: 'added to sold', color: 'var(--blue)' }, { value: nf(x.down), label: 'put back to unsold', color: 'var(--orange)' }, { value: signed(x.up - x.down), label: 'net' }], 'Week to ' + fdate(x.to)));
+    });
+    box.appendChild(svg);
+  }
+  ANSWERS.summary = Q0 => {
+    const Q = noYears(Q0), P = pool(Q), to = DATA.weekLatest, mid = addDays(to, -28), from = addDays(to, -56), st = scopeText(Q);
+    const net = (g, a, b) => { const v = g.rows.map(p => soldIn(p, a, b)); return v.some(nil) ? null : v.reduce((x, y) => x + y, 0); };
+    const all = P.list.map(g => { const cur = net(g, mid, to), prev = net(g, from, mid); return { ...g, cur, prev, diff: nil(cur) || nil(prev) ? null : cur - prev }; });
+    const both = all.filter(g => g.diff !== null), sum = (L, k) => L.reduce((a, g) => a + g[k], 0);
+    const cur = sum(both, 'cur'), prev = sum(both, 'prev'), diff = cur - prev, ch = prev > 0 ? diff / prev : null;
+    const steady = diff === 0 || (ch !== null && Math.abs(ch) <= .05);
+    const chText = ch === null ? '' : ' (' + (diff < 0 ? '−' : '+') + num(Math.abs(ch) * 100, 1) + '%)';
+    const head = (steady ? 'Sales held steady' : diff > 0 ? 'Sales rose' : 'Sales fell') + ' over the last four weeks: ' + st;
+    const pts = [plural(both.length, 'project') + ' sold ' + nf(cur) + ' units net in the four weeks to ' + fdate(to) + ', against ' + nf(prev) + ' in the four weeks before' + chText + '.'];
+    /* One project behind most of the change, if there is one. */
+    const big = both.filter(g => g.diff && Math.sign(g.diff) === Math.sign(diff)).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+    if (big && both.length > 5 && Math.abs(diff) >= 10 && Math.abs(big.diff) >= Math.abs(diff) / 2)
+      pts.push('The biggest part of that is ' + big.name + ': ' + minus(big.cur) + ' against ' + minus(big.prev) + '. Without it, sales were ' + nf(cur - big.cur) + ' against ' + nf(prev - big.prev) + '.');
+    const cutBy = key => { const m = new Map(); all.forEach(g => { const k = g[key]; if (!k) return; if (!m.has(k)) m.set(k, { k, cur: 0, prev: 0, unsold: 0 }); const r = m.get(k); r.unsold += g.unsold; if (g.diff !== null) { r.cur += g.cur; r.prev += g.prev; } }); return [...m.values()].sort((a, b) => b.cur - a.cur || b.unsold - a.unsold); };
+    const states = cutBy('state'), kinds = cutBy('kind');
+    if (states.length > 1) {
+      const o = states.slice().sort((a, b) => (b.cur - b.prev) - (a.cur - a.prev)), u = o[0], d = o[o.length - 1], b = [];
+      if (u.cur > u.prev) b.push(u.k + ' rose the most, ' + minus(u.cur) + ' against ' + minus(u.prev));
+      if (d.cur < d.prev) b.push(d.k + ' fell the most, ' + minus(d.cur) + ' against ' + minus(d.prev));
+      if (b.length) pts.push(b.join('; ') + '.');
+    }
+    const sell = all.filter(g => g.cur > 0).sort((a, b) => b.cur - a.cur), sT = sum(sell, 'cur');
+    if (sell.length > 20) pts.push('The ten best sellers made ' + pf(sum(sell.slice(0, 10), 'cur') / sT) + ' of the ' + nf(sT) + ' units sold by ' + plural(sell.length, 'project') + '.');
+    const stalled = ANSWERS.pace({ ...Q, pm: 'stalled', per: 'w4', n: 0 }).rows, L = launched(Q);
+    const why = g => { const day = g.rows.flatMap(p => readsOf(p).filter(x => x[0] > mid && x[0] <= to).map(x => [x[0], x[1] - (at(p, addDays(x[0], -1)) || 0)])).sort((a, b) => a[1] - b[1])[0];
+      return !g.prev && g.sold === at4(g) ? 'First sales recorded' : g.pct >= .95 && g.diff < 0 ? pf(g.pct) + ' sold, little left' : g.diff < 0 && day && day[1] <= -40 ? nf(-day[1]) + ' put back to unsold on ' + fdate(day[0], true) : g.cur < 0 ? 'More put back than sold' : !g.prev && g.cur > 0 ? 'No sales the 4 weeks before' : ''; };
+    const at4 = g => g.rows.every(p => at(p, mid) === 0) ? g.sold : -1;
+    const movers = both.filter(g => g.unsold > 0 || g.diff > 0), up = movers.filter(g => g.diff > 0).sort((a, b) => b.diff - a.diff || b.cur - a.cur).slice(0, 6), down = movers.filter(g => g.diff < 0).sort((a, b) => a.diff - b.diff || a.cur - b.cur).slice(0, 6);
+    const rowsUsed = P.list.flatMap(g => g.rows), glitch = P.list.filter(g => g.rows.some(p => p.codes.some(c => GLITCH[c])));
+    const hs = ['Last 4 wks', 'Before', 'Change'];
+    return { head, points: pts, line: pts.join(' '), noTable: true,
+      note: among(P.list.length, P.phases) + ' Sales are net of units put back to unsold. The comparison uses only projects read on ' + fdate(from, true) + ', ' + fdate(mid, true) + ' and ' + fdate(to, true) + '.'
+        + glitch.map(g => ' ' + g.name + '’s wrong TEDUH readings (' + g.rows.flatMap(p => p.codes).filter(c => GLITCH[c]).map(c => fdate(GLITCH[c][0], true) + ' to ' + fdate(GLITCH[c][1], true)).join(', ') + ') are skipped.').join('') + leftText(P.left),
+      cols: cols('rank name').concat([kept(['Last 4 weeks', 'plus', g => g.cur]), kept(['4 weeks before', 'plus', g => g.prev]), kept(['Change', 'plus', g => g.diff])], cols('sold units unsold pct apdl dev state kind')),
+      rows: all.slice().sort((a, b) => nil(a.cur) - nil(b.cur) || b.cur - a.cur || b.sold - a.sold),
+      chart: h => {
+        const k = el('div', 'ankpis'); h.appendChild(k);
+        const tile = (l, v, s, a) => { const b = el(a ? 'button' : 'div', 'ankpi'); b.appendChild(el('span', '', l)); b.appendChild(el('b', '', v)); b.appendChild(el('span', '', s)); if (a) b.onclick = () => { Object.assign(S, { y0: '', y1: '', n: 10 }, a); fixBy(); show(); }; k.appendChild(b); };
+        const units = sum(P.list, 'units'), sold = sum(P.list, 'sold');
+        tile('Net units sold, last 4 weeks', nf(cur), nf(prev) + ' the 4 weeks before' + chText, { a: 'pace', pm: 'fast', per: 'w4' });
+        tile('Unsold units', nf(units - sold), 'of ' + nf(units) + '; ' + pf(sold / units) + ' sold', { a: 'supply', sv: 'unsold' });
+        tile('Projects with no sales in 4 weeks', nf(stalled.length), 'holding ' + nf(sum(stalled, 'unsold')) + ' unsold units', { a: 'pace', pm: 'stalled', per: 'w4' });
+        tile('Launched in the last 6 months', nf(L.all.length), L.all.length ? pf(L.sold / L.units) + ' sold (' + nf(L.sold) + ' of ' + nf(L.units) + ' units)' : 'no launches', { a: 'launch' });
+        h.appendChild(el('h4', 'ansub', 'Units added and put back, each week')); moves(h, weeklyMoves(rowsUsed, 12));
+        const two = el('div', 'antwo'); h.appendChild(two);
+        [['By state', 'State', states], ['By type', 'Type', kinds]].forEach(([t, h1, R]) => { const d = el('div'); d.appendChild(el('h4', 'ansub', t)); table(d, ['<' + h1].concat(hs, 'Unsold now'), R.map(r => [r.k, minus(r.cur), minus(r.prev), { d: r.cur - r.prev }, nf(r.unsold)])); two.appendChild(d); });
+        [['Speeding up', up], ['Slowing down', down]].forEach(([t, R]) => { if (!R.length) return; h.appendChild(el('h4', 'ansub', t)); table(h, ['<Project'].concat(hs, 'Sold %', '<Why'), R.map(g => [{ g }, minus(g.cur), minus(g.prev), { d: g.diff }, pf(g.pct), why(g)])); });
+      } };
+  };
+  ANSWERS.launch = Q0 => {
+    const Q = noYears(Q0), L = launched(Q), st = scopeText(Q), BIG = 100;
+    const list = L.all.filter(g => g.units >= BIG).sort((a, b) => b.pct - a.pct || b.sold - a.sold || b.units - a.units), rows = cut(list, Q.n), small = L.all.length - list.length;
+    return { head: 'New launches, last 6 months: ' + st,
+      line: !L.all.length ? '' : plural(L.all.length, 'project') + ' launched ' + nf(L.units) + ' units; ' + nf(L.sold) + ' are sold (' + pf(L.sold / L.units) + ').' + (L.none.length ? ' ' + plural(L.none.length, 'project') + ' with ' + nf(L.none.reduce((a, g) => a + g.units, 0)) + ' units ' + (L.none.length === 1 ? 'has' : 'have') + ' no sales recorded yet.' : ''),
+      note: 'First APDL on or after ' + fdate(L.from) + ', as at ' + fdate(DATA.todayDate) + '. Listed by sold %' + (small ? '; ' + plural(small, 'project') + ' under ' + BIG + ' units ' + (small === 1 ? 'is' : 'are') + ' counted above but not listed' : '') + '. A project whose first phase is older is not a new launch.' + leftText(L.P.left),
+      cols: cols('rank name apdl units sold unsold pct dev state kind'), rows,
+      chart: h => bars(h, rows, g => g.pct, { max: 1, track: true, text: g => pf(g.pct), label: 'sold' }) };
+  };
+  /* Units by TEDUH's list price. Units and sold are TEDUH's own counts. */
+  ANSWERS.price = Q0 => {
+    const Q = Q0.y0 || Q0.y1 ? Q0 : { ...Q0, y0: PRICE_FROM }, P = pool(Q), B = DATA.bandWeeks, w4 = Q.pr === 'w4' && !!B.from;
+    const m = new Map(); let noPrice = 0, late = 0;
+    P.list.flatMap(g => g.rows).forEach(p => {
+      if (!p.price || !p.price.bands.length) { noPrice++; return; }
+      if (!p.state || !p.kind) return;
+      const k = p.state + '|' + p.kind; if (!m.has(k)) m.set(k, { name: p.state + ' ' + p.kind.toLowerCase(), n: 0, units: 0, b: new Map() });
+      const c = m.get(k); c.n++; const cell = l => { if (!c.b.has(l)) c.b.set(l, { units: 0, sold: 0, w4: 0 }); return c.b.get(l); };
+      p.price.bands.forEach(b => { const x = cell(b.label); x.units += b.n; x.sold += b.sold; c.units += b.n; });
+      if (p.price.sold4) p.price.sold4.forEach(([l, v]) => { cell(l).w4 += v; });
+      else if (B.from && p.apdl > B.from) p.price.bands.forEach(b => { cell(b.label).w4 += b.sold; }); else if (B.from) late++;
+    });
+    const C = [...m.values()].sort((a, b) => b.units - a.units).slice(0, 6), rows = [];
+    C.forEach(c => DATA.priceBands.forEach(l => { const x = c.b.get(l); if (x && x.units) rows.push({ name: c.name, band: l, units: x.units, sold: x.sold, unsold: x.units - x.sold, pct: x.sold / x.units, w4: x.w4 }); }));
+    const ok = rows.filter(r => r.units >= FEW), best = ok.slice().sort((a, b) => w4 ? b.w4 - a.w4 : b.pct - a.pct)[0], low = ok.slice().sort((a, b) => a.pct - b.pct)[0];
+    const odd = [...new Set(P.list.flatMap(g => g.rows).filter(p => p.price && (p.price.odd_eg || []).some(x => x[0] === 'list')).map(p => p.name))];
+    const nextAt = B.saved.length ? addDays(B.saved[0], 28) : '';
+    const say = r => r.name + ' at ' + r.band;
+    return { head: (w4 ? 'Sold in the last 4 weeks, by price: ' : 'Sold to date, by price: ') + scopeText(Q), noTable: true,
+      line: !best ? '' : w4 ? say(best) + ' sold the most, ' + nf(best.w4) + ' units.' : say(best) + ' is the most sold, at ' + pf(best.pct) + ' (' + nf(best.sold) + ' of ' + nf(best.units) + ')' + (low && low !== best ? '; ' + say(low) + ' is the least, at ' + pf(low.pct) + ' (' + nf(low.sold) + ' of ' + nf(low.units) + ')' : '') + '.',
+      note: 'List price in RM, from TEDUH’s unit lists, as at ' + fdate(DATA.todayDate) + '. Units here are TEDUH’s count, so totals can differ from your own.' + (C.length < m.size ? ' The ' + C.length + ' largest groups of ' + m.size + ' are shown.' : '')
+        + (w4 ? ' Sales are net, ' + fdate(B.from, true) + ' to ' + fdate(B.to, true) + (late ? ', without ' + plural(late, 'phase') + ' not saved at the start' : '') + '.' : ' Sold to date mixes older and newer projects.' + (!B.from && nextAt ? ' What sold in the last 4 weeks can be shown from ' + fdate(nextAt) + '; prices have been saved every Friday since ' + fdate(B.saved[0]) + '.' : ''))
+        + (noPrice ? ' ' + plural(noPrice, 'phase') + ' with no prices left out.' : '')
+        + (odd.length ? ' Units with a price typed wrong on TEDUH are left out: ' + listOf(odd) + '.' : ''),
+      cols: [{ h: 'Group', t: 'text', f: r => r.name }, { h: 'List price (RM)', t: 'text', f: r => r.band }, { h: 'Units', t: 'int', f: r => r.units }, COL.sold, COL.unsold, COL.pct].concat(B.from ? [{ h: 'Sold in last 4 weeks', t: 'plus', f: r => r.w4 }] : []), rows,
+      chart: h => {
+        const sc = el('div', 'scroll antab anheat'), tb = el('table'), th = el('thead'), hr = el('tr'), bd = el('tbody'), max = Math.max(1, ...ok.map(r => r.w4));
+        hr.appendChild(el('th', 'l', 'List price (RM)')); C.forEach(c => { const t = el('th', '', c.name); t.title = plural(c.n, 'phase'); hr.appendChild(t); }); th.appendChild(hr); tb.appendChild(th);
+        DATA.priceBands.forEach(l => { const tr = el('tr'); tr.appendChild(el('td', 'l', l)); C.forEach(c => {
+          const x = c.b.get(l), td = el('td');
+          if (!x || !x.units) td.textContent = '–'; else if (x.units < FEW) { td.className = 'few'; td.textContent = 'under ' + FEW + ' units'; }
+          else { td.appendChild(el('b', '', w4 ? minus(x.w4) : pf(x.sold / x.units))); td.appendChild(el('small', '', nf(x.units - x.sold) + ' unsold'));
+            td.style.background = 'color-mix(in srgb,var(--blue) ' + Math.round((w4 ? Math.max(0, x.w4) / max : x.sold / x.units) * 42) + '%,var(--surface))'; }
+          tr.appendChild(td); }); bd.appendChild(tr); });
+        tb.appendChild(bd); sc.appendChild(tb); h.appendChild(sc);
+      } };
+  };
+
   /* ---------- reading a typed question ----------
      Longest known phrase first, then numbers and dates, then filler. Anything
      left is named back to her and nothing is run. */
@@ -537,7 +713,10 @@ const AN = (() => {
     'pm:stalled': ['stalled', 'no sales', 'no sale', 'sold nothing', 'not selling', 'not moving', 'zero sales', 'stuck', 'without sales', 'didnt sell', 'did not sell'],
     'pm:left': ['months left', 'sell out', 'selling out', 'sold out soon', 'closest to selling out', 'nearest to selling out', 'how long to sell', 'time to sell', 'months to sell out', 'about to sell out', 'almost sold out', 'nearly sold out'],
     'sv:unsold': ['unsold', 'most unsold', 'most unsold units', 'unsold units', 'unsold stock', 'remaining', 'remaining units', 'stock', 'overhang', 'units left', 'balance units', 'left unsold'],
-    'sv:year': ['by year', 'each year', 'per year', 'every year', 'yearly', 'year by year', 'launches', 'supply', 'new launches', 'how many launched', 'how many launches', 'units launched', 'projects launched'],
+    'sv:year': ['by year', 'each year', 'per year', 'every year', 'yearly', 'year by year', 'launches', 'supply', 'how many launched', 'how many launches', 'units launched', 'projects launched'],
+    'view:summary': ['summary', 'overview', 'whats new', 'what changed'],
+    'view:price': ['price', 'prices', 'price band', 'price bands', 'price range', 'by price', 'by price band'],
+    'view:launch': ['new launches', 'newly launched', 'latest launches', 'recent launches'],
     'cmp:': ['compare', 'comparison', 'compared with', 'compare with', 'versus', 'vs', 'against', 'side by side', 'difference between'],
     'gby:dev': ['by developer', 'each developer', 'which developer', 'developers compared', 'compare developers', 'top developers', 'best developers', 'best developer', 'which developers', 'all developers', 'between developers'],
     'gby:state': ['by state', 'each state', 'which state', 'compare states', 'states', 'which states', 'all states', 'top states', 'best state'],
@@ -674,6 +853,7 @@ const AN = (() => {
     }
     else if (cmd('pm')) q = mk('pace', { pm: cmd('pm') });
     else if (cmd('sv')) q = mk('supply', { sv: cmd('sv') });
+    else if (cmd('view')) q = mk(cmd('view'), {});
     else if ((got.cmd.has('top:') || got.cmd.has('low:')) && got.per) q = mk('pace', { pm: got.cmd.has('low:') ? 'slow' : 'fast' });
     else if (got.cmd.has('top:') || got.cmd.has('low:') || (cmd('by') && !unknown.length)) q = mk('top', {});
     else if (got.per && !got.proj.length) q = mk('pace', { pm: 'fast' });
@@ -684,7 +864,7 @@ const AN = (() => {
     if (ents.length > 1) add('Compare ' + listOf(ents.map(e => e.startsWith('d:') ? labelOf(e.slice(2)) : placeName(e))), groupQ(ents));
     const b = base(), sc = scopeText(b);
     if (chips.length && new Set(got.type).size < 2) { add('Top 10 by sold %: ' + sc, mk('top', {})); add('Fastest selling: ' + sc, mk('pace', { pm: 'fast' })); add('Launches by year: ' + sc, mk('supply', { sv: 'year' })); add('Most unsold: ' + sc, mk('supply', { sv: 'unsold' })); }
-    else if (!chips.length) { add('Top 10 by sold %, all your trackers', blank()); add('No sales in 4 weeks', Object.assign(blank(), { a: 'pace', pm: 'stalled' })); add('Developers compared', Object.assign(blank(), { a: 'groups' })); }
+    else if (!chips.length) { add('Summary, all your trackers', blank()); add('Top 10 by sold %, all your trackers', Object.assign(blank(), { a: 'top' })); add('No sales in 4 weeks', Object.assign(blank(), { a: 'pace', pm: 'stalled' })); add('Developers compared', Object.assign(blank(), { a: 'groups' })); }
     return { text: orig, q: unknown.length ? null : q, unknown, chips, sug };
   }
 
@@ -693,7 +873,7 @@ const AN = (() => {
     const u = new URLSearchParams(), d = blank(), put = (k, v, dv) => { if (String(v) !== String(dv)) u.set(k, v); };
     put('a', S.a, ''); put('n', S.n, d.n); put('by', S.by, d.by); put('dir', S.dir, d.dir); put('type', S.type, ''); put('y', S.y0 || S.y1 ? S.y0 + '_' + S.y1 : '', '');
     put('dev', [...S.dev].join(','), ''); put('in', [...S.place].join(','), ''); put('name', S.name.join('~'), '');
-    put('per', S.per, d.per); put('pm', S.pm, d.pm); put('gby', S.gby, d.gby); put('ents', S.ents.join(','), ''); put('picks', S.picks.join('~'), ''); put('sv', S.sv, d.sv); put('ly', S.ly, d.ly);
+    put('per', S.per, d.per); put('pm', S.pm, d.pm); put('gby', S.gby, d.gby); put('ents', S.ents.join(','), ''); put('picks', S.picks.join('~'), ''); put('sv', S.sv, d.sv); put('ly', S.ly, d.ly); put('pr', S.pr, d.pr);
     history.replaceState(null, '', '#analysis?' + u.toString());
   }
   function readHash() {
@@ -701,7 +881,7 @@ const AN = (() => {
     const i = location.hash.indexOf('?'); if (i < 0) return;
     const u = new URLSearchParams(location.hash.slice(i + 1)), g = k => u.get(k) || '';
     const oneOf = (v, list, dv) => list.includes(v) ? v : dv;
-    S.a = oneOf(g('a'), Object.keys(ANSWERS), 'top'); if (/^\d{1,3}$/.test(g('n'))) S.n = +g('n');
+    S.a = oneOf(g('a'), Object.keys(ANSWERS), 'summary'); if (/^\d{1,3}$/.test(g('n'))) S.n = +g('n');
     S.by = oneOf(g('by'), ['pct', 'sold', 'perMonth', 'soldOut', 'units', 'unsold', 'inP'], 'pct'); S.dir = g('dir') === '1' ? 1 : -1;
     S.type = oneOf(g('type'), ['Landed', 'High-rise', 'Mixed'], '');
     const y = g('y').split('_'); if (/^\d{4}$/.test(y[0])) S.y0 = y[0]; if (/^\d{4}$/.test(y[1] || '')) S.y1 = y[1];
@@ -711,7 +891,7 @@ const AN = (() => {
     S.name = g('name').split('~').map(norm).filter(Boolean); if (/^(w\d+|m\d+|M\d{4}-\d\d|c[\d-]{10}_[\d-]{10})$/.test(g('per'))) S.per = g('per');
     S.pm = oneOf(g('pm'), ['fast', 'slow', 'stalled', 'left'], 'fast'); S.gby = oneOf(g('gby'), ['dev', 'state'], 'dev');
     S.ents = g('ents').split(',').filter(e => e.startsWith('d:') ? okDev(e.slice(2)) : e && okPlace(e)); S.picks = g('picks').split('~').filter(k => BYKEY.has(k)).slice(0, 6);
-    S.sv = oneOf(g('sv'), ['year', 'unsold'], 'year'); S.ly = oneOf(g('ly'), ['pct', 'units'], 'pct'); fixBy();
+    S.sv = oneOf(g('sv'), ['year', 'unsold'], 'year'); S.ly = oneOf(g('ly'), ['pct', 'units'], 'pct'); S.pr = oneOf(g('pr'), ['date', 'w4'], 'date'); fixBy();
   }
   const BYS = { top: ['pct', 'sold', 'perMonth', 'soldOut'], groups: ['pct', 'sold', 'units', 'unsold', 'inP'] };
   function fixBy() { if (BYS[S.a] && !BYS[S.a].includes(S.by)) S.by = 'pct'; }
@@ -729,7 +909,7 @@ const AN = (() => {
     s.onchange = () => { if (s.value) on(s.value); }; l.appendChild(s); host.appendChild(l); return s;
   }
   const chip = (host, text, off) => { const b = el('button', 'chip anchip', text + ' ×'); b.setAttribute('aria-label', 'Remove ' + text); b.onclick = off; host.appendChild(b); };
-  const TABS = [['top', 'Top projects'], ['pace', 'Pace'], ['groups', 'Compare developers / places'], ['projects', 'Compare projects'], ['supply', 'Launches and unsold']];
+  const TABS = [['summary', 'Summary'], ['price', 'Price'], ['launch', 'New launches'], ['top', 'Top projects'], ['pace', 'Pace'], ['groups', 'Compare developers / places'], ['projects', 'Compare projects'], ['supply', 'Launches and unsold']];
   const DEV_OPTS = DEVS.map(t => [t.key, t.label]);
   const PLACE_GROUPS = [['States', STATES.map(s => ['s:' + s, s])], ['Your areas', AREAS.map(t => ['a:' + t.key, t.label + ' tracker'])], ['Johor groups', GROUPS.map(g => ['g:' + g.key, g.label])]];
   let boxes = innerWidth >= 640;
@@ -760,6 +940,8 @@ const AN = (() => {
       }
     };
     if (S.a === 'top') { N(); select(row, 'Rank by', [['pct', 'Sold %'], ['sold', 'Units sold'], ['perMonth', 'Sold per month since APDL'], ['soldOut', 'Time to sell out']], S.by, v => set('by', v)); select(row, 'Order', S.by === 'soldOut' ? [[-1, 'Fastest first'], [1, 'Slowest first']] : [[-1, 'Highest first'], [1, 'Lowest first']], S.dir, v => set('dir', +v)); }
+    if (S.a === 'launch') N();
+    if (S.a === 'price' && DATA.bandWeeks.from) select(row, 'Show', [['date', 'Sold to date'], ['w4', 'Sold in the last 4 weeks']], S.pr, v => set('pr', v));
     if (S.a === 'pace') { select(row, 'Show', [['fast', 'Fastest selling'], ['slow', 'Slowest selling'], ['stalled', 'No sales'], ['left', 'Closest to selling out']], S.pm, v => set('pm', v)); PER(); N(); }
     if (S.a === 'supply') { select(row, 'Show', [['year', 'Launches by year'], ['unsold', 'Most unsold units']], S.sv, v => set('sv', v)); if (S.sv === 'unsold') N(); }
     if (S.a === 'groups') {
@@ -784,8 +966,9 @@ const AN = (() => {
       const plOn = !(S.a === 'groups' && (S.ents.some(e => !e.startsWith('d:')) || (!S.ents.length && S.gby === 'state')));
       if (devOn) adder(row, 'Developer', [['Developers', DEV_OPTS]], v => S.dev.has(v), v => { S.dev.add(v); show(); });
       if (plOn) adder(row, 'Place', PLACE_GROUPS, v => S.place.has(v), v => { S.place.add(v); show(); });
-      select(row, 'Launched from', [['', 'Any year']].concat(YEARS.map(y => [y, y])), S.y0, v => { S.y0 = v; if (S.y1 && v > S.y1) S.y1 = v; show(); });
-      select(row, 'to', [['', 'Any year']].concat(YEARS.map(y => [y, y])), S.y1, v => { S.y1 = v; if (v && S.y0 > v) S.y0 = v; show(); });
+      const yearOn = S.a !== 'summary' && S.a !== 'launch';
+      if (yearOn) { select(row, 'Launched from', [['', S.a === 'price' ? PRICE_FROM + ' (usual)' : 'Any year']].concat(YEARS.map(y => [y, y])), S.y0, v => { S.y0 = v; if (S.y1 && v > S.y1) S.y1 = v; show(); });
+      select(row, 'to', [['', 'Any year']].concat(YEARS.map(y => [y, y])), S.y1, v => { S.y1 = v; if (v && S.y0 > v) S.y0 = v; show(); }); }
       select(row, 'Type', [['', 'Any'], ['Landed', 'Landed'], ['High-rise', 'High-rise'], ['Mixed', 'Mixed']], S.type, v => set('type', v));
       if (devOn) [...S.dev].forEach(v => chip(chips, labelOf(v), () => { S.dev.delete(v); show(); }));
       if (plOn) [...S.place].forEach(v => chip(chips, placeName(v), () => { S.place.delete(v); show(); }));
@@ -806,7 +989,8 @@ const AN = (() => {
     const out = $id('anout'); out.textContent = '';
     const A = ANSWERS[S.a](S); last = A;
     out.appendChild(el('h3', 'anhead', A.head));
-    if (A.line) out.appendChild(el('p', 'anline', A.line));
+    if (A.points) { const u = el('ul', 'anpts'); A.points.forEach(t => u.appendChild(el('li', '', t))); out.appendChild(u); }
+    else if (A.line) out.appendChild(el('p', 'anline', A.line));
     if (!A.rows.length && S.a !== 'projects') out.appendChild(el('p', 'anline', 'No tracked project fits.'));
     out.appendChild(el('p', 'note', A.note));
     if (!A.rows.length) return;
@@ -816,6 +1000,7 @@ const AN = (() => {
     btn('Download Excel', () => download(A));
     out.appendChild(bar);
     const ch = el('div', 'anchart'); out.appendChild(ch); A.chart(ch);
+    if (A.noTable) return;             // the tables are in the chart; the rows are for Copy and Excel
     const tb = el('table'), hr = el('tr'), th = el('thead'), bd = el('tbody');
     const leftAl = c => c.t === 'name' || c.t === 'text';
     A.cols.forEach(c => hr.appendChild(el('th', leftAl(c) ? 'l' : '', c.h))); th.appendChild(hr); tb.appendChild(th);
@@ -825,7 +1010,7 @@ const AN = (() => {
         const td = el('td', leftAl(c) ? 'l' : '');
         if (c.t === 'name') {
           td.classList.add('nm'); const b = el('button', 'anlink', r.name); b.title = 'Open on the ' + labelOf(r.tracker) + ' tracker'; b.onclick = () => goTo(r); td.appendChild(b);
-          if (r.all > 1) td.appendChild(el('span', 'sotag', r.phases === r.all ? r.phases + ' phases' : r.phases + ' of ' + r.all + ' phases'));
+          if (r.all > 1) td.appendChild(el('span', 'sotag', r.phases === r.all ? r.phases + ' phases' : r.phases + ' of ' + r.all + ' phases')).title = r.rows.map(p => p.codeDisp + ' · ' + nf(p.todaySold) + ' of ' + nf(p.units)).join('\n');
           if (r.units && r.sold >= r.units) td.appendChild(el('span', 'sotag', 'Sold out'));
         } else td.textContent = cell(c, r, i);
         tr.appendChild(td);
@@ -912,7 +1097,7 @@ const AN = (() => {
     /* Not understood: the last answer goes too, so it cannot pass for this one's. */
     if (r.q) show(true); else { controls(); $id('anout').textContent = ''; secnav(); }
   }
-  const EXAMPLES = ['Top 10 UEM last five years', 'Top 10 KL 2026', 'Fastest selling in Johor last 4 weeks', 'Fastest to sell out', 'Ecoworld no sales', 'Compare UEM vs Ecoworld vs SP Setia 2022-2026', 'Launches in KL by year'];
+  const EXAMPLES = ['Summary Johor', 'New launches in KL', 'Price in Selangor', 'Top 10 UEM last five years', 'Top 10 KL 2026', 'Fastest selling in Johor last 4 weeks', 'Fastest to sell out', 'Ecoworld no sales', 'Compare UEM vs Ecoworld vs SP Setia 2022-2026', 'Launches in KL by year'];
   function examples() {
     const c = $id('anex'); if (c.children.length) return;
     EXAMPLES.forEach(t => { const b = el('button', 'chip', t); b.onclick = () => { $id('anq').value = t; ask(t); }; c.appendChild(b); });

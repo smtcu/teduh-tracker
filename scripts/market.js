@@ -341,7 +341,7 @@ const MK = (() => {
     return box;
   }
   const cur = () => (D.stats[S.area] || {})[S.bk];
-  function kpi(k, v, s) { const d = el('div', 'mkkpi'); d.appendChild(el('div', 'k', k)); d.appendChild(el('div', 'v' + (v.length > 14 ? ' long' : ''), v)); if (s) d.appendChild(el('div', 's', s)); return d; }
+  function kpi(k, v, s) { const d = el('div', 'mkkpi'); d.appendChild(el('div', 'k', k)); d.appendChild(el('div', 'v' + (v.length > 14 ? ' long' : ''), v.replace(/\//g, '/\u200b'))); if (s) d.appendChild(el('div', 's', s)); return d; }
   function kpis() {
     const h = $id('mkkpis'); h.textContent = '';
     const c = cur(), p = c && c.per[S.per];
@@ -376,10 +376,12 @@ const MK = (() => {
       const x = L + i * bw;
       if (psf) {
         const h = (H - B - T) * psf / max;
-        const r = mk('rect', { x: x + bw * .14, y: H - B - h, width: bw * .72, height: h, rx: 2, fill: cnt >= 20 ? 'var(--blue)' : 'var(--track,#cde2fb)' });
-        const t = document.createElementNS(ns, 'title'); t.textContent = `${D.quarters[i]}: RM ${nf(psf)} psf, ${nf(cnt)} sales`; r.appendChild(t);
+        mk('rect', { x: x + bw * .14, y: H - B - h, width: bw * .72, height: h, rx: 2, fill: cnt >= 20 ? 'var(--blue)' : 'var(--track,#cde2fb)' });
       }
       if (D.quarters[i].endsWith('Q1')) mk('text', { x: x + bw / 2, y: H - B + 15, 'text-anchor': 'middle' }).textContent = D.quarters[i].slice(0, 4);
+      onHit(mk('rect', { x, y: 0, width: bw, height: H, class: 'hit' }), e => showTip(e, psf
+        ? [{ color: 'var(--blue)', value: 'RM ' + nf(psf), label: 'per sq ft' }, { value: nf(cnt), label: cnt < 20 ? 'sales, too few to rely on' : 'sales' }]
+        : [{ value: 'No figure', label: nf(cnt || 0) + ' sales' }], D.quarters[i]));
     });
   }
   function types() {

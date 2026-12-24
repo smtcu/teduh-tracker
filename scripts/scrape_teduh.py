@@ -460,6 +460,9 @@ def main():
                 for p in everything}
         n = PR.save(os.path.join(ROOT, "data", "teduh_prices.csv"), price_rows, keep)
         print(f"  teduh_prices.csv: wrote {n} rows for {TODAY}")
+        if IS_FRIDAY:
+            n = PR.save_week(os.path.join(ROOT, "data", "teduh_price_bands_weekly.csv"), TODAY, price_rows)
+            print(f"  teduh_price_bands_weekly.csv: wrote {n} rows for {TODAY}")
     except Exception as e:
         print(f"  teduh_prices.csv not written: {type(e).__name__}: {e}", file=sys.stderr)
 

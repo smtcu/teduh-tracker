@@ -466,13 +466,15 @@ def stalled(wpts, today_new, days=28):
     return wpts[-1][1] - then[-1] <= 0 and not (today_new or 0) > 0
 
 
-def price_of(row):
+def price_of(row, sold4=None):
     """A prices.py row, trimmed for the page: band labels added, codes dropped."""
     if not row:
         return None
     out = {k: row[k] for k in PX.FIELDS if k not in ("codes", "bands")}
     out["bands"] = [{"label": PX.label(b[0]), "n": b[1], "sold": b[2], "list": b[3],
                      "spa": b[4], "gap": b[5]} for b in row["bands"]]
+    if sold4 is not None:           # sold in the last four Fridays, by band
+        out["sold4"] = [[PX.label(i), n] for i, n in sold4.items() if n]
     return out
 
 
@@ -497,6 +499,8 @@ def build_payload():
     daily = read("data/teduh_daily.csv") or weekly
     # Website-only price columns and panel (agreed 8 Dec 2026; see prices.py).
     price_rows = PX.load(os.path.join(ROOT, "data", "teduh_prices.csv"))
+    band_weeks, band_from, band_to, band_sold = PX.week_change(
+        os.path.join(ROOT, "data", "teduh_price_bands_weekly.csv"))
     details = {r["code"]: r for r in read("data/teduh_detail.csv")}
     bytype = read("data/teduh_by_type.csv")
 
@@ -658,7 +662,7 @@ def build_payload():
             # under-reports completed projects (unsold units vanish from the
             # listing), which made TriTower read 224/224 instead of 224/360.
             "types": [{"type": "", "units": units or t_units, "sold": t_sold}] if t_units else [],
-            "price": price_of(price_rows.get(",".join(codes))),
+            "price": price_of(price_rows.get(",".join(codes)), band_sold.get(",".join(codes))),
             "phases": [phase_of(c, details[c]) for c in codes if c in details],
         })
 
@@ -807,6 +811,8 @@ def build_payload():
         "typesDate": types_date,
         "typesNewer": types_newer,
         "todayDate": days[-1] if days else "",
+        "bandWeeks": {"saved": band_weeks, "from": band_from, "to": band_to},
+        "priceBands": [PX.label(i) for i in range(len(PX.BANDS))],
         "projects": out,
         "insight": insight,
     }
@@ -1142,6 +1148,9 @@ html[data-theme="dark"]{--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5
 #mpcard .ct .note{margin:0;flex:1;min-width:0}
 #mpcard .ct button{border:0;background:none;color:var(--muted);font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
 #mpcard .cl{font-size:13px;margin-top:3px}
+/* What the pin colours mean, on the map itself: the full key is in the panel, which starts hidden. */
+#sec-map .pk{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12.5px}
+#sec-map .pk i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 #mpcard .ca{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 #mpcard .ca .go{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 /* Full screen (her call, 15 Dec 2026): the Map page fills the window, with
@@ -1283,10 +1292,12 @@ body.mpfull #mptop .sp{flex:1 1 0}
 #sec-market .mkmaptop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:13px;color:var(--muted)}
 #sec-market #mkmap{height:320px;border:1px solid var(--border);border-radius:10px;background:var(--sunk);z-index:0}
 @media (max-width:640px){#sec-market #mkmap{height:230px}}
-#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:12px 0 4px}
+/* auto-fit, and values that may wrap: with auto-fill and nowrap a long figure ran
+   under the next box ("M40 nationally", 24 Dec 2026). */
+#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0 4px}
 #sec-market .mkkpi{background:var(--sunk,rgba(0,0,0,.04));border-radius:12px;padding:10px 12px}
 #sec-market .mkkpi .k{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:700}
-#sec-market .mkkpi .v{font-size:21px;font-weight:750;margin-top:2px;white-space:nowrap}
+#sec-market .mkkpi .v{font-size:21px;font-weight:750;margin-top:2px;overflow-wrap:break-word}
 #sec-market .mkkpi .s{font-size:12px;color:var(--muted)}
 #sec-market .mkkpi .v.long{font-size:16px;white-space:normal;line-height:1.3;margin-top:5px}
 #sec-market .mkjump{color:var(--blue);font-weight:650;text-decoration:none}
@@ -1372,6 +1383,17 @@ body.mpfull #mptop .sp{flex:1 1 0}
 .anbtns .ghost{padding:6px 12px;min-height:36px;font-size:12.5px}
 .anchart{margin:0 0 14px}
 .antab td.nm{white-space:normal;min-width:170px}
+.ankpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 14px}
+.ankpi{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;width:100%}
+button.ankpi{cursor:pointer}button.ankpi:hover{border-color:var(--blue)}
+.ankpi span{display:block;font-size:12.5px;color:var(--ink-2)}.ankpi b{display:block;font-size:24px;letter-spacing:-.02em;margin:2px 0}
+.anpts{margin:0 0 12px;padding-left:20px;font-size:15px;max-width:86ch}.anpts li{margin:6px 0}
+.ansub{font-size:14.5px;margin:18px 0 6px}
+.antwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:0 20px}
+@media (max-width:640px){.ankpis{grid-template-columns:1fr 1fr}.ankpi{padding:10px 11px}.ankpi b{font-size:21px}.antwo .antab td,.antwo .antab th{padding-left:7px;padding-right:7px}}
+.anheat td:not(.l){text-align:right;line-height:1.35}.anheat td small{display:block;color:var(--ink-2);font-weight:400;font-size:12px}
+.anheat td.few{color:var(--muted);font-weight:400;font-size:12px}
+.anwk{overflow-x:auto}.anwk svg{min-width:600px;display:block}
 .anlink{all:unset;cursor:pointer;font-weight:700}
 .anlink:hover{text-decoration:underline}
 .anlink:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
@@ -1488,8 +1510,10 @@ td.stale,tr.stale td{color:var(--muted);font-style:italic}
 .pbar .sd{background:var(--blue)} .pbar .us{background:var(--track)}
 .pbars .cnt{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-2)}
 #prcard h3{font-size:15px;font-weight:750;margin:18px 0 6px}
+#prcard .prodd{border-left:3px solid var(--orange);padding:6px 0 6px 10px;margin:0 0 12px;max-width:80ch}
+.prtag.odd{border-color:var(--orange);color:var(--orange-ink)}
 #prcard .prfoot{font-size:12px;color:var(--muted);margin-top:10px}
-#prcard .kpi .v{font-size:22px;white-space:nowrap}
+#prcard .kpi .v{font-size:22px}
 @media (max-width:640px){#prcard .kpi .v{font-size:18px}}
 
 /* Sticky section shortcuts under the tracker buttons. */
@@ -2242,7 +2266,7 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
 
 <div class="card" id="sec-analysis" hidden>
   <h2>Analysis</h2>
-  <p class="note">Type a question, or pick one below and set the boxes. Worked out on this page from your trackers: no AI, and nothing is sent anywhere.</p>
+  <p class="note">The Summary says what changed. For anything else, type a question or pick a tab and set the boxes. Worked out on this page from your trackers: no AI, and nothing is sent anywhere.</p>
   <form class="askf" id="anform">
     <input class="sgin" id="anq" type="search" placeholder="Ask: top 10 KL 2026" autocomplete="off" aria-label="Ask a question about your trackers">
     <button class="ghost" type="submit">Ask</button>
@@ -2381,6 +2405,15 @@ function showTip(ev, rows, title) {
 }
 const hideTip = () => { tip.style.opacity = '0'; };
 addEventListener('scroll', hideTip, true);
+/* A tap has to work as well as a mouse. On a touch screen the finger lifting
+   sends pointerleave at once, so hiding on every pointerleave meant the tracker
+   charts never showed a figure on an iPad (found 24 Dec 2026). A tapped figure
+   stays until the next tap elsewhere or a scroll. */
+function onHit(hit, show) {
+  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
+  hit.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
+}
+document.addEventListener('pointerdown', e => { if (!(e.target.closest && e.target.closest('.hit'))) hideTip(); }, true);
 
 const ALL = DATA.projects;
 /* Order and grouping are decided in Python now, so the switcher does not have
@@ -2435,6 +2468,15 @@ const km = n => n === null || n === undefined ? '–' :
 const rmf = n => n === null || n === undefined ? '–' : 'RM ' + Math.round(n).toLocaleString('en-US');
 const gapf = g => g === null || g === undefined ? '–' : g < 0.0005 ? '0%' : '−' + (g * 100).toFixed(1) + '%';
 const priceStale = p => p.price && DATA.todayDate && p.price.date < DATA.todayDate ? p.price.date : null;
+/* A price TEDUH typed wrong (prices.py odd_list / odd_spa): flagged with a short
+   note and left out of the figures (her call, 24 Dec 2026). */
+function oddNote(r) {
+  if (!r || !r.odd) return '';
+  const all = (r.odd_eg || []).map(x => x[1]).sort((a, b) => a - b), n = all.length;
+  const at = !n ? 'an impossible price' : n === 1 ? rmf(all[0]) : rmf(all[0]) + ' to ' + rmf(all[n - 1]);
+  const kinds = new Set((r.odd_eg || []).map(x => x[0])), k = kinds.size === 1 && kinds.has('SPA') ? 'SPA price' : 'list price';
+  return nf(r.odd) + (r.odd === 1 ? ' unit has' : ' units have') + ' a ' + k + ' of ' + at + ' on TEDUH, which looks like a typing mistake. Left out of the prices here; still counted in units and sold.';
+}
 /* The phase whose handover is latest (an approved new date counts), for the table. */
 const lastPhase = p => (p.phases || []).filter(h => h.handoverNew || h.handover)
   .sort((a, b) => (a.handoverNew || a.handover) < (b.handoverNew || b.handover) ? -1 : 1).pop() || null;
@@ -2452,6 +2494,10 @@ function pricePanel(p) {
     return;
   }
   if (priceStale(p)) host.appendChild(el('p', 'note stale', 'Prices as at ' + fdate(r.date) + ': TEDUH did not return this project since.'));
+  if (r.odd) {
+    const o = el('p', 'note prodd'); o.appendChild(el('b', '', 'Wrong price on TEDUH')); o.appendChild(document.createTextNode(' ' + oddNote(r)));
+    host.appendChild(o);
+  }
   const box = el('div', 'kpis'); host.appendChild(box);
   const add = (l, v, d) => {
     const c = el('div', 'kpi'); c.appendChild(el('div', 'l', l)); c.appendChild(el('div', 'v', v));
@@ -2582,9 +2628,10 @@ function nameBtn(p) {
    prices or built % / handover have been read for it. */
 function priceTag(p) {
   if (SELECT || !(p.price || (p.phases || []).length)) return null;
-  const b = el('button', 'prtag', 'RM');
+  const bad = p.price && p.price.odd;
+  const b = el('button', 'prtag' + (bad ? ' odd' : ''), bad ? 'RM !' : 'RM');
   b.type = 'button';
-  b.title = 'Prices, built % and handover for ' + p.name;
+  b.title = 'Prices, built % and handover for ' + p.name + (bad ? '. ' + oddNote(p.price) : '');
   b.setAttribute('aria-label', b.title);
   b.onclick = e => {
     e.stopPropagation();
@@ -3667,9 +3714,7 @@ function weekly() {
       rows.push({ value: d.avg.toFixed(1) + ' units', label: '4-week average', color: 'var(--orange)' });
     }
     rows.push({ value: nf(d.total) + ' total', label: 'sold to date' });
-    hit.addEventListener('pointermove', e => showTip(e, rows,
-      p.name + ' — ' + (d.live ? 'Today, ' : '') + fdate(d.d)));
-    hit.addEventListener('pointerleave', hideTip);
+    onHit(hit, e => showTip(e, rows, p.name + ' — ' + (d.live ? 'Today, ' : '') + fdate(d.d)));
     svg.appendChild(hit);
   });
   host.appendChild(svg);
@@ -3749,8 +3794,7 @@ function hbars(host, rows, opts) {
     const v = sv('text', { x: LW + (opts.track ? PW : w) + 8, y: y + BH / 2 + 4, class: 'vlab' });
     v.textContent = r.value; svg.appendChild(v);
     const hit = sv('rect', { x: 0, y: y - GAP / 2, width: W, height: BH + GAP, class: 'hit' });
-    hit.addEventListener('pointermove', e => showTip(e, r.tip, r.label));
-    hit.addEventListener('pointerleave', hideTip);
+    onHit(hit, e => showTip(e, r.tip, r.label));
     svg.appendChild(hit);
   });
   host.appendChild(svg);
@@ -3885,8 +3929,7 @@ function trends() {
     const band = (W - PL - PR) / pts.length;
     pts.forEach((pt, i) => {
       const hit = sv('rect', { x: X(i) - band / 2, y: 0, width: band, height: H, class: 'hit' });
-      hit.addEventListener('pointermove', e => showTip(e, [{ value: nf(pt.v) + ' sold', label: fdate(pt.d), color: 'var(--blue)' }], p.name));
-      hit.addEventListener('pointerleave', hideTip);
+      onHit(hit, e => showTip(e, [{ value: nf(pt.v) + ' sold', label: fdate(pt.d), color: 'var(--blue)' }], p.name));
       svg.appendChild(hit);
     });
     card.appendChild(svg); host.appendChild(card);
