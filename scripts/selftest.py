@@ -909,6 +909,15 @@ if PRX:
     ck(int(r["units"]) == len(units) and int(r["sold"]) == 3, "unit and sold counts are every unit, priced or not")
     ck(PRX.label(0) == "Below 300k" and PRX.label(len(PRX.BANDS) - 1).endswith("and above"), "band labels read whole")
     ck(PRX.band_of(300000) == 1 and PRX.band_of(299999) == 0, "a price on a band edge goes to the higher band")
+    # Prices TEDUH typed wrong (24 Dec 2026): out of every figure, flagged, units still counted.
+    ou = [(536888, 536888, True, False), (910827145041, 910827145041, True, False), (1240, 1240, True, False),
+          (555412, 6163, True, False), (828900, 117700, True, False), (42000, 42000, True, False), (825000, 441000, True, False)]
+    o = PRX.summarise(ou, ["1-1"], "2026-12-24")
+    ck((o["units"], o["sold"], o["priced"], o["odd"]) == (7, 7, 5, 4), "a wrong price is flagged; its unit still counts as a unit and as sold")
+    ck((o["list_lo"], o["list_hi"], o["spa_lo"], o["spa_hi"]) == (42000, 828900, 42000, 536888), "wrong prices stay out of the price ranges; RM 42,000 homes and a 47% discount stay in")
+    ck(_j.loads(o["odd_eg"])[0] == ["list", 910827145041] and r["odd"] == 0 and r["odd_eg"] == "", "the wrong prices are kept for the note, and only when there are any")
+    if BD:
+        ck("function oddNote(" in BD.TEMPLATE and "'RM !'" in BD.TEMPLATE and "oddNote(r)" in BD.TEMPLATE, "the page flags a wrong TEDUH price with a short note")
     import tempfile as _tf
     with _tf.TemporaryDirectory() as td:
         wf = os.path.join(td, "w.csv")

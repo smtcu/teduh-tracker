@@ -17,6 +17,11 @@ cost no extra request. scrape_teduh.py calls unit_prices() on each code's
 reply and summarise() on a project's units (all its codes together), and
 writes the rows with save(); build_dashboard.py reads them with load().
 
+  - Prices TEDUH plainly typed wrong (RM 910,827,145,041 at Phase A2, RM 1,240
+    at Setia Eco Glades) are left out of every price figure and flagged with a
+    short note (her call, 24 Dec 2026). See odd_list() and odd_spa(). The unit
+    itself still counts in units and sold.
+
 Counts here are TEDUH's own: a completed project whose unsold units have
 dropped off TEDUH's listing has fewer units here than her total units.
 """
@@ -30,9 +35,16 @@ import statistics
 BANDS = [0, 300_000, 500_000, 700_000, 1_000_000, 1_500_000,
          2_000_000, 3_000_000, 5_000_000]
 
+# A price outside these is a typing mistake, not a home: the cheapest real ones
+# on TEDUH are RM 42,000 low-cost homes, the dearest RM 37.8m (Eden, 24 Dec 2026).
+ODD_BELOW, ODD_ABOVE = 25_000, 100_000_000
+# A signed price under a fifth of its own list price has digits missing: across
+# every project the real ones stop at about half, the wrong ones start at 18%.
+ODD_SPA_SHARE = 0.2
+
 FIELDS = ["codes", "date", "units", "sold", "priced", "list_lo", "list_hi",
           "unsold_from", "spa_n", "spa_lo", "spa_hi", "gap", "gap_lo", "gap_hi",
-          "bumi", "bumi_sold", "bands"]
+          "bumi", "bumi_sold", "bands", "odd", "odd_eg"]
 
 
 def money(v):
@@ -54,6 +66,18 @@ def unit_prices(payload):
                         u.get("status") == "sold",
                         str(u.get("kuotaBumi") or "").strip().lower() == "ya"))
     return out
+
+
+def odd_list(price):
+    return bool(price) and not ODD_BELOW <= price <= ODD_ABOVE
+
+
+def odd_spa(lst, spa):
+    if not spa:
+        return False
+    if not ODD_BELOW <= spa <= ODD_ABOVE:
+        return True
+    return bool(lst) and not odd_list(lst) and spa < lst * ODD_SPA_SHARE
 
 
 def band_of(price):
@@ -78,7 +102,24 @@ def _med(xs):
 
 
 def summarise(units, codes, date):
-    """One row for a project from all its codes' units (see FIELDS)."""
+    """One row for a project from all its codes' units (see FIELDS).
+
+    odd counts the units with a price TEDUH typed wrong; odd_eg holds those
+    prices, [["list" | "SPA", RM], ...], furthest out first, four at most.
+    """
+    odd, eg = 0, set()
+    clean = []
+    for lst, spa, is_sold, bumi in units:
+        ol, os_ = odd_list(lst), odd_spa(lst, spa)
+        odd += ol or os_
+        if ol:
+            eg.add(("list", lst))
+        elif os_:
+            eg.add(("SPA", spa))
+        clean.append((None if ol else lst, None if os_ else spa, is_sold, bumi))
+    units = clean
+    eg = sorted(eg, key=lambda x: (-x[1] if x[1] > ODD_ABOVE else x[1]))
+    eg = sorted(eg, key=lambda x: x[1] <= ODD_ABOVE)[:4]
     priced = [u for u in units if u[0]]
     sold = [u for u in units if u[2]]
     unsold = [u for u in priced if not u[2]]
@@ -109,6 +150,7 @@ def summarise(units, codes, date):
         "bumi": sum(1 for u in units if u[3]),
         "bumi_sold": sum(1 for u in units if u[3] and u[2]),
         "bands": json.dumps(bands, separators=(",", ":")),
+        "odd": odd, "odd_eg": json.dumps([list(x) for x in eg], separators=(",", ":")) if eg else "",
     }
 
 
@@ -124,7 +166,7 @@ def load(path):
                 v = r.get(k, "")
                 if k in ("codes", "date"):
                     row[k] = v
-                elif k == "bands":
+                elif k in ("bands", "odd_eg"):
                     row[k] = json.loads(v) if v else []
                 elif v == "":
                     row[k] = None

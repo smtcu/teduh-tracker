@@ -1505,6 +1505,8 @@ td.stale,tr.stale td{color:var(--muted);font-style:italic}
 .pbar .sd{background:var(--blue)} .pbar .us{background:var(--track)}
 .pbars .cnt{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-2)}
 #prcard h3{font-size:15px;font-weight:750;margin:18px 0 6px}
+#prcard .prodd{border-left:3px solid var(--orange);padding:6px 0 6px 10px;margin:0 0 12px;max-width:80ch}
+.prtag.odd{border-color:var(--orange);color:var(--orange-ink)}
 #prcard .prfoot{font-size:12px;color:var(--muted);margin-top:10px}
 #prcard .kpi .v{font-size:22px;white-space:nowrap}
 @media (max-width:640px){#prcard .kpi .v{font-size:18px}}
@@ -2452,6 +2454,15 @@ const km = n => n === null || n === undefined ? '–' :
 const rmf = n => n === null || n === undefined ? '–' : 'RM ' + Math.round(n).toLocaleString('en-US');
 const gapf = g => g === null || g === undefined ? '–' : g < 0.0005 ? '0%' : '−' + (g * 100).toFixed(1) + '%';
 const priceStale = p => p.price && DATA.todayDate && p.price.date < DATA.todayDate ? p.price.date : null;
+/* A price TEDUH typed wrong (prices.py odd_list / odd_spa): flagged with a short
+   note and left out of the figures (her call, 24 Dec 2026). */
+function oddNote(r) {
+  if (!r || !r.odd) return '';
+  const all = (r.odd_eg || []).map(x => x[1]).sort((a, b) => a - b), n = all.length;
+  const at = !n ? 'an impossible price' : n === 1 ? rmf(all[0]) : rmf(all[0]) + ' to ' + rmf(all[n - 1]);
+  const kinds = new Set((r.odd_eg || []).map(x => x[0])), k = kinds.size === 1 && kinds.has('SPA') ? 'SPA price' : 'list price';
+  return nf(r.odd) + (r.odd === 1 ? ' unit has' : ' units have') + ' a ' + k + ' of ' + at + ' on TEDUH, which looks like a typing mistake. Left out of the prices here; still counted in units and sold.';
+}
 /* The phase whose handover is latest (an approved new date counts), for the table. */
 const lastPhase = p => (p.phases || []).filter(h => h.handoverNew || h.handover)
   .sort((a, b) => (a.handoverNew || a.handover) < (b.handoverNew || b.handover) ? -1 : 1).pop() || null;
@@ -2469,6 +2480,10 @@ function pricePanel(p) {
     return;
   }
   if (priceStale(p)) host.appendChild(el('p', 'note stale', 'Prices as at ' + fdate(r.date) + ': TEDUH did not return this project since.'));
+  if (r.odd) {
+    const o = el('p', 'note prodd'); o.appendChild(el('b', '', 'Wrong price on TEDUH')); o.appendChild(document.createTextNode(' ' + oddNote(r)));
+    host.appendChild(o);
+  }
   const box = el('div', 'kpis'); host.appendChild(box);
   const add = (l, v, d) => {
     const c = el('div', 'kpi'); c.appendChild(el('div', 'l', l)); c.appendChild(el('div', 'v', v));
@@ -2599,9 +2614,10 @@ function nameBtn(p) {
    prices or built % / handover have been read for it. */
 function priceTag(p) {
   if (SELECT || !(p.price || (p.phases || []).length)) return null;
-  const b = el('button', 'prtag', 'RM');
+  const bad = p.price && p.price.odd;
+  const b = el('button', 'prtag' + (bad ? ' odd' : ''), bad ? 'RM !' : 'RM');
   b.type = 'button';
-  b.title = 'Prices, built % and handover for ' + p.name;
+  b.title = 'Prices, built % and handover for ' + p.name + (bad ? '. ' + oddNote(p.price) : '');
   b.setAttribute('aria-label', b.title);
   b.onclick = e => {
     e.stopPropagation();

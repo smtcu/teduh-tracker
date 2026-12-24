@@ -662,13 +662,15 @@ const AN = (() => {
     const C = [...m.values()].sort((a, b) => b.units - a.units).slice(0, 6), rows = [];
     C.forEach(c => DATA.priceBands.forEach(l => { const x = c.b.get(l); if (x && x.units) rows.push({ name: c.name, band: l, units: x.units, sold: x.sold, unsold: x.units - x.sold, pct: x.sold / x.units, w4: x.w4 }); }));
     const ok = rows.filter(r => r.units >= FEW), best = ok.slice().sort((a, b) => w4 ? b.w4 - a.w4 : b.pct - a.pct)[0], low = ok.slice().sort((a, b) => a.pct - b.pct)[0];
+    const odd = [...new Set(P.list.flatMap(g => g.rows).filter(p => p.price && (p.price.odd_eg || []).some(x => x[0] === 'list')).map(p => p.name))];
     const nextAt = B.saved.length ? addDays(B.saved[0], 28) : '';
     const say = r => r.name + ' at ' + r.band;
     return { head: (w4 ? 'Sold in the last 4 weeks, by price: ' : 'Sold to date, by price: ') + scopeText(Q), noTable: true,
       line: !best ? '' : w4 ? say(best) + ' sold the most, ' + nf(best.w4) + ' units.' : say(best) + ' is the most sold, at ' + pf(best.pct) + ' (' + nf(best.sold) + ' of ' + nf(best.units) + ')' + (low && low !== best ? '; ' + say(low) + ' is the least, at ' + pf(low.pct) + ' (' + nf(low.sold) + ' of ' + nf(low.units) + ')' : '') + '.',
       note: 'List price in RM, from TEDUH’s unit lists, as at ' + fdate(DATA.todayDate) + '. Units here are TEDUH’s count, so totals can differ from your own.' + (C.length < m.size ? ' The ' + C.length + ' largest groups of ' + m.size + ' are shown.' : '')
         + (w4 ? ' Sales are net, ' + fdate(B.from, true) + ' to ' + fdate(B.to, true) + (late ? ', without ' + plural(late, 'phase') + ' not saved at the start' : '') + '.' : ' Sold to date mixes older and newer projects.' + (!B.from && nextAt ? ' What sold in the last 4 weeks can be shown from ' + fdate(nextAt) + '; prices have been saved every Friday since ' + fdate(B.saved[0]) + '.' : ''))
-        + (noPrice ? ' ' + plural(noPrice, 'phase') + ' with no prices left out.' : ''),
+        + (noPrice ? ' ' + plural(noPrice, 'phase') + ' with no prices left out.' : '')
+        + (odd.length ? ' Units with a price typed wrong on TEDUH are left out: ' + listOf(odd) + '.' : ''),
       cols: [{ h: 'Group', t: 'text', f: r => r.name }, { h: 'List price (RM)', t: 'text', f: r => r.band }, { h: 'Units', t: 'int', f: r => r.units }, COL.sold, COL.unsold, COL.pct].concat(B.from ? [{ h: 'Sold in last 4 weeks', t: 'plus', f: r => r.w4 }] : []), rows,
       chart: h => {
         const sc = el('div', 'scroll antab anheat'), tb = el('table'), th = el('thead'), hr = el('tr'), bd = el('tbody'), max = Math.max(1, ...ok.map(r => r.w4));

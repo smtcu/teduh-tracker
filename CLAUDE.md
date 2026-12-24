@@ -378,8 +378,8 @@ drafts/analysis-draft.html), with two more new tabs, Price and New launches:
   Armani Hallson KLCC 22 Nov - 15 Dec 2026 (she confirmed). TEDUH was under
   maintenance 15-17 Nov 2026 (`DOWN`, marked under the weekly chart).
 - **No sales** leaves out projects TEDUH shows as sold out though her total is
-  higher (48 on 24 Dec 2026). They still count as unsold elsewhere; she had not
-  decided on those when this was built.
+  higher. There were 48 when built; none since their totals were set to TEDUH's
+  the same day (see Settled data decisions).
 
 The five older analyses: Top, Pace, Compare developers / places, Compare projects,
 Launches and unsold. The address carries every setting, so an answer can be
@@ -840,6 +840,11 @@ scripts/fetch_details.py; panel only, no table columns -- her call) went live
 with it on 10 Dec 2026. Its prices fill on the first scrape after that
 (data/teduh_prices.csv), built % and handover over the following week, as
 fetch_details.py reads a seventh of the codes each run.
+**Wrong prices on TEDUH are flagged, not used** (her call, 24 Dec 2026): a list
+or SPA price under RM 25,000 or over RM 100m, or an SPA price under a fifth of
+its list price, is a typing mistake (Phase A2 lists units at RM 910 billion).
+prices.py leaves it out of every price figure, the unit still counts, and the
+site shows "RM !" and a short note in the panel. 24 projects when built.
 The card sits under Weekly sales and follows the project picked there. Two
 ways in, her call 10 Dec 2026: a **Prices** link in the tracker page's top bar,
 and a small gold **RM** tag after each name in the table and phone cards
@@ -1230,6 +1235,13 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
 - **HillView Senibong Cove total units = 1500.** TEDUH says 416; her Excel had 383
   at one point. She chose 1500.
 - **Parkland total units = 2156**, despite a 2152 conflict elsewhere. Her call.
+- **54 totals now follow TEDUH** (her call, 24 Dec 2026: "fix the total follow
+  teduh"): the 53 projects whose total was higher than TEDUH's although TEDUH
+  shows every unit sold (BSP21 2602 -> 2149, 3,120 units in all), and Emilia
+  24 -> 99. TEDUH drops some completed projects' units from its list, so these
+  rows now read 100% sold. The other totals that differ (HillView, 20Trees, The
+  Shang Residence, Sapphire Springs, Tamansari, Sentrio, Lavender, Taman Kinding
+  Flora, Accent PJ, Haus on 15) were left as they were.
 - **The June 19 / June 26 gaps stay as they are.** "Skip june gap."
 - **Calia** is 281 on 31.07 and 284 on 07.08. An earlier 119 was a typo producing
   a false −156.
@@ -1242,8 +1254,10 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
   phase 1 is Embun, 12369-1, 51 units, completed Dec 2016. Phase 2 is
   **Emery**: its first 16 units are TEDUH's `12369-2` (registered as "EMBUN",
   APDL 2014-06-25, all sold), and the remaining 36 units are **not on TEDUH**
-  -- no 12369-3 exists. Emery's tracker row carries total_units 52 on her
-  instruction; the phase walk will catch 12369-3 when it registers.
+  -- no 12369-3 exists. Emery's tracker row carried total_units 52 on her
+  instruction. Since then 12369-3 has registered (RESIDENSI EMERI, 70 units, its
+  own row), and on 24 Dec 2026 her "follow teduh" made Embun 32 and Emery 7,
+  the units TEDUH still lists. Emery's remark still says "First 16 units".
 - **Aetas naming (avaland tracker), 04 Sep 2026.** `20017-1` (Residensi Aetas
   Damansara) is **Aetas Damansara** -- it was mislabelled "Aetas Taman Desa" in
   an earlier sheet. Aetas Taman Desa is a separate, not-yet-launched Avaland
