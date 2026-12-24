@@ -209,6 +209,8 @@
 "https://jeanineloo.com/projects/the-eclipse-stulang-johor-bahru/": "2026-12-24",
 "https://k-estate.my/projects/the-capehauz/": "2026-11-28",
 "https://kalvinyoung.com/articles/the-ashbourne-jalan-ampang-kuala-lumpur": "2026-12-11",
+"https://ksl.my/for-sale/": "2026-12-24",
+"https://ksl.my/high-rise-residence-developments/": "2026-12-24",
 "https://ksl.my/ksl-business-park-developments/": "2026-12-24",
 "https://ksl.my/the-world-of-ksl/": "2026-12-24",
 "https://ksl.my/townships-developments/": "2026-12-24",
@@ -1031,6 +1033,11 @@
 ],
 "result": "text",
 "seen": "2026-11-24"
+},
+"https://www.simedarbyproperty.com/nilai-impian/seroja-gardens/brochure.pdf": {
+"codes": [],
+"result": "too big (25 MB)",
+"seen": "2026-12-24"
 },
 "https://www.simedarbyproperty.com/planters-haven/assets/docs/Planters_Haven_E-Brochure.pdf": {
 "codes": [],
