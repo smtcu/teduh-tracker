@@ -6,6 +6,7 @@
 "alvera": "2026-11-28",
 "amira residences": "2026-10-30",
 "armani hallson bukit bintang": "2026-11-24",
+"armani hallson sulaiman": "2026-12-24",
 "asmara residences": "2026-12-17",
 "binastra cochrane 2": "2026-10-30",
 "binastra the hill": "2026-10-30",
@@ -911,6 +912,8 @@
 "https://forum.lowyat.net/topic/5587058/last": "2026-12-19",
 "https://forum.lowyat.net/topic/5587495": "2026-12-23",
 "https://forum.lowyat.net/topic/5587495/last": "2026-12-23",
+"https://forum.lowyat.net/topic/5587570/last": "2026-12-24",
+"https://forum.lowyat.net/topic/5587570/latest": "2026-12-24",
 "https://forum.lowyat.net/topic/772041/last": "2026-11-27",
 "https://forum.lowyat.net/topic/772041/latest": "2026-11-27",
 "https://forum.lowyat.net/topic/843907/last": "2026-11-21",
@@ -1598,6 +1601,7 @@
 "https://news.google.com/rss/articles/CBMinAFBVV95cUxOU0lEQnMxMGgxMXdSS2YwS25jbWZINHRIQzFQR0FKU1ZGckRNQ2tWUTIxYWZYUXZEcE5TY215aGgyTTlUSzZLN0JnU0FrQUNhOU9XNGYySnctdXRPQ3N5VFlNNDBocy1vLW9HSmdrbTBmS3ltbnozOUoyVGYyaDlmcVlhTWNIV1VsSkxLOXNGcGNDVFNjX2dLRjY2QzE?oc=5": "2026-12-12",
 "https://news.google.com/rss/articles/CBMinAFBVV95cUxOWUJwbW5xWG1YVGdJQVlZeUxJN0pyYk5mTk1vcGFIak9vWV9SYXliaXI2YjBvczFYeXhGTGNpZTR4UGJqSDI4Sng4bnJiSUpuN0ZLOWt2T3FsdzNvRDdLdENiMXNKOVo2NldacDItd2ZibFhkdFEzLUxzYVVNekRJM1RXNTJRZnhSYjFVWDNyWVEwc3IySzZ1clQ2dEU?oc=5": "2026-11-12",
 "https://news.google.com/rss/articles/CBMinAFBVV95cUxOdGFwTW9iRzlzLUlpM1ZtYUhDek1kMTNiZTI0ekc4MDhFYURmbW1LSmE5bmhnV05LWk1zNjNNSmtnaGl2MXhoRmlpd05zYldHcXZ6d3FVTkJrVURUZERITnA0bjhZdWprOS1xTnFIcWZvcWlPdjlBd1YyOUYwdy1ySXlEQnFkZUtORFhKVnhKUjd2STQ0SzkwRUE2SWk?oc=5": "2026-10-30",
+"https://news.google.com/rss/articles/CBMinAFBVV95cUxOdkVLSmZNSmVUaUJiaHp6OUloM1NWc083Njd5MXpiQVlicXkyTGVuZWM1Q1BOTVhYcTVObUtNU2Ziekp0bHEtVFR0YmlkUnlDVW9wX1FlTVI3NFpmWXlOVHlONUNsc2VwbUNjWG5ocTYwYjdyS3Z2MlRGeGtCX0w3c19FTTdsc2w4WlQycTVpbXRVc0dvTFZYck1uUWQ?oc=5": "2026-12-24",
 "https://news.google.com/rss/articles/CBMinAFBVV95cUxPRVdWdWlVUUhmajl3YkVBUjlnUEN1OHQ4UFlwSzJiUHU2QWxDcjRBQlVYSGRmQXprT2FXNERHVlRGazd3SUtRcDh4WUF4SVBNbEI2dm5pcGl3N2dNNnNoQ1VqdklhbzBBdlJwV3BxX1UyMy1wQ3YxN1VyNzJqdWE1QlJKbkd0anQtRF8xVGg0MEoyLXROWlFpMG4yMEHSAaIBQVVfeXFMTkJxRWpheGJGcGdnc3p0d3gyNWs4LVROTjQ0WVhOVWc3OG12ajA5NjZEeEk1YXd2Vm0tN3NSMXRrRVgzS2EwX0tJeUhDUFY1MWZvOUY0SmtsUVVjN3NlVVRRcy1MWUVfLVU0OGNEVTBRTkNoNVBxVWpTSzd4TjdtNXRKQTltaHp1QXlCSWhxTGttRjdpZm5WaFh0RXVDaWtkSWV3?oc=5": "2026-10-30",
 "https://news.google.com/rss/articles/CBMinAFBVV95cUxPYlM2YnVqejd2Q3U5cHRxS2tlOGFLbTNhQ1Niclh6QlhPNFU0emJhVFFxTVVDSmpFZGQ5U0c5aWs0OFVWcFlUVzdzaXRIRkl0cDBQc2VwVm1SU1p0aVRfUHFqZUdHQ1ZibThVeDBkMW44cW5oS29DeGUyaFp0RGxkRnNZUmNLYnNxR096VHhXOE5wSnZENFFJXzZkNGo?oc=5": "2026-11-24",
 "https://news.google.com/rss/articles/CBMinAFBVV95cUxPa3NzYVJkZ0V2NjhLbjAzNUNBOE1NZVB1a3gtVmFoakUxQmx1VVNBbHVzV09CZ2ppdFZTME81UXhBYzkwSTJLbU9GWVA1OHV4bjBPM0lYelQ5SkNmYkpyMmYzTzdwemNzMUk3d2VXSVg0WnhrVC1tT1VtT1I5eExqeXJCT25mY0laS2xFd2p2aVhMRGt4d0pSTW1PTkU?oc=5": "2026-12-11",
@@ -2382,15 +2386,19 @@
 "https://sunwayproperty.com/forever-yours/": "2026-12-22",
 "https://sunwayproperty.com/johor/": "2026-12-22",
 "https://sunwayproperty.com/news-events/best-schools-in-petaling-jaya-20262027-guide/": "2026-12-22",
+"https://sunwayproperty.com/news-events/building-a-happy-community/": "2026-12-24",
 "https://sunwayproperty.com/news-events/cross-border-professionals-are-looking-for-more-than-a-home-in-js-sez/": "2026-12-22",
 "https://sunwayproperty.com/news-events/designing-homes-that-inspire-life/": "2026-12-22",
+"https://sunwayproperty.com/news-events/establishing-an-integrated-urban-model/": "2026-12-24",
 "https://sunwayproperty.com/news-events/every-home-has-a-story-whats-yours/": "2026-12-22",
 "https://sunwayproperty.com/news-events/rehda-johor-appoints-sunways-gerard-soosay-as-new-chairperson-as-johor-enters-transformative-growth/": "2026-12-22",
 "https://sunwayproperty.com/news-events/sunway-mcl-and-csc-land-group-submit-highest-bid-for-river-valley-green-parcel-c-one-of-singapores-most-coveted-district-9-address/": "2026-12-22",
 "https://sunwayproperty.com/news-events/sunway-mcl-steps-up-singapore-residential-game-on-lookout-for-landbank/": "2026-12-22",
+"https://sunwayproperty.com/news-events/sunway-velocity-3-soft-launches-tower-c-as-its-final-chapter-building-on-98-take-up-for-towers-a-and-b/": "2026-12-24",
 "https://sunwayproperty.com/news-events/sunway-velocity-two-wins-world-gold-at-2026-fiabci-world-prix-dexcellence-awards-a-historic-first-for-sunway-property/": "2026-12-22",
 "https://sunwayproperty.com/news-events/the-johor-lifestyle-upgrade-more-singaporeans-are-discovering/": "2026-12-22",
 "https://sunwayproperty.com/news-events/the-singaporean-investors-guide-to-johor-properties-in-2026/": "2026-12-22",
+"https://sunwayproperty.com/news-events/what-makes-a-place-feel-like-a-home-copy/": "2026-12-24",
 "https://sunwayproperty.com/news/": "2026-12-22",
 "https://sunwayproperty.com/our-people/": "2026-12-22",
 "https://sunwayproperty.com/our-story/": "2026-12-22",
@@ -3276,14 +3284,9 @@
 },
 "pages": {
 "https://aetas-tamandesa.my/": [],
-"https://amiraresidences.com.my/": [
-"Gallery opens"
-],
+"https://amiraresidences.com.my/": [],
 "https://ampang-project.com/horizon27": [],
-"https://armanigroup.com.my/development/armani-hallson-bukit-bintang/": [
-"Gallery opens",
-"Register interest"
-],
+"https://armanigroup.com.my/development/armani-hallson-bukit-bintang/": [],
 "https://binastra.com.my/collection/binastra-cochrane-2/": [],
 "https://binastra.com.my/collection/binastra-the-hill/": [],
 "https://brdbemeraldbay.com.my/": [
@@ -3481,26 +3484,8 @@
 "RM3,979,000 ",
 "RM5,000 "
 ],
-"https://kslnewlaunch.com/project/puteri-residences": [
-"RM232,100",
-"RM242K",
-"RM315,000",
-"RM442,000",
-"RM445,000 ",
-"RM445,000, ",
-"RM445,000. ",
-"RM500k",
-"RM525K",
-"RM698,000 "
-],
-"https://kslnewlaunch.com/project/riveria-avenia": [
-"RM1,318,000",
-"RM1mil",
-"RM879,000",
-"RM958,958 ",
-"RM958,958, ",
-"RM958,958. "
-],
+"https://kslnewlaunch.com/project/puteri-residences": [],
+"https://kslnewlaunch.com/project/riveria-avenia": [],
 "https://lynetteleeproperty.com/projects/sejati-by-the-lake-shah-alam/": [
 "RM850,300 ",
 "RM850,300. "
@@ -3599,39 +3584,7 @@
 "Gallery opens",
 "Register interest"
 ],
-"https://nilaiimpian.com/new-launches-xme.html": [
-"Gallery opens",
-"Launched",
-"RM 14,324",
-"RM 18,171 ",
-"RM 2,800,000 ",
-"RM 3,500,000 ",
-"RM 3,847 ",
-"RM 840,000 ",
-"RM14,000",
-"RM14.",
-"RM14k",
-"RM2.00",
-"RM2.00 ",
-"RM2.81 ",
-"RM20,000 ",
-"RM28,000",
-"RM3.",
-"RM461",
-"RM50,000",
-"RM500k",
-"RM50k",
-"RM520k",
-"RM600k",
-"RM8,000",
-"RM8k",
-"RM9.",
-"RM905,888",
-"RM905,888 ",
-"RM905,888. ",
-"RM925,888",
-"RM926k"
-],
+"https://nilaiimpian.com/new-launches-xme.html": [],
 "https://ophiraresidences.com.my/": [
 "Gallery opens",
 "Private viewing / VVIP"
@@ -3640,7 +3593,12 @@
 "Register interest"
 ],
 "https://paragoniconic-jbrts.com/": [
-"15 December 2026",
+"18 Dec 2026",
+"18 December 2026",
+"19 Dec 2026",
+"20 Dec 2026",
+"21 Dec 2026",
+"7 Dec 2026",
 "8 Dec 2026",
 "Gallery opens",
 "Launched",
@@ -3649,6 +3607,7 @@
 "RM0.45. ",
 "RM1,000,000 ",
 "RM1,000,000, ",
+"RM1,035,300",
 "RM1,035,300 ",
 "RM1,035,300, ",
 "RM1,035,300. ",
@@ -3664,14 +3623,24 @@
 "RM1,200 ",
 "RM1,232",
 "RM1,500",
+"RM1,530 ",
 "RM1,600 ",
 "RM1.",
+"RM1.2717 ",
 "RM1.49 ",
 "RM1.5 ",
+"RM10 ",
 "RM102.46 million",
+"RM12,750",
+"RM12,750 ",
+"RM127.",
+"RM16.",
+"RM16.9 ",
 "RM2,000 ",
 "RM2,700 ",
 "RM2,850, ",
+"RM2.",
+"RM2.20 ",
 "RM200 ",
 "RM281,000 ",
 "RM3,600. ",
@@ -3681,16 +3650,20 @@
 "RM400,905",
 "RM400,905 ",
 "RM450,000 ",
+"RM5.",
+"RM534.",
 "RM558,000 ",
 "RM578,600",
 "RM578,600 ",
-"RM578,600. ",
+"RM578,600, ",
 "RM580,300 ",
 "RM584,000 ",
 "RM619,600 ",
 "RM619,600, ",
+"RM7.",
 "RM700",
 "RM733 million",
+"RM750,000 ",
 "RM780",
 "RM800",
 "RM809,000",
@@ -3743,12 +3716,7 @@
 "RM1.3 ",
 "RM23.1 million"
 ],
-"https://riveriawawari.com/riveria-avenia-terrace-house": [
-"RM1,053,800",
-"RM1,448,800 ",
-"RM2,700,000",
-"RM312,000"
-],
+"https://riveriawawari.com/riveria-avenia-terrace-house": [],
 "https://sapphiresprings.com.my/": [
 "RM250,000",
 "RM300,000 ",
@@ -3781,14 +3749,7 @@
 "Official launch",
 "Register interest"
 ],
-"https://skyworld.my/silverlake": [
-"Gallery opens",
-"RM1,088,750",
-"RM1,104,000",
-"RM775,100",
-"RM806,150",
-"Register interest"
-],
+"https://skyworld.my/silverlake": [],
 "https://terrytohproperty.com/ksl-projects/ksl-puteri-residences/": [
 "RM 245,000 ",
 "RM 249,000 ",
@@ -3816,10 +3777,7 @@
 "RM440K",
 "Register interest"
 ],
-"https://thereserva.my/": [
-"Gallery opens",
-"Register interest"
-],
+"https://thereserva.my/": [],
 "https://theshangpublic.youcanbook.me/": [
 "Gallery opens"
 ],
@@ -3834,20 +3792,8 @@
 "https://valen-estate.com/projects/the-capehauz/": [
 "Private viewing / VVIP"
 ],
-"https://www.accentpj.com.my/": [
-"20 November 2074",
-"Private viewing / VVIP",
-"RM2,930,400",
-"RM270,000"
-],
-"https://www.aliviaproperty.my/launches/asmara-residences.html": [
-"RM 550,000 ",
-"RM 717,000 ",
-"RM 81,000 ",
-"RM 991,500",
-"RM 991,500 ",
-"RM 991,500. "
-],
+"https://www.accentpj.com.my/": [],
+"https://www.aliviaproperty.my/launches/asmara-residences.html": [],
 "https://www.askhenry.site/project/ukay-spring": [
 "RM 2,080,000 ",
 "RM 2,142,000 ",
@@ -3942,10 +3888,7 @@
 "Gallery opens",
 "Register interest"
 ],
-"https://www.runnymedevalley.com.my/merduresidences": [
-"Gallery opens",
-"Register interest"
-],
+"https://www.runnymedevalley.com.my/merduresidences": [],
 "https://www.shangheight.com/the-shang-residence": [
 "Gallery opens"
 ],

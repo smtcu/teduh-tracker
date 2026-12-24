@@ -99,6 +99,7 @@
 "http://ecoworld.my/ecospring": "2026-11-27",
 "http://ecoworld.my/ecoterraces": "2026-12-01",
 "http://ecoworld.my/ecotropics": "2026-11-27",
+"http://ksl.my/register/": "2026-12-24",
 "https://aetas-tamandesa.my/": "2026-12-01",
 "https://amiraresidences.com.my/": "2026-12-24",
 "https://binastra.com.my/achievements": "2026-12-15",
@@ -209,9 +210,11 @@
 "https://jeanineloo.com/projects/the-eclipse-stulang-johor-bahru/": "2026-12-24",
 "https://k-estate.my/projects/the-capehauz/": "2026-11-28",
 "https://kalvinyoung.com/articles/the-ashbourne-jalan-ampang-kuala-lumpur": "2026-12-11",
+"https://ksl.my/for-rent/": "2026-12-24",
 "https://ksl.my/for-sale/": "2026-12-24",
 "https://ksl.my/high-rise-residence-developments/": "2026-12-24",
 "https://ksl.my/ksl-business-park-developments/": "2026-12-24",
+"https://ksl.my/register/": "2026-12-24",
 "https://ksl.my/the-world-of-ksl/": "2026-12-24",
 "https://ksl.my/townships-developments/": "2026-12-24",
 "https://kslnewlaunch.com/project/puteri-residences": "2026-12-24",
@@ -239,6 +242,29 @@
 "https://lbs.com.my/rewards/": "2026-12-07",
 "https://lbs.com.my/wp-content/uploads/2026/11/202610-CSA-PERM-INTERNAL-LBS-26024-Whistleblowing_Policy-BOD_SW_.pdf": "2026-12-13",
 "https://lynetteleeproperty.com/projects/sejati-by-the-lake-shah-alam/": "2026-12-24",
+"https://magma.my/accolades/": "2026-12-24",
+"https://magma.my/agm/": "2026-12-24",
+"https://magma.my/announcements/": "2026-12-24",
+"https://magma.my/annual-reports/": "2026-12-24",
+"https://magma.my/board-of-directors/": "2026-12-24",
+"https://magma.my/egm/": "2026-12-24",
+"https://magma.my/food-and-beverage/": "2026-12-24",
+"https://magma.my/hotel-management/": "2026-12-24",
+"https://magma.my/impiana-hotel-ipoh/": "2026-12-24",
+"https://magma.my/impiana-hotel-senai/": "2026-12-24",
+"https://magma.my/impiana-klcc-hotel/": "2026-12-24",
+"https://magma.my/itemDataObject.url": "2026-12-24",
+"https://magma.my/lifestyle-retail": "2026-12-24",
+"https://magma.my/magma-group-posts-rm11-94-million-net-profit-in-q3-fy2026/": "2026-12-24",
+"https://magma.my/magma-kiara-signs-moc-with-luxury-hospitality-interior-specialist-jalex-for-wolo-mont-kiara-kl/": "2026-12-24",
+"https://magma.my/magma-to-acquire-christines-bakery-in-fb-portfolio-expansion/": "2026-12-24",
+"https://magma.my/property-development/": "2026-12-24",
+"https://magma.my/senior-management-team/": "2026-12-24",
+"https://magma.my/stories/": "2026-12-24",
+"https://magma.my/who-we-are/": "2026-12-24",
+"https://magma.my/wolo-hotel-and-residences-mont-kiara-kl/": "2026-12-24",
+"https://magma.my/wolo-hotel-residences-mont-kiara-kl-becomes-first-malaysian-project-to-win-gold-at-credaward/": "2026-12-24",
+"https://magma.my/wolo-kuala-lumpur/": "2026-12-24",
 "https://majesticpd.com.my/": "2026-12-24",
 "https://malaysiaproperty4u.com/the-eclipse-johor-bahru-review/": "2026-12-24",
 "https://maxxanproject.com/sapphire-springs": "2026-12-15",
@@ -365,6 +391,13 @@
 "https://www.ksl-riveria.com/avenia/": "2026-12-24",
 "https://www.malaysiahomefinder.com/project/the-iconic/": "2026-12-24",
 "https://www.malton.com.my/portfolio-items/ukay-spring/": "2026-12-24",
+"https://www.malton.com.my/property-collections/": "2026-12-24",
+"https://www.malton.com.my/property-collections/commercial/": "2026-12-24",
+"https://www.malton.com.my/property-collections/completed/": "2026-12-24",
+"https://www.malton.com.my/property-collections/current/": "2026-12-24",
+"https://www.malton.com.my/property-collections/future/": "2026-12-24",
+"https://www.malton.com.my/property-collections/intergrated/": "2026-12-24",
+"https://www.malton.com.my/property-collections/klang-valley/": "2026-12-24",
 "https://www.perdanapeak.com.my/": "2026-12-24",
 "https://www.shangheight.com/the-shang-residence": "2026-12-09",
 "https://www.simedarbyproperty.com/ara-damansara/": "2026-11-24",
@@ -645,6 +678,46 @@
 "codes": [],
 "result": "text",
 "seen": "2026-12-13"
+},
+"https://magma.my/wp-content/uploads/2023/12/BIO-OSMO-Ann-Rpt-FY2016.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2023/12/BIOOSMO-AnualReport2010-1.7MB.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2023/12/BioOsmo_AR2014-1.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2023/12/Impiana-Hotel-AR22_Latest.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2024/03/Impiana-Hotels-Bhd-CG-Report-2018-1.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2024/10/Impiana-Hotels-Berhad-CG-Report-2020.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2024/10/Impiana-Hotels-Berhad-CG-Report-2021.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
+},
+"https://magma.my/wp-content/uploads/2024/10/Impiana-Hotels-Berhad-CG-Report-2022.pdf": {
+"codes": [],
+"result": "text",
+"seen": "2026-12-24"
 },
 "https://rewards.lbs.com.my/wp-content/uploads/2024/10/FA-LBS-e-journey-EDM-OCT-NOV.pdf": {
 "codes": [],
