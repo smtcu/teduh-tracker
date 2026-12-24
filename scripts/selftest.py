@@ -266,6 +266,7 @@ try:
                            "pemaju": {"emel": "x@armanigroup.com.my"}},
                           {"id": "1-1", "kod_pemaju": "1", "pemaju": None}])
        == {"31234": "x@armanigroup.com.my"}, "a new SPV's email is read from the listing row")
+    ck(WD.SWEEP_PAGES >= 15, "the sweep reaches J Rayon's page (31147-1, page 7), with room")
     # Time budget (3 Dec 2026): a walk cut short resumes where it stopped
     # and wraps round, so no developer is skipped two days running.
     ck(WD.walk_order(["30141", "835", "31332"], None) == ["835", "30141", "31332"],

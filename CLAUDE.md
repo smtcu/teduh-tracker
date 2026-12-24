@@ -462,6 +462,10 @@ fetch_details.py now saves each tracked developer's email as it reads the
 codes, about weekly. Still not catchable: a new SPV on webmail with no family
 name -- a placeholder row (the name watch) is what finds those.
 
+The sweep reads **15 pages** of the listing since the same day (it was 5). The
+listing is in developer-code order, not date order: J Rayon (31147-1, a Platinum
+Victory SPV, registered 20 Nov) sat on page 7 and was never seen.
+
 **Colours on the site.** Finds that need her judgment -- `new-spv` (family
 name or email domain) and `name-match` -- are never added, and show **purple**
 (`--check`): a purple-tinted "Check:" banner and a purple `+N` on the tracker

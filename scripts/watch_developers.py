@@ -64,10 +64,11 @@ PROGRESS = os.path.join(ROOT, "data", "teduh_watch_progress.json")
 # retries (6 attempts, 45 s timeout each, backoff up to 60 s), so 45 leaves
 # room for the fetch in progress to finish and the files to be written.
 BUDGET_MIN = float(os.environ.get("WATCH_BUDGET_MIN", "25"))
-# TEDUH's register listing is sorted by developer code descending, so the
-# first pages are the newest SPVs -- exactly what the phase walk cannot see.
-# 5 pages = the 100 newest developer codes, several weeks of registrations.
-SWEEP_PAGES = 5
+# TEDUH's register listing is sorted by developer code descending -- by code,
+# not by date, so an SPV that got its code early and registers its first project
+# late sits further down. J Rayon (31147-1, registered 20 Nov 2026) was on
+# page 7 and never seen while this was 5. 15 pages = 300 projects, ~17 seconds.
+SWEEP_PAGES = 15
 FIELDS = ["first_seen", "kind", "kod_projek", "kod_pemaju", "nama", "pemaju",
           "units", "permit_mula", "trackers", "label"]
 # Webmail domains say nothing about who an SPV belongs to -- nine developer
@@ -238,23 +239,19 @@ def badge_trackers(trackers):
     return ";".join(sorted(own or ts))
 
 
-def newest_registrations(pages=SWEEP_PAGES):
+def newest_registrations(pages=SWEEP_PAGES, deadline=None):
     """The first `pages` of TEDUH's register listing, newest SPVs first.
 
-    Each row carries id (the project code), kod_pemaju, nama and pemaju.nama,
-    so matching costs one request per page -- detail is only fetched for hits.
+    Each row carries id (the project code), kod_pemaju, nama and the SPV's name
+    and email, so matching costs one request per page -- detail is only fetched
+    for hits. A page TEDUH does not answer is left out; the rest still count.
     """
-    out = []
-    for n in range(1, pages + 1):
-        url = "https://teduh.kpkt.gov.my/api/projek-swasta?page=%d" % n
-        req = urllib.request.Request(url, headers={
-            "User-Agent": "Mozilla/5.0 (compatible; teduh-tracker/1.0)",
-            "Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            d = json.loads(r.read().decode("utf-8"))
-        out.extend((d.get("projects") or {}).get("data") or [])
-        time.sleep(1.0)
-    return out
+    got = ahead([(n, "https://teduh.kpkt.gov.my/api/projek-swasta?page=%d" % n)
+                 for n in range(1, pages + 1)], deadline)
+    missed = [n for n in range(1, pages + 1) if not search_rows((got.get(n) or (None,))[0])]
+    if missed:
+        print("register listing: no answer for page", ", ".join(map(str, missed)))
+    return [r for n in sorted(got) for r in search_rows(got[n][0])]
 
 
 def family_patterns():
@@ -545,7 +542,7 @@ def main():
     email_checks = 0
     index_new = []
     try:
-        sweep = [] if out_of_time("SPV sweep") else newest_registrations()
+        sweep = [] if out_of_time("SPV sweep") else newest_registrations(deadline=deadline)
     except Exception as e:                             # noqa: BLE001
         print(f"sweep skipped ({e})")
         sweep = []
