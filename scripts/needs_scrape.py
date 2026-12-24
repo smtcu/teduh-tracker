@@ -3,7 +3,7 @@
 
   python3 scripts/needs_scrape.py OLD.csv NEW.csv
 
-Prints one word on the first line -- "scrape" or "build" -- followed by the
+Prints one word on the first line -- "some", "scrape" or "build" -- followed by the
 reason, and always exits 0 so the workflow step can never fail on it.
 
 A push that only touches text (project name, remarks, note_prefix, tracker
@@ -15,9 +15,14 @@ rows carry it), total_units (the unit-count flag is computed at scrape time)
 and unit_types (the block-note and unit-type classification). Removing a row
 is fine -- stale daily rows for a code nobody lists are ignored. Adding a
 row with a blank code is fine too: the scraper skips those.
+
+"some" (24 Dec 2026) means only the new or changed rows need reading: their
+tracker and code go to the --list file, one "tracker,first code" a line, for
+scrape_teduh.py --only. More than SOME_MAX of them is a "scrape", of everything.
 """
 import csv, sys
 
+SOME_MAX = 100
 WATCHED = ("tracker", "code", "total_units", "unit_types")
 
 
@@ -34,6 +39,7 @@ def signature(path):
 
 def main():
     old, new = sys.argv[1], sys.argv[2]
+    listing = sys.argv[4] if len(sys.argv) > 4 and sys.argv[3] == "--list" else None
     try:
         before = signature(old)
     except Exception as e:                       # no old file -> play safe
@@ -48,7 +54,12 @@ def main():
         else:
             added.append(sig)
     if added:
-        print("scrape")
+        some = listing and len(added) <= SOME_MAX
+        if some:
+            with open(listing, "w", encoding="utf-8") as f:
+                for t, c, _, _ in added:
+                    f.write(f"{t},{c.split(',')[0].strip()}\n")
+        print("some" if some else "scrape")
         for t, c, u, k in added[:10]:
             print(f"new or changed scraper input: {t} {c} units={u!r} unit_types={k!r}")
         return

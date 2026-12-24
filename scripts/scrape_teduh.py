@@ -202,6 +202,42 @@ def tally(payload):
     return payload.get("namaPemajuan", ""), total, sold, groups, units_flat
 
 
+def pick_only(projects, daily_path, listing):
+    """The rows a pushed project needs read, for --only LISTING.
+
+    LISTING is needs_scrape.py's file: one "tracker,first code" a line. Rows the
+    daily file has never held are added, so a project whose own run was
+    cancelled in the queue (a newer waiting run replaces it) is still read.
+    None means read everything: today has no morning reading to add to yet.
+    """
+    asked = {tuple(line.strip().split(",", 1)) for line in open(listing, encoding="utf-8")
+             if "," in line}
+    ever, today = set(), set()
+    with open(daily_path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            ever.add((r["tracker"], r["code"]))
+            if r["week"] == TODAY:
+                today.add((r["tracker"], r["code"]))
+    coded = {k for k in map(row_key, projects) if k}
+    if len(today & coded) < len(coded) / 2:
+        return None
+    return {k for k in coded if k in asked or k not in ever}
+
+
+def row_key(p):
+    """(tracker, first code): how the data files name a projects.csv row."""
+    first = (p.get("code") or "").split(",")[0].strip()
+    return (p["tracker"], first) if first else None
+
+
+def merge_today(old, new, key, refreshed, order):
+    """Today's rows after a part read: the new ones, and this morning's for
+    every project that was not asked again and is still tracked, in the order a
+    full read writes them."""
+    kept = [r for r in old if key(r) in order and key(r) not in refreshed]
+    return sorted(kept + new, key=lambda r: order[key(r)])
+
+
 def main():
     projects = list(csv.DictReader(open(os.path.join(ROOT, "projects.csv"), encoding="utf-8")))
     daily_path = os.path.join(ROOT, "data", "teduh_daily.csv")
@@ -220,6 +256,19 @@ def main():
     # before an outage would REPLACE the morning snapshot with a rump. The
     # workflow's !cancelled() steps still rebuild the site and workbooks from
     # the existing CSVs, so nothing goes blank.
+    everything = projects
+    only = None
+    if "--only" in sys.argv:
+        only = pick_only(projects, daily_path, sys.argv[sys.argv.index("--only") + 1])
+        if only is None:
+            print("No morning reading for today yet: reading every project.")
+        elif not only:
+            print("Nothing new to read.")
+            return
+        else:
+            projects = [p for p in projects if row_key(p) in only]
+            print(f"Reading only {len(projects)} new or changed row(s); the rest keep "
+                  "this morning's reading.")
     wanted = []
     for p in projects:
         for c in (p.get("code") or "").split(","):
@@ -356,6 +405,10 @@ def main():
         print("No rows scraped — leaving history untouched.", file=sys.stderr)
         sys.exit(1)
 
+    order = {row_key(p): i for i, p in reversed(list(enumerate(everything))) if row_key(p)}
+    unit_keys = {k.strip(): i for i, p in enumerate(everything)
+                 for k in (p.get("unit_types") or "").split(",") if k.strip()}
+
     def append(path, rows, fields):
         """Write today's snapshot, replacing anything already recorded for today.
 
@@ -364,10 +417,20 @@ def main():
         Rewriting today's rows instead makes a re-run always pick up the current
         project list, while still keeping exactly one snapshot per day.
         """
-        existing = []
+        existing, old = [], []
         if os.path.exists(path) and os.path.getsize(path) > 0:
             with open(path, newline="", encoding="utf-8") as f:
-                existing = [r for r in csv.DictReader(f) if r.get("week") != TODAY]
+                for r in csv.DictReader(f):
+                    (old if r.get("week") == TODAY else existing).append(r)
+        if only:
+            if "project_key" in fields:
+                rows = merge_today(old, rows, lambda r: r["project_key"],
+                                   {r["project_key"] for r in rows}, unit_keys)
+            else:
+                # Only what was read is replaced: a project TEDUH would not
+                # answer for just now keeps this morning's figures.
+                rows = merge_today(old, rows, lambda r: (r["tracker"], r["code"]),
+                                   {(r["tracker"], r["code"]) for r in rows}, order)
         with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=fields)
             w.writeheader()
@@ -394,7 +457,7 @@ def main():
     # sales files and allowed to fail on its own.
     try:
         keep = {",".join(c.strip() for c in (p.get("code") or "").split(",") if c.strip())
-                for p in projects}
+                for p in everything}
         n = PR.save(os.path.join(ROOT, "data", "teduh_prices.csv"), price_rows, keep)
         print(f"  teduh_prices.csv: wrote {n} rows for {TODAY}")
     except Exception as e:

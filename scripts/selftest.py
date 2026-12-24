@@ -38,7 +38,7 @@ mods = {}
 for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
-             "watch_prelaunch", "prelaunch_images", "watch_brochures",
+             "teduh_ahead", "watch_prelaunch", "prelaunch_images", "watch_brochures",
              "watch_firecrawl", "firecrawl_test",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
              "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
@@ -151,6 +151,91 @@ else:
     ck(not UT.suppressed(""), "blank code is not suppressed")
 
 # --------------------------------------------------------------------------
+section("a pushed project reads only itself (24 Dec 2026)")
+# --------------------------------------------------------------------------
+SC, NS = mods.get("scrape_teduh"), __import__("needs_scrape")
+if SC:
+    import csv as _csv
+    import io as _io
+    import contextlib
+    import tempfile
+    rk = lambda r: (r["tracker"], r["code"])                       # noqa: E731
+    row = lambda t, c, n: {"tracker": t, "code": c, "total_sold": n}  # noqa: E731
+    got = SC.merge_today([row("a", "1-1", 5), row("a", "9-9", 1), row("b", "2-1", 7)],
+                         [row("a", "3-1", 4), row("b", "2-1", 8)], rk,
+                         {("a", "3-1"), ("b", "2-1")},
+                         {("a", "1-1"): 0, ("a", "3-1"): 1, ("b", "2-1"): 2})
+    ck([(r["code"], r["total_sold"]) for r in got] == [("1-1", 5), ("3-1", 4), ("2-1", 8)],
+       "new readings go in, this morning's stay, an untracked code goes, order is projects.csv's")
+    with tempfile.TemporaryDirectory() as tmp:
+        def put(name, cols, rows):
+            p = os.path.join(tmp, name)
+            with open(p, "w", newline="", encoding="utf-8") as f:
+                w = _csv.DictWriter(f, fieldnames=cols)
+                w.writeheader()
+                w.writerows(rows)
+            return p
+        P = [{"tracker": "a", "code": c, "total_units": "9", "unit_types": ""}
+             for c in ("1-1", "2-1,2-2", "3-1", "4-1")]
+        cols = list(P[0])
+        lst = os.path.join(tmp, "only.txt")
+        def mode(old, new):
+            sys_argv, buf = sys.argv, _io.StringIO()
+            sys.argv = ["needs_scrape.py", put("old.csv", cols, old), put("new.csv", cols, new),
+                        "--list", lst]
+            try:
+                with contextlib.redirect_stdout(buf):
+                    NS.main()
+            finally:
+                sys.argv = sys_argv
+            return buf.getvalue().splitlines()[0]
+        ck(mode(P, P) == "build", "a text-only push still only rebuilds")
+        ck(mode([P[0], P[2], P[3]], P) == "some" and open(lst).read() == "a,2-1\n",
+           "a new project reads itself, named by its first code")
+        daily = [dict(tracker="a", code=c, week=SC.TODAY) for c in ("1-1", "3-1")]
+        dp = put("daily.csv", ["tracker", "code", "week"], daily)
+        ck(SC.pick_only(P, dp, lst) == {("a", "2-1"), ("a", "4-1")},
+           "a project never read yet is read too (its own run may have been cancelled)")
+        dp = put("daily.csv", ["tracker", "code", "week"],
+                 [dict(r, week="2026-01-01") for r in daily])
+        ck(SC.pick_only(P, dp, lst) is None, "no morning reading today: everything is read")
+
+# --------------------------------------------------------------------------
+section("teduh_ahead: one shared pace, a 404 is an answer, a dead TEDUH stops it")
+# --------------------------------------------------------------------------
+TA = mods.get("teduh_ahead")
+if TA:
+    import contextlib
+    import io as _io
+    import time as _time
+    import urllib.error as _ue
+    ck(TA.PAUSE >= 1.1, "the pace is not faster than the refresh's proven 1.1s")
+    sent = []
+    def fake(req, timeout=None):
+        sent.append(_time.monotonic())
+        if "gone" in req.full_url:
+            raise _ue.HTTPError(req.full_url, 404, "no", {}, None)
+        if "dead" in req.full_url:
+            raise OSError("down")
+        return _io.BytesIO(b'{"a": 1}')
+    nap = TA.time.sleep
+    with contextlib.redirect_stdout(_io.StringIO()), contextlib.redirect_stderr(_io.StringIO()):
+        some = TA.ahead([("x", "http://t/ok"), ("y", "http://t/gone"), ("z", "http://t/ok")],
+                        None, fake, 0.05)
+        gaps = [b - a for a, b in zip(sorted(sent), sorted(sent)[1:])]
+        late = TA.ahead([("x", "http://t/ok")], _time.monotonic() - 1, fake, 0)
+        try:
+            TA.time.sleep = lambda s: None
+            dead = TA.ahead([(i, "http://t/dead") for i in range(60)], None, fake, 0)
+        finally:
+            TA.time.sleep = nap
+    ck(some == {"x": ({"a": 1}, True), "y": (None, True), "z": ({"a": 1}, True)},
+       "answers come back by key; a 404 is (None, True)")
+    ck(min(gaps) > 0.03, "workers share the pace; no burst")
+    ck(late == {}, "nothing is asked after the deadline")
+    ck(len(dead) < 15, "a TEDUH that is down is not asked sixty times")
+
+# --------------------------------------------------------------------------
 section("new-SPV sweep: family patterns resolve to the right tracker")
 # --------------------------------------------------------------------------
 # The sweep flags a fresh SPV whose name carries a tracked developer's family
@@ -187,7 +272,7 @@ try:
     # holds one of its projects (KSL 3390-89 / -90 off Johor, 15 Dec 2026).
     ck(WD.badge_trackers({"johor", "ksl"}) == "ksl", "a KSL phase shows on KSL, not Johor")
     ck(WD.badge_trackers({"johor"}) == "johor", "an area-only developer still shows on its area sheet")
-    ck(WD.BUDGET_MIN < 55, f"watch budget {WD.BUDGET_MIN:.0f} min is under the step's 55-minute cap")
+    ck(WD.BUDGET_MIN < 35, f"watch budget {WD.BUDGET_MIN:.0f} min is under the step's 35-minute cap")
     ck("gmail.com" not in doms and WD.email_domain("x@gmail.com") == "",
        "webmail domains never match a developer")
     # A name-watch hit whose SPV carries another tracker's name is dropped,

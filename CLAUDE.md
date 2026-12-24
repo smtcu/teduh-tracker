@@ -139,6 +139,14 @@ in a few minutes: no scrape, no APDL fill, and no weekly files unless it is
 Friday. The Worker's dispatches send no value, so they keep the default and
 still scrape.
 
+**A pushed project reads only itself** (24 Dec 2026, to save Actions minutes).
+`needs_scrape.py` names the new or changed rows and `scrape_teduh.py --only`
+reads just their codes, then puts them among this morning's rows for the day in
+projects.csv order -- the files come out the same as a full read. It reads
+everything instead when today has no morning reading yet, or over 100 rows
+changed. A row never read before is added even if the push did not name it, in
+case its own run was cancelled in the queue.
+
 Since 29 Nov 2026 a push to main that changes `data/prelaunch_finds.csv` or
 `data/prelaunch_pages.csv` (the laptop run's `send_run.py --send`, or
 "send held") starts the same rebuild-only run by itself, so laptop finds are
@@ -472,7 +480,7 @@ never auto-added on permit day.
 
 The script swallows its own failures -- a missed probe is caught on the next
 run, and the watch must never cost the day's sales figures. Since 3 Dec 2026 it
-also keeps to a **45-minute budget** (`BUDGET_MIN`, under the step's 55-minute
+also keeps to a **25-minute budget** (`BUDGET_MIN`, under the step's 35-minute
 cap): that morning TEDUH kept timing out, the step was killed at 55 minutes
 and every find was lost, because the watch file is only written at the end.
 Now it stops asking TEDUH when the budget is spent, writes what it has, and
@@ -1101,9 +1109,19 @@ find made on 19 Dec.
 `scrape_teduh.py` fetches every code up front with four workers sharing one
 clock: TEDUH sees one request every `PAUSE` (1.1s) seconds, whichever worker
 sends it. That brought the scrape from ~34 minutes (one code at a time, ~2.4s
-each) to ~16. With one daily refresh plus the launch watch that is ~38
-minutes a day, ~1,150 a month, against the 2,000 a private repo gets on
-GitHub Free (two refreshes came to ~1,650).
+each) to ~16.
+
+**The launch watch shares that pace since 24 Dec 2026** (`teduh_ahead.py`): its
+~360 questions were asked one at a time, ~27 minutes a morning. It also runs
+beside the pre-launch watch now, not before it, because a job is billed by the
+clock.
+
+**Actions minutes, measured 24 Nov - 24 Dec 2026: 2,817** -- launch watch 1,245,
+morning refresh 650, 19 full scrapes after a project was added 424, test runs
+174, self-tests 132, the rest 192. (The ~1,150 written here before was too
+low.) A private repo gets 2,000 a month on GitHub Free. She made the repo
+public when they ran out and wants it private again; the two changes above are
+for that.
 
 Do not raise the pace without a test run. TEDUH rate-limits: on 08 Oct 2026 a
 first draft with four workers each pausing on their own (~1.7 requests a

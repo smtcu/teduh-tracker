@@ -76,31 +76,39 @@ jobs:
       # watch_developers.py and build_dashboard.py are stdlib-only. Only the
       # brochure check needs a package (pypdf), installed in its own step.
 
-      - name: Watch for new developer launches
-        if: ${{ !startsWith(inputs.what, 'Pre-launch') }}
-        # Was 40 (~20 minutes when set). By 6 Nov 2026 it made ~364 TEDUH
-        # lookups a day (291 developer codes, 67 name searches) at ~6 s each
-        # and hit the 40-minute cap, so it was raised to 55. The next refresh
-        # is the next morning's, and the shared concurrency group keeps the
-        # two apart.
-        #
-        # 55 is now only a backstop. On 3 Dec 2026 TEDUH kept timing out, the
-        # step was killed at 55 minutes and that day's finds were lost. The
-        # script now stops itself at 45 minutes (BUDGET_MIN), writes what it
-        # found, and the next run resumes the developer walk where it stopped
-        # (data/teduh_watch_progress.json).
-        timeout-minutes: 55
-        run: python scripts/watch_developers.py
-
-      # Pre-launch watch, phase 2: Google News, developer sites, sitemaps,
-      # Lowyat and saved pages (see the script's docstring). It writes only
-      # data/prelaunch_finds.csv and its memory file, never projects.csv. A
-      # hard 10-minute cap, and a failure here never stops the commit below.
-      - name: Pre-launch watch
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        continue-on-error: true
-        run: python scripts/watch_prelaunch.py
+      # Two watches side by side since 24 Dec 2026, to save Actions minutes (a
+      # job is billed by the clock): the developer watch asks TEDUH, the
+      # pre-launch watch reads other sites (and at most a few TEDUH codes).
+      #
+      # - Developer watch: ~360 TEDUH questions, one every 1.1s shared by a few
+      #   workers (scripts/teduh_ahead.py). It stops itself at 25 minutes
+      #   (BUDGET_MIN), writes what it found, and the next run resumes the
+      #   walk where it stopped (data/teduh_watch_progress.json). On 3 Dec
+      #   2026, before it had a budget, a slow TEDUH cost a day's finds.
+      # - Pre-launch watch, phase 2: Google News, developer sites, sitemaps,
+      #   Lowyat and saved pages. It writes only data/prelaunch_finds.csv and
+      #   its memory files, never projects.csv. Capped at 10 minutes, and a
+      #   failure is a warning: it never stops the commit below.
+      # The brochure check stays after both, because it reads what they write.
+      - name: Developer watch and pre-launch watch, side by side
+        timeout-minutes: 40
+        env:
+          WHAT: ${{ inputs.what }}
+        run: |
+          DEV=""
+          case "$WHAT" in
+            Pre-launch*) echo "Pre-launch only: the developer watch is skipped." ;;
+            *) timeout 35m python -u scripts/watch_developers.py > /tmp/dev.log 2>&1 &
+               DEV=$! ;;
+          esac
+          timeout 10m python -u scripts/watch_prelaunch.py \
+            || echo "::warning::The pre-launch watch failed or ran out of time."
+          if [ -n "$DEV" ]; then
+            OK=0; wait "$DEV" || OK=$?
+            echo "===== developer watch ====="
+            cat /tmp/dev.log
+            exit $OK
+          fi
 
       # Brochure / APDL check (21 Nov 2026): reads the saved pages and the
       # developers' project pages for a permit number, including inside the

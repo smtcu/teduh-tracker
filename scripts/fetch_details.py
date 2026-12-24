@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Built % and handover date per TEDUH code -> data/teduh_detail.csv.
 
-  python3 scripts/fetch_details.py [--all] [--dry-run]
+  python3 scripts/fetch_details.py [--all | --new] [--dry-run]
+
+--new reads only codes never read, for a run that adds projects during the day.
 
 Website only (agreed 8 Dec 2026, with the prices -- see prices.py). These
 two live on TEDUH's project page (/api/projek-swasta/{code}), which the
@@ -109,6 +111,8 @@ def main():
     # Never read first, then oldest; nothing already read today.
     due = sorted((c for c in codes if have.get(c, {}).get("read") != TODAY),
                  key=lambda c: (c in have, have.get(c, {}).get("read", ""), codes.index(c)))
+    if "--new" in args:
+        due = [c for c in due if c not in have]
     take = due if "--all" in args else due[:math.ceil(len(codes) / SHARE)]
     print(f"{len(codes)} codes; {sum(c not in have for c in codes)} never read; "
           f"reading {len(take)} today.", flush=True)

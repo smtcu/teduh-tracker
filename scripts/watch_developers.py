@@ -31,7 +31,11 @@ manners -- pacing, Retry-After, backoff -- are imported from fill_apdl.py so
 the two stay identical. Errors never fail the run: a missed probe is caught on
 the next morning's run.
 
-The watch keeps to a time budget (BUDGET_MIN, 45 minutes) below the
+The phase walk's first question per developer and the name searches are asked
+together, up front, at the refresh's shared pace (teduh_ahead.py, 24 Dec 2026);
+only what those answers lead to is still asked one at a time.
+
+The watch keeps to a time budget (BUDGET_MIN, 25 minutes) below the
 workflow's 55-minute cap. On 3 Dec 2026 TEDUH kept timing out, each bad code
 cost ~5 minutes of retries, the step was killed at 55 minutes and everything
 found so far was lost -- the watch file is only written at the end. Now the
@@ -45,6 +49,7 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fill_apdl import PAUSE, fetch, permit_start
+from teduh_ahead import ahead, project_url
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WATCH = os.path.join(ROOT, "data", "teduh_watch.csv")
@@ -57,7 +62,7 @@ PROGRESS = os.path.join(ROOT, "data", "teduh_watch_progress.json")
 # workflow step's hard cap is 55; one stubborn code can take ~6.5 minutes of
 # retries (6 attempts, 45 s timeout each, backoff up to 60 s), so 45 leaves
 # room for the fetch in progress to finish and the files to be written.
-BUDGET_MIN = float(os.environ.get("WATCH_BUDGET_MIN", "45"))
+BUDGET_MIN = float(os.environ.get("WATCH_BUDGET_MIN", "25"))
 # TEDUH's register listing is sorted by developer code descending, so the
 # first pages are the newest SPVs -- exactly what the phase walk cannot see.
 # 5 pages = the 100 newest developer codes, several weeks of registrations.
@@ -171,16 +176,26 @@ def belongs_elsewhere(pemaju, email, own, dev_labels, domains):
     return any(lbl in pemaju for t, lbl in dev_labels.items() if t != own)
 
 
+def search_url(token):
+    return ("https://teduh.kpkt.gov.my/api/projek-swasta?q="
+            + urllib.parse.quote(token))
+
+
+def search_rows(body):
+    return ((body or {}).get("projects") or {}).get("data") or []
+
+
 def name_search(token):
     """TEDUH's q= search: registered project names containing the token."""
-    url = ("https://teduh.kpkt.gov.my/api/projek-swasta?q="
-           + urllib.parse.quote(token))
+    url = search_url(token)
     req = urllib.request.Request(url, headers={
         "User-Agent": "Mozilla/5.0 (compatible; teduh-tracker/1.0)",
         "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         d = json.loads(r.read().decode("utf-8"))
-    return (d.get("projects") or {}).get("data") or []
+    return search_rows(d)
+
+
 # The four area sheets are curated by hand and the watch never writes to them.
 AREA_TRACKERS = {"seputeh", "status13", "johor", "ukay"}
 
@@ -267,10 +282,13 @@ def write_projects(pcsv, cols, rows):
     """Same write shape as fill_apdl.py, which rewrites this file daily."""
     import shutil
     shutil.copyfile(pcsv, pcsv + ".bak")
-    with open(pcsv, "w", newline="", encoding="utf-8") as f:
+    # Written beside and swapped in: the pre-launch watch reads this file while
+    # this script runs, and must never see half of it.
+    with open(pcsv + ".new", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
         w.writerows(rows)
+    os.replace(pcsv + ".new", pcsv)
 
 
 def auto_add(rows_to_add, pcsv):
@@ -454,8 +472,11 @@ def main():
     progress = read_progress()
     order = walk_order(dev_trackers, progress.get("resume_from"))
     resume_next = None
+    first = {kod: f"{kod}-{known.get(kod, 0) + 1}" for kod in order}
+    ready = ahead([(first[k], project_url(first[k])) for k in order], deadline)
     for n, kod in enumerate(order):
-        if out_of_time("phase walk"):
+        # An answer already in hand is used even when the time is up.
+        if first[kod] not in ready and out_of_time("phase walk"):
             resume_next = kod
             print(f"out of time: phase walk stopped after {n} of {len(order)} "
                   f"developer codes; the next run starts at {kod}")
@@ -463,7 +484,7 @@ def main():
         phase = known.get(kod, 0)
         for _ in range(MAX_NEW_PER_DEV):
             code = f"{kod}-{phase + 1}"
-            detail, reached = fetch(code, net)
+            detail, reached = ready.pop(code) if code in ready else fetch(code, net)
             if not reached:
                 unreachable += 1
                 break                      # do not mistake an outage for "no more phases"
@@ -579,16 +600,26 @@ def main():
     # newest registrations from the sweep are matched here too with hyphens
     # closed up -- TEDUH's own q= search will not find HAN-YA from "hanya".
     sweep_words = [(it, set(words_of(it.get("nama")))) for it in sweep]
+    all_tokens = []
     for p in projects:
-        if out_of_time("name watch"):
-            break
+        if not (p.get("code") or "").strip():
+            for token in name_tokens(p.get("project")) or []:
+                if token not in all_tokens:
+                    all_tokens.append(token)
+    found = ahead([(t, search_url(t)) for t in all_tokens], deadline)
+    for p in projects:
         if (p.get("code") or "").strip():
             continue
         tokens = name_tokens(p.get("project"))
         if not tokens:
             continue
+        if any(t not in found for t in tokens) and out_of_time("name watch"):
+            break
         hits = [it for it, ws in sweep_words if ws.intersection(tokens)]
         for token in tokens:
+            if token in found:
+                hits += search_rows(found[token][0])
+                continue
             try:
                 hits += name_search(token)
             except Exception:
