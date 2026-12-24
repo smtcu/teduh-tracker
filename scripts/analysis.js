@@ -568,31 +568,66 @@ const AN = (() => {
     } });
     return W;
   }
-  function moves(host, W) {
+  /* fit: drawn to the width it has, naming only the best week, the newest and
+     any week TEDUH was down (Home). Otherwise every bar is named. */
+  function moves(host, W, fit) {
     const lg = el('div', 'lg');
     [['var(--blue)', 'Added to sold'], ['var(--orange)', 'Put back to unsold']].forEach(([col, t]) => { const s = el('span'), i = el('i', 'sw'); i.style.background = col; s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s); });
     host.appendChild(lg);
-    const box = el('div', 'anwk'); host.appendChild(box);
-    const w = Math.max(600, CW(host)), up = Math.max(1, ...W.map(x => x.up)), dn = Math.max(0, ...W.map(x => x.down)), k = 170 / (up + dn), top = 20, base = top + up * k, H = base + dn * k + 54;
+    const box = el('div', 'anwk' + (fit ? ' fit' : '')); host.appendChild(box);
+    const w = fit ? CW(host) : Math.max(600, CW(host)), up = Math.max(1, ...W.map(x => x.up)), dn = Math.max(0, ...W.map(x => x.down)), k = 170 / (up + dn), top = 20, base = top + up * k, H = base + dn * k + 54;
     const svg = sv('svg', { width: '100%', viewBox: `0 0 ${w} ${H}`, role: 'img', 'aria-label': 'Units added to sold and put back to unsold, by week' }), step = w / W.length, bw = Math.min(56, step * .62);
     svg.appendChild(sv('line', { x1: 0, x2: w, y1: base, y2: base, class: 'gl' }));
     W.forEach((x, i) => {
-      const cx = step * (i + .5), t = (y, s, c) => { const e = sv('text', { x: cx, y, 'text-anchor': 'middle', class: c }); e.textContent = s; svg.appendChild(e); };
+      const d = DOWN.find(q => q.to > x.from && q.from <= x.to), last = W.length - 1 - i;
+      const cx = step * (i + .5), t = (y, s, c, at) => { const e = sv('text', { x: at || cx, y, 'text-anchor': 'middle', class: c }); e.textContent = s; svg.appendChild(e); };
       svg.appendChild(sv('rect', { x: cx - bw / 2, y: base - x.up * k, width: bw, height: Math.max(1, x.up * k), rx: 3, fill: 'var(--blue)', class: 'mark' }));
       if (x.down) svg.appendChild(sv('rect', { x: cx - bw / 2, y: base + 2, width: bw, height: Math.max(1, x.down * k), rx: 3, fill: 'var(--orange)', class: 'mark' }));
-      t(base - x.up * k - 5, nf(x.up), 'vlab'); if (x.down) t(base + x.down * k + 15, nf(x.down), 'vlab');
-      t(H - 18, fdate(x.to, true), 'tk');
-      const d = DOWN.find(q => q.to > x.from && q.from <= x.to); if (d) t(H - 4, d.text, 'tk');
+      if (!fit || !last || x.up === up || d) t(base - x.up * k - 5, nf(x.up), 'vlab');
+      if (x.down && !fit) t(base + x.down * k + 15, nf(x.down), 'vlab');
+      if (!fit || last % (w < 420 ? 3 : w < 640 ? 2 : 1) === 0) t(H - 18, fdate(x.to, true), 'tk', fit ? Math.min(w - 19, Math.max(19, cx)) : cx);
+      if (d) t(H - 4, d.text, 'tk', Math.min(w - 58, Math.max(58, cx)));
       hot(svg, step * i, 0, step, H, e => showTip(e, [{ value: nf(x.up), label: 'added to sold', color: 'var(--blue)' }, { value: nf(x.down), label: 'put back to unsold', color: 'var(--orange)' }, { value: signed(x.up - x.down), label: 'net' }], 'Week to ' + fdate(x.to)));
     });
     box.appendChild(svg);
   }
-  ANSWERS.summary = Q0 => {
-    const Q = noYears(Q0), P = pool(Q), to = DATA.weekLatest, mid = addDays(to, -28), from = addDays(to, -56), st = scopeText(Q);
+  /* Four weeks to the last Friday against the four before, over the projects
+     read on all three Fridays. Summary and Home both use this one. */
+  const sumOf = (L, k) => L.reduce((a, g) => a + g[k], 0);
+  function fourWeeks(P) {
+    const to = DATA.weekLatest, mid = addDays(to, -28), from = addDays(to, -56);
     const net = (g, a, b) => { const v = g.rows.map(p => soldIn(p, a, b)); return v.some(nil) ? null : v.reduce((x, y) => x + y, 0); };
     const all = P.list.map(g => { const cur = net(g, mid, to), prev = net(g, from, mid); return { ...g, cur, prev, diff: nil(cur) || nil(prev) ? null : cur - prev }; });
-    const both = all.filter(g => g.diff !== null), sum = (L, k) => L.reduce((a, g) => a + g[k], 0);
-    const cur = sum(both, 'cur'), prev = sum(both, 'prev'), diff = cur - prev, ch = prev > 0 ? diff / prev : null;
+    const both = all.filter(g => g.diff !== null), cur = sumOf(both, 'cur'), prev = sumOf(both, 'prev'), diff = cur - prev;
+    return { to, mid, from, all, both, cur, prev, diff, ch: prev > 0 ? diff / prev : null };
+  }
+  /* The figure boxes. A box with a view opens Analysis on it. */
+  function tile(k, l, v, s, a, go) { const b = el(a ? 'button' : 'div', 'ankpi'); b.appendChild(el('span', '', l)); b.appendChild(el('b', '', v)); b.appendChild(el('span', '', s)); if (a) b.onclick = () => go(a); k.appendChild(b); }
+  /* Home: this week's figures before anything is opened (her call, 24 Dec 2026,
+     from drafts/visual-draft.html). The same sums as Summary, over every tracker
+     with a code on two of them counted once; "since" runs from the last Friday
+     before today, so on a Friday it is the whole week. */
+  function home() {
+    const Q = blank(), P = pool(Q), F = fourWeeks(P), L = launched(Q), per = period({ per: 'w0' }), now = paced(P.list, per).out;
+    const units = sumOf(P.list, 'units'), sold = sumOf(P.list, 'sold'), day = fdate(per.from, true), moved = now.filter(g => g.inP).length;
+    const go = a => openAnalysis(Object.assign(blank(), a));
+    const k = $id('hometiles'); k.textContent = '';
+    tile(k, 'Net units sold since ' + day, plus(sumOf(now, 'inP')), plural(moved, 'project') + ' moved', { a: 'pace', pm: 'fast', per: 'w0' }, go);
+    tile(k, 'Net units sold, 4 weeks to ' + fdate(F.to, true), nf(F.cur), nf(F.prev) + ' the 4 weeks before', { a: 'summary' }, go);
+    tile(k, 'Unsold units', nf(units - sold), pf(sold / units) + ' of ' + nf(units) + ' sold', { a: 'supply', sv: 'unsold' }, go);
+    tile(k, 'Launched in the last 6 months', nf(L.all.length), L.all.length ? pf(L.sold / L.units) + ' of their units sold' : 'no launches', { a: 'launch' }, go);
+    const c = $id('homewk'); c.textContent = ''; moves(c, weeklyMoves(P.list.flatMap(g => g.rows), 12), true);
+    $id('homebesth').textContent = 'Selling most since ' + day;
+    const tb = $id('homebest'), bd = el('tbody'); tb.textContent = '';
+    const best = now.filter(g => g.inP > 0).sort(ranker('inP', -1)).slice(0, 6);
+    best.forEach(g => { const tr = el('tr'), n = el('td', 'l nm'), b = el('button', 'anlink', g.name);
+      b.title = 'Open on the ' + labelOf(g.tracker) + ' tracker'; b.onclick = () => goTo(g);
+      n.appendChild(b); n.appendChild(el('small', '', g.state || labelOf(g.tracker))); tr.appendChild(n); tr.appendChild(newTd('', g.inP)); bd.appendChild(tr); });
+    if (!best.length) { const tr = el('tr'); tr.appendChild(el('td', 'l', 'No sales recorded yet since ' + day + '.')); bd.appendChild(tr); }
+    tb.appendChild(bd);
+  }
+  ANSWERS.summary = Q0 => {
+    const Q = noYears(Q0), P = pool(Q), st = scopeText(Q), sum = sumOf, { to, mid, from, all, both, cur, prev, diff, ch } = fourWeeks(P);
     const steady = diff === 0 || (ch !== null && Math.abs(ch) <= .05);
     const chText = ch === null ? '' : ' (' + (diff < 0 ? '−' : '+') + num(Math.abs(ch) * 100, 1) + '%)';
     const head = (steady ? 'Sales held steady' : diff > 0 ? 'Sales rose' : 'Sales fell') + ' over the last four weeks: ' + st;
@@ -625,12 +660,12 @@ const AN = (() => {
       rows: all.slice().sort((a, b) => nil(a.cur) - nil(b.cur) || b.cur - a.cur || b.sold - a.sold),
       chart: h => {
         const k = el('div', 'ankpis'); h.appendChild(k);
-        const tile = (l, v, s, a) => { const b = el(a ? 'button' : 'div', 'ankpi'); b.appendChild(el('span', '', l)); b.appendChild(el('b', '', v)); b.appendChild(el('span', '', s)); if (a) b.onclick = () => { Object.assign(S, { y0: '', y1: '', n: 10 }, a); fixBy(); show(); }; k.appendChild(b); };
+        const go = a => { Object.assign(S, { y0: '', y1: '', n: 10 }, a); fixBy(); show(); };
         const units = sum(P.list, 'units'), sold = sum(P.list, 'sold');
-        tile('Net units sold, last 4 weeks', nf(cur), nf(prev) + ' the 4 weeks before' + chText, { a: 'pace', pm: 'fast', per: 'w4' });
-        tile('Unsold units', nf(units - sold), 'of ' + nf(units) + '; ' + pf(sold / units) + ' sold', { a: 'supply', sv: 'unsold' });
-        tile('Projects with no sales in 4 weeks', nf(stalled.length), 'holding ' + nf(sum(stalled, 'unsold')) + ' unsold units', { a: 'pace', pm: 'stalled', per: 'w4' });
-        tile('Launched in the last 6 months', nf(L.all.length), L.all.length ? pf(L.sold / L.units) + ' sold (' + nf(L.sold) + ' of ' + nf(L.units) + ' units)' : 'no launches', { a: 'launch' });
+        tile(k, 'Net units sold, last 4 weeks', nf(cur), nf(prev) + ' the 4 weeks before' + chText, { a: 'pace', pm: 'fast', per: 'w4' }, go);
+        tile(k, 'Unsold units', nf(units - sold), 'of ' + nf(units) + '; ' + pf(sold / units) + ' sold', { a: 'supply', sv: 'unsold' }, go);
+        tile(k, 'Projects with no sales in 4 weeks', nf(stalled.length), 'holding ' + nf(sum(stalled, 'unsold')) + ' unsold units', { a: 'pace', pm: 'stalled', per: 'w4' }, go);
+        tile(k, 'Launched in the last 6 months', nf(L.all.length), L.all.length ? pf(L.sold / L.units) + ' sold (' + nf(L.sold) + ' of ' + nf(L.units) + ' units)' : 'no launches', { a: 'launch' }, go);
         h.appendChild(el('h4', 'ansub', 'Units added and put back, each week')); moves(h, weeklyMoves(rowsUsed, 12));
         const two = el('div', 'antwo'); h.appendChild(two);
         [['By state', 'State', states], ['By type', 'Type', kinds]].forEach(([t, h1, R]) => { const d = el('div'); d.appendChild(el('h4', 'ansub', t)); table(d, ['<' + h1].concat(hs, 'Unsold now'), R.map(r => [r.k, minus(r.cur), minus(r.prev), { d: r.cur - r.prev }, nf(r.unsold)])); two.appendChild(d); });
@@ -1118,5 +1153,5 @@ const AN = (() => {
   const go = q => { S = q; fixBy(); readBack(null); $id('anex').hidden = true; write(); };
   /* Anything changed from the first view: a box, a typed question, a read-back. */
   const dirty = () => { const i = location.hash.indexOf('?'); return (i >= 0 && location.hash.slice(i + 1) !== '') || !$id('anread').hidden || !!$id('anq').value.trim(); };
-  return { open, readHash, forProject, forTracker, go, dirty, resize: () => { if (last) answer(); }, reset: () => { S = blank(); readBack(null); $id('anq').value = ''; $id('anex').hidden = false; boxes = innerWidth >= 640; }, parse, ANSWERS, blank, xlsx, get S() { return S; }, set S(v) { S = v; }, show };
+  return { open, home, GLITCH, DOWN, readHash, forProject, forTracker, go, dirty, resize: () => { if (last) answer(); }, reset: () => { S = blank(); readBack(null); $id('anq').value = ''; $id('anex').hidden = false; boxes = innerWidth >= 640; }, parse, ANSWERS, blank, xlsx, get S() { return S; }, set S(v) { S = v; }, show };
 })();

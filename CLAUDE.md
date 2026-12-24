@@ -68,7 +68,7 @@ scripts/build_unit_workbook.py   unit-type and unit-list workbook
 scripts/weekly_summary.py        the summary text used in the email and WhatsApp
 scripts/watch_developers.py      new-launch watch -- see its own section below
 scripts/apply_resolutions.py     applies her Resolve answers to purple Check notices
-scripts/analysis.js              the Analysis page (put into docs/index.html at build)
+scripts/analysis.js              the Analysis page and Home's figures (put into docs/index.html at build)
 scripts/fill_places.py           one state per tracked code -> data/project_places.csv (state filter)
 data/teduh_watch.csv             what the watch has found (and is still waiting on)
 data/teduh_watch_progress.json   where a cut-short developer walk resumes (only after one)
@@ -353,6 +353,28 @@ touches projects.csv or the Excel files.
   build_dashboard.py); both = Mixed. Townhouses are landed. A type TEDUH invents
   is named in the build log until it is put in one.
 - **State** is where the project is, from `data/project_places.csv`.
+
+## Home, Project list and Weekly sales (built 24 Dec 2026)
+
+Her calls, 24 Dec 2026, items 1-3 of drafts/visual-draft.html. Items 4-7 of
+that draft and its small fixes were **not** agreed; do not build them unasked.
+
+- **Home** opens with four boxes, "Units sold each week, all trackers" and
+  "Selling most since <Friday>", above Choose a tracker (a button jumps down to
+  it below 900px). `home()` in analysis.js uses the Analysis page's own
+  periods and phase joining, so each box ties to the analysis it opens.
+- **Project list** replaced three long charts (Sold and unsold, Sell-through,
+  Trends): one row a project, sorted by Since Friday, Sold %, Unsold or Excel
+  order; 12 rows, then Show all. The mini bars share one scale across the list,
+  printed under it; orange = units put back to unsold. A TEDUH code follows a
+  name only where several rows share it.
+- **Weekly sales** opens on the whole tracker, 12 weeks plus a pale bar since
+  the last Friday; `picked()` is null then. A week is the sum of the table's
+  NEW column (`weekSums()`), sold-out projects included, so it does not change
+  with the sold-out switch. The 4-week average starts at the fourth week. On
+  a Friday there is no pale bar and the labels say "This week" (`liveDay()`).
+- The trackers keep TEDUH's wrong readings, because her Excel files have them,
+  and name them under the chart (`GLITCH`). Only Analysis and Home leave them out.
 
 ## The Analysis page
 
@@ -845,8 +867,8 @@ or SPA price under RM 25,000 or over RM 100m, or an SPA price under a fifth of
 its list price, is a typing mistake (Phase A2 lists units at RM 910 billion).
 prices.py leaves it out of every price figure, the unit still counts, and the
 site shows "RM !" and a short note in the panel. 24 projects when built.
-The card sits under Weekly sales and follows the project picked there. Two
-ways in, her call 10 Dec 2026: a **Prices** link in the tracker page's top bar,
+The card sits under Weekly sales and follows the project picked there; while the
+whole tracker is showing it has its own Choose a project list. Two ways in, her call 10 Dec 2026: a **Prices** link in the tracker page's top bar,
 and a small gold **RM** tag after each name in the table and phone cards
 (`priceTag()`; shown once a project has prices or built % read). The name
 itself still opens Analysis.
@@ -1278,8 +1300,9 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
 ## Charts
 
 The dashboard uses a validated two-colour palette, `#2a78d6` blue and `#eb6834`
-orange. Bars are weekly sales, the overlaid line is the 4-week average pace — same
-units, **one axis**. Never introduce a dual axis.
+orange. Bars are weekly sales, the overlaid dark grey line is the 4-week average
+pace — same units, **one axis**. Never introduce a dual axis. Orange means units
+put back to unsold.
 
 **Every chart must answer a tap** (24 Dec 2026, from the whole-site check in
 drafts/visual-draft.html). The tracker charts hid their figures on every
@@ -1320,9 +1343,9 @@ Since 05 Nov 2026 a phone has two layouts for the weekly tracker, switched by a
 a 100 / 75 / 55% zoom; Cards is one card per project with Today and the newest
 week, the rest one tap away. The choice is remembered per device
 (`teduh.pview2`). Row 2 of the sticky header is measured into `--r1h` by
-`fixHead()`, because a fixed 34px left a slit on phones. The cumulative small
-multiples use `minmax(0,1fr)` columns: plain `1fr` let nowrap titles push the
-whole page wider than the phone. Pre-launch shows the first 3 purple Check
+`fixHead()`, because a fixed 34px left a slit on phones. Grid columns
+that hold nowrap text are `minmax(0,1fr)`: plain `1fr` lets them push the whole
+page wider than the phone. Pre-launch shows the first 3 purple Check
 banners and folds the rest behind "Show N more to check". `docs/mobile-draft.html`
 is the static draft these came from; it is not rebuilt by the daily run.
 

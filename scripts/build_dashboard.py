@@ -1069,10 +1069,6 @@ tr:last-child td{border-bottom:0}
 .tip .tr{display:flex;align-items:center;gap:8px;margin-top:5px}
 .tip .key{width:14px;height:3px;border-radius:2px;flex:none}
 
-.sm{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px}
-.smc{min-width:0;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--surface)}
-.smc .t{font-size:12.5px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.smc .m{font-size:12px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums;font-weight:650}
 .sel{display:none;width:100%;font:inherit;font-weight:650;color:var(--ink);background:var(--surface);
   border:1.5px solid var(--border);border-radius:10px;padding:11px 12px;min-height:44px;margin:2px 0 14px}
 .compact .opt{display:none}
@@ -1386,6 +1382,13 @@ body.mpfull #mptop .sp{flex:1 1 0}
 .ankpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 14px}
 .ankpi{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;width:100%}
 button.ankpi{cursor:pointer}button.ankpi:hover{border-color:var(--blue)}
+#hometiles{margin:16px 0 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:700px){#hometiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#homejump{display:none;width:100%;margin-top:12px}
+@media (max-width:900px){#homejump{display:block}}
+.hometwo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0 14px;align-items:stretch}
+.hometwo h2{font-size:18px}
+@media (max-width:900px){.hometwo{grid-template-columns:minmax(0,1fr)}}
 .ankpi span{display:block;font-size:12.5px;color:var(--ink-2)}.ankpi b{display:block;font-size:24px;letter-spacing:-.02em;margin:2px 0}
 .anpts{margin:0 0 12px;padding-left:20px;font-size:15px;max-width:86ch}.anpts li{margin:6px 0}
 .ansub{font-size:14.5px;margin:18px 0 6px}
@@ -1393,11 +1396,12 @@ button.ankpi{cursor:pointer}button.ankpi:hover{border-color:var(--blue)}
 @media (max-width:640px){.ankpis{grid-template-columns:1fr 1fr}.ankpi{padding:10px 11px}.ankpi b{font-size:21px}.antwo .antab td,.antwo .antab th{padding-left:7px;padding-right:7px}}
 .anheat td:not(.l){text-align:right;line-height:1.35}.anheat td small{display:block;color:var(--ink-2);font-weight:400;font-size:12px}
 .anheat td.few{color:var(--muted);font-weight:400;font-size:12px}
-.anwk{overflow-x:auto}.anwk svg{min-width:600px;display:block}
+.anwk{overflow-x:auto}.anwk svg{min-width:600px;display:block}.anwk.fit svg{min-width:0}
 .anlink{all:unset;cursor:pointer;font-weight:700}
 .anlink:hover{text-decoration:underline}
 .anlink:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
 .hit:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.hit:focus:not(:focus-visible){outline:none}
 @media(max-width:640px){
   .anf{flex:1 1 calc(50% - 10px)} .anf .ssel{max-width:100%;width:100%}
   #antabs .chip{padding:6px 10px;font-size:12.5px;min-height:36px}
@@ -1528,7 +1532,7 @@ td.stale,tr.stale td{color:var(--muted);font-style:italic}
 .chip[aria-pressed="true"] .toptag{border-color:#fff;color:#fff}
 tr.morerow td{padding:8px 10px;background:var(--sunk);border-right:0}
 tr.morerow .ghost{font-size:12px;padding:5px 11px}
-.pn .toptag,.smc .t .toptag,.ins h3 .toptag{vertical-align:middle}
+.pn .toptag,.ins h3 .toptag{vertical-align:middle}
 .ins td.best{background:var(--hl)}
 /* Sticky header: opaque base plus the tint, or rows show through it. */
 .ins th.best{background-color:var(--sunk);background-image:linear-gradient(var(--hl),var(--hl))}
@@ -1541,7 +1545,6 @@ tr.morerow .ghost{font-size:12px;padding:5px 11px}
 /* A picked search result is outlined in every section until cleared. */
 .fbar{stroke:var(--orange);stroke-width:2.5}
 .flab{fill:var(--orange);font-weight:800}
-.smc.focused{border-color:var(--orange);box-shadow:0 0 0 1.5px var(--orange) inset}
 tr.focused td.stick{border-left:3px solid var(--orange)}
 .fchip{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:60;display:flex;align-items:center;gap:9px;
   background:var(--surface);border:1.5px solid var(--orange);border-radius:22px;padding:8px 10px 8px 14px;
@@ -1576,7 +1579,6 @@ tr.focused td.stick{border-left:3px solid var(--orange)}
   .card{padding:14px;border-radius:12px}
   .kpis{grid-template-columns:repeat(2,1fr);gap:9px}
   .kpi{padding:12px 13px} .kpi .v{font-size:25px} .hero .v{font-size:32px}
-  .sm{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   table{font-size:12.5px} th,td{padding:8px 9px}
   th,td{padding:7px 7px}
   .stick{width:26px;min-width:26px}
@@ -1775,7 +1777,7 @@ button,input,select,textarea{font-family:var(--font)}
 .wrap{max-width:1240px;padding:0 24px 64px}
 /* Weights: Helvetica/Arial have regular and bold only, so the old in-between
    weights (500-650) all turned bold. Secondary text goes back to regular. */
-.note,.sub,.qd,.kpi .d,.smc .m,.lg,.pcm,.pcnote,.plfacts,.plnote,.plunits,.wnrow,.wnhint,.fsum,.plruns,.plq small,
+.note,.sub,.qd,.kpi .d,.lg,.pcm,.pcnote,.plfacts,.plnote,.plunits,.wnrow,.wnhint,.fsum,.plruns,.plq small,
 .homepick .hs,#home .navcap,.dlsz,.plev,.plpic,#pickedName .pd,.mkhint{font-weight:400}
 .tk,.clab{font-weight:400}
 svg text{font-family:var(--font)}
@@ -1850,7 +1852,7 @@ h1.brand img{width:auto;height:34px;max-width:100%}
 .pname.pick[aria-pressed="true"] .tickbox{background-color:var(--accent)}
 
 /* ---- Home ---- */
-.homehead{margin:30px 0 2px;font-size:clamp(30px,4.6vw,42px);line-height:1.08;font-weight:700;letter-spacing:-.02em;color:var(--accent)}
+.homehead{margin:26px 0 2px;scroll-margin-top:14px;font-size:clamp(22px,2.6vw,28px);line-height:1.08;font-weight:700;letter-spacing:-.02em;color:var(--accent)}
 #home>.note{font-size:14.5px;color:var(--muted)}
 .homepick{gap:10px}
 .homepick button{min-height:0;padding:14px 16px 15px;border:1px solid var(--rule);border-radius:14px;background:var(--surface);gap:3px}
@@ -1877,15 +1879,33 @@ h1.brand img{width:auto;height:34px;max-width:100%}
 .hero .v{font-size:clamp(30px,3.6vw,40px)}
 .kpi .d{font-size:13px;color:var(--muted)}
 #kpis .kpi{background:var(--surface);border:1px solid var(--rule)}
-.smc{border:1px solid var(--rule);border-radius:12px}
-.smc .t{font-weight:700}
 #prcard .kpi .v{font-size:clamp(19px,2vw,23px)}
+
+/* ---- project list, and Home's best sellers ---- */
+#pkpis[hidden],#pickedName[hidden],#plmore[hidden],[data-tbl][hidden]{display:none}
+.plsort{align-items:center}.plby{font-size:13.5px;color:var(--muted);margin-right:2px}
+.plist{border-collapse:collapse;font-size:14px}
+.plist th,.plist td{border-right:0;border-bottom:1px solid var(--grid);padding:9px 10px;vertical-align:middle;background:none;position:static}
+.plist th{border-bottom-color:var(--rule);color:var(--muted)}
+.plist td.nm{white-space:normal;line-height:1.35}
+.plist .l{padding-left:4px}
+.plist tr.focused td.pn1{box-shadow:inset 3px 0 0 var(--orange);padding-left:10px}
+.plcode{color:var(--muted);font-weight:400;font-size:12.5px;white-space:nowrap}
+.plbar{height:12px;min-width:90px;border-radius:4px;background:var(--track);overflow:hidden}
+.plbar i{display:block;height:100%;background:var(--blue);border-radius:4px}
+.plist tr.soldout .plbar{opacity:.5}
+.plist .pb1{width:15%}
+@media (max-width:1100px){.plist .pb1{width:10%}.plbar{min-width:60px}.plist th,.plist td{padding-left:7px;padding-right:7px}}
+.wkb{display:inline-block;vertical-align:middle;overflow:hidden}
+.plist.best td{padding:8px 4px}
+.plist.best small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
 
 /* ---- charts ---- */
 .gl{stroke:var(--grid)}
 .ax{stroke:var(--rule)}
 .tk{fill:var(--muted);font-size:12px}
 .vlab{fill:var(--ink);font-weight:700}
+.vlab.edge{stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 .lg{font-size:13px;color:var(--muted)}
 .tip{border:1px solid var(--rule);border-radius:12px;box-shadow:0 10px 30px rgba(10,40,52,.18)}
 .tip .tv{font-weight:700}
@@ -2037,6 +2057,20 @@ body.mpfull #mptop{background:var(--surface);border-bottom:1px solid var(--rule)
   .note{font-size:14px}
   .live-card{border-left-width:3px}
   .homehead{margin-top:24px}
+  #plsort .plby{display:none}
+  #plsort .seg{width:100%}#plsort .seg button{flex:1 1 auto;padding:0 6px}
+  /* A row is two lines: the name, then its figures. */
+  #plist,#plist thead,#plist tbody{display:block}
+  #plist tr{display:grid;grid-template-columns:minmax(40px,1fr) 52px 50px 98px 50px;align-items:center;border-bottom:1px solid var(--grid);padding:6px 0}
+  #plist th,#plist td{border:0;padding:3px}
+  #plist td.pn1{grid-column:1/-1}
+  #plist tr.focused td.pn1{padding-left:8px}
+  #plist th.pn1,#plist th.pp1,#plist .ps1{display:none}
+  #plist th.pb1{grid-column:1/3}
+  #plist th.pt1{padding-left:0}
+  #plist th{white-space:normal;line-height:1.25;background:none}
+  #plist .pb1{width:auto}#plist .plbar{min-width:0}
+  #plist .wkb{width:94px}
   .homepick{gap:8px}
   .homepick button{padding:12px 13px 13px}
   .homepick .hp{font-size:17px}
@@ -2165,7 +2199,19 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
     <input class="sgin" id="homeq" type="search" placeholder="Ask: top 10 UEM last five years" autocomplete="off" aria-label="Ask a question about your trackers">
     <button class="ghost" type="submit">Ask</button>
   </form>
-  <h2 class="homehead">Choose a tracker</h2>
+  <button type="button" class="ghost" id="homejump">Choose a tracker ↓</button>
+  <div class="ankpis" id="hometiles"></div>
+  <div class="hometwo">
+    <div class="card">
+      <h2>Units sold each week, all trackers</h2>
+      <div id="homewk"></div>
+    </div>
+    <div class="card">
+      <h2 id="homebesth"></h2>
+      <table class="plist best" id="homebest"></table>
+    </div>
+  </div>
+  <h2 class="homehead" id="homepickh">Choose a tracker</h2>
   <p class="note">Select a category for more info.</p>
   <div class="nav" id="ftrack"></div>
 </div>
@@ -2193,23 +2239,22 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
 </div>
 
 <div class="card" id="sec-weekly">
-  <h2>Weekly sales by project</h2>
-  <p class="note">Blue bars are units sold in each recorded week, exactly as they appear in your Excel sheets; the orange bar is today — units sold since the last weekly record, still accumulating until Friday. The line is the project's four-week average pace, so a bar above the line means it beat its recent run rate.</p>
+  <h2>Weekly sales</h2>
+  <p class="note" id="wknote"></p>
   <select class="sel" id="pickSel" aria-label="Choose a project"></select>
   <div class="chips" id="picker"></div>
   <div id="pickedName"></div>
   <div class="kpis" id="pkpis" style="margin-bottom:14px"></div>
-  <div class="lg">
-    <span><i class="sw" style="background:var(--blue)"></i>Units sold that week</span>
-    <span><i class="swl" style="background:var(--orange)"></i>4-week average pace</span>
-  </div>
+  <div class="lg" id="wklg"></div>
   <div id="weekly"></div>
-  <div style="margin-top:12px" id="weekly-t"></div>
+  <p class="note" id="wkfoot" hidden></p>
+  <button class="ghost" data-tbl="weekly" style="margin-top:12px">Show as table</button>
+  <div id="weekly-t" style="display:none;margin-top:12px"></div>
 </div>
 
 <div class="card" id="prcard">
   <h2>Prices <span id="prname" style="font-weight:600;color:var(--muted)"></span></h2>
-  <p class="note">From TEDUH's unit list for the project picked above. Prices and bands use the list price, which every unit has; SPA vs list compares the price signed in the SPA (sold units only) with the list price. Built % and handover dates are read about once a week.</p>
+  <p class="note">From TEDUH's unit list, for one project. Prices and bands use the list price, which every unit has; SPA vs list compares the price signed in the SPA (sold units only) with the list price. Built % and handover dates are read about once a week.</p>
   <div id="prices"></div>
 </div>
 
@@ -2219,11 +2264,13 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
   <div class="ins" id="insight"></div>
 </div>
 
-<div class="card" id="btcard">
-  <h2>Sold and unsold</h2>
-  <p class="note" id="btnote"></p>
-  <div class="lg"><span><i class="sw" style="background:var(--blue)"></i>Sold</span><span><i class="sw" style="background:var(--track)"></i>Unsold</span></div>
-  <div id="bytype"></div>
+<div class="card" id="sec-list">
+  <h2>Project list</h2>
+  <p class="note">Every project once: how much is sold, what is left, and what sold each week.</p>
+  <div class="tbar plsort" id="plsort" role="group" aria-label="Sort the project list"></div>
+  <table class="plist" id="plist"></table>
+  <button class="ghost" id="plmore" style="margin-top:12px"></button>
+  <p class="note" id="plistnote" style="margin-top:12px"></p>
 </div>
 
 <h2 style="margin:26px 0 2px" id="kpihead">Whole portfolio</h2>
@@ -2236,18 +2283,6 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
   <div id="movers"></div>
   <button class="ghost" data-tbl="movers" style="margin-top:12px">Show as table</button>
   <div id="movers-t" style="display:none;margin-top:12px"></div>
-</div>
-
-<div class="card" id="sec-sellthru">
-  <h2>Sell-through</h2>
-  <p class="note" id="stnote"></p>
-  <div id="sellthru"></div>
-</div>
-
-<div class="card" id="sec-trends">
-  <h2>Cumulative units sold over time</h2>
-  <p class="note">One panel per project. A steep line means fast selling, a flat line means nothing is moving. Each panel has its own scale, so read the numbers, not the height. A sharp dip to zero is a gap in the imported history, not a real reversal.</p>
-  <div class="sm" id="trends"></div>
 </div>
 
 </div>
@@ -2400,7 +2435,8 @@ function showTip(ev, rows, title) {
   const w = 240;
   let x = ev.clientX + 14, y = ev.clientY + 14;
   if (x + w > innerWidth) x = Math.max(8, ev.clientX - w - 14);
-  if (y + 130 > innerHeight) y = Math.max(8, ev.clientY - 130);
+  const h = tip.offsetHeight + 10;
+  if (y + h > innerHeight) y = Math.max(8, ev.clientY - h);
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
 const hideTip = () => { tip.style.opacity = '0'; };
@@ -2486,7 +2522,22 @@ const builtPhase = p => lastPhase(p) || (p.phases || [])[0] || null;
 function pricePanel(p) {
   const host = $('#prices'); if (!host) return;
   host.textContent = '';
-  $('#prname').textContent = '· ' + p.name;
+  $('#prname').textContent = p ? '· ' + p.name : '';
+  if (!p) {
+    /* The weekly chart is on the whole tracker: prices need one project. */
+    const L = pickList().filter(x => x.price || (x.phases || []).length);
+    if (!L.length) { host.appendChild(el('p', 'note', 'No TEDUH prices for these projects yet.')); return; }
+    const sel = el('select', 'ssel'); sel.id = 'prSel'; sel.setAttribute('aria-label', 'Choose a project to see its prices');
+    sel.appendChild(new Option('Choose a project…', ''));
+    L.forEach(x => sel.appendChild(new Option(pickName(x), pkey(x))));
+    sel.onchange = () => {
+      const c = $('#prcard'), was = c.getBoundingClientRect().top;
+      pickedKey = sel.value; picker(); weekly();
+      scrollBy(0, c.getBoundingClientRect().top - was);     // the card stays put while the one above grows
+    };
+    host.appendChild(sel);
+    return;
+  }
   const r = p.price;
   if (!r) {
     host.appendChild(el('p', 'note', p.code ? 'No TEDUH prices for this project yet. They are read with each morning\'s refresh.'
@@ -2975,6 +3026,7 @@ const soOk = () => flt.status.size > 0 || showSold;
 const act = () => topOrder(view().filter(p => (soOk() || !soldOut(p) || pkey(p) === FOCUS) && inTop(p)));
 const pickList = () => topOrder(view().filter(p => (soOk() || !soldOut(p) || pkey(p) === pickedKey) && inTop(p, pickedKey)));
 
+$('#homejump').onclick = () => $('#homepickh').scrollIntoView({ block: 'start' });
 let homeOpen = '';
 /* iPad Safari only shows :active colours once a touch listener exists. */
 document.addEventListener('touchstart', () => {}, { passive: true });
@@ -3563,49 +3615,74 @@ function insight() {
   });
 }
 
+/* The project the weekly chart and the Prices card show, or null for the whole
+   tracker, which is what they open on (her call, 24 Dec 2026: the first project
+   in the list is often a small one with no sales, so the chart opened empty).
+   A tracker or a filter with one project in it shows that project. */
+function picked() {
+  const V = view();
+  return pickList().find(p => pkey(p) === pickedKey) || (V.length === 1 ? V[0] : null);
+}
+const trackerName = () => (TRACKERS.find(t => t.key === tracker) || {}).label || '';
+const allName = () => filtered() ? 'All ' + view().length + ' filtered projects' : 'All ' + vis().length + ' ' + trackerName() + ' projects';
+/* A name several rows share is followed by its TEDUH code. */
+const sharesName = p => vis().some(x => x !== p && x.name.trim().toLowerCase() === p.name.trim().toLowerCase());
+const codeText = p => p.codeDisp || p.code || '';
+const pickName = p => p.name + (codeText(p) && (vis().length > 20 || sharesName(p)) ? '  ·  ' + codeText(p) : '');
 function picker() {
-  const list = pickList();
-  if (!list.some(p => pkey(p) === pickedKey)) pickedKey = list.length ? pkey(list[0]) : null;
+  const list = pickList(), cur = picked();
+  if (pickedKey && !list.some(p => pkey(p) === pickedKey)) pickedKey = null;
   /* A wall of 90 chips is unreadable and full of identical truncated names,
      so big trackers get the dropdown (with codes to tell twins apart). */
-  const many = list.length > 20;
+  const many = list.length > 20, all = view().length > 1;
   const host = $('#picker'); host.textContent = '';
   host.classList.toggle('hide', many);
-  if (!many) list.forEach(p => {
-    const b = el('button', 'chip', trunc(p.name, 26));
-    const btg = rkTag(p); if (btg) b.appendChild(btg);
-    b.title = p.name + ' — ' + p.developer;
-    b.setAttribute('aria-pressed', String(pkey(p) === pickedKey));
-    b.onclick = () => { pickedKey = pkey(p); picker(); weekly(); };
+  const chip = (text, title, on, key, p) => {
+    const b = el('button', 'chip', text);
+    const btg = p && rkTag(p); if (btg) b.appendChild(btg);
+    b.title = title;
+    b.setAttribute('aria-pressed', String(on));
+    b.onclick = () => { pickedKey = key; picker(); weekly(); };
     host.appendChild(b);
-  });
+  };
+  if (!many && all) chip(allName(), 'The whole tracker added together', !cur, null);
+  if (!many) list.forEach(p => chip(trunc(p.name, 26) + (sharesName(p) && codeText(p) ? ' ' + codeText(p) : ''), p.name + ' — ' + p.developer, p === cur, pkey(p), p));
   const sel = $('#pickSel'); sel.textContent = '';
   sel.classList.toggle('force', many);
-  list.forEach(p => {
-    const code = p.codeDisp || p.code;
-    const o = el('option', '', rkText(p) + p.name + (many && code ? '  ·  ' + code : ''));
-    o.value = pkey(p);
-    if (pkey(p) === pickedKey) o.selected = true;
-    sel.appendChild(o);
-  });
-  sel.onchange = () => { pickedKey = sel.value; picker(); weekly(); };
+  if (all) sel.appendChild(new Option(allName(), '', !cur, !cur));
+  list.forEach(p => sel.appendChild(new Option(rkText(p) + pickName(p), pkey(p), p === cur, p === cur)));
+  sel.onchange = () => { pickedKey = sel.value || null; picker(); weekly(); };
 }
 
 /* ---------- weekly bars + average-pace line ---------- */
-function weeklyPoints(p, n) {
-  const pts = p.weekly;
-  const out = [];
-  for (let i = 1; i < pts.length; i++) out.push({ d: pts[i].d, v: pts[i].v - pts[i - 1].v, total: pts[i].v });
-  const tail = out.slice(-n);
-  return tail.map((pt, k) => {
-    const idx = out.length - tail.length + k;
-    const win = out.slice(Math.max(0, idx - 3), idx + 1);
-    return { ...pt, avg: win.reduce((a, b) => a + b.v, 0) / win.length };
-  });
+/* Net units sold week by week, for one project or a whole tracker. A project's
+   week is this Friday's figure less its last one before it, which is the NEW
+   figure in the table and in her Excel files, so the bars of a whole tracker
+   are that column added up (selftest.py checks). A project's first Friday has
+   nothing to subtract from and adds nothing. avg is the last four weeks, and
+   blank until there are four. */
+function weekSums(list, n) {
+  const W = new Map();
+  list.forEach(p => p.weekly.forEach((x, i, a) => {
+    if (!W.has(x.d)) W.set(x.d, { d: x.d, v: 0, n: 0, total: 0 });
+    const w = W.get(x.d); w.total += x.v;
+    if (i) { w.v += x.v - a[i - 1].v; w.n++; }
+  }));
+  const pts = [...W.values()].sort((a, b) => a.d < b.d ? -1 : 1);
+  pts.forEach((w, i) => { w.from = i ? pts[i - 1].d : ''; });
+  const out = pts.filter(w => w.n);
+  out.forEach((w, i) => { w.avg = i < 3 ? null : (w.v + out[i - 1].v + out[i - 2].v + out[i - 3].v) / 4; });
+  return out.slice(-n);
 }
+/* Readings TEDUH got wrong (GLITCH in analysis.js). The tracker keeps them,
+   because her Excel files have them, but says the bars are not sales. */
+const glitchOf = p => (p.codes || []).map(c => AN.GLITCH[c]).find(Boolean) || null;
+const inGlitch = (p, from, to) => { const g = glitchOf(p); return !!g && to >= g[0] && from <= g[1]; };
+const glitchText = list => list.map(p => { const g = glitchOf(p); return p.name + ', ' + fdate(g[0], true) + ' to ' + fdate(g[1]); }).join('; ');
 
 function pkpis(p, pts) {
   const box = $('#pkpis'); box.textContent = '';
+  if (!p) return;                        // the whole tracker has its own boxes further down
   const last = pts.length ? pts[pts.length - 1] : null;
   const add = (l, v, d, hero) => {
     const c = el('div', 'kpi' + (hero ? ' hero' : ''));
@@ -3625,96 +3702,85 @@ function pkpis(p, pts) {
   add('Still unsold', ts === null ? '–' : nf(p.units - ts), 'units remaining');
 }
 
-/* The weekly chart's axis: from below the lowest value (0 if none is
-   negative) to above the highest, in clean steps (1, 2, 5, 10, 20, 50...).
-   Every value drawn -- bars and the 4-week average -- must sit inside it;
-   selftest.py runs this with negative weeks to make sure it does. */
-function weekScale(vals) {
-  const max = Math.max(1, ...vals), min = Math.min(0, ...vals);
-  const raw = Math.max(1, (max - min) / 4), mag = 10 ** Math.floor(Math.log10(raw));
-  const step = Math.max(1, [1, 2, 5, 10].find(m => m * mag >= raw) * mag);
-  const top = step * Math.max(1, Math.ceil(max / step));
-  const bot = min < 0 ? -step * Math.ceil(-min / step) : 0;
-  return { step, top, bot };
+/* The weekly chart's scale: how far it reaches above and below the line, and
+   pixels per unit over a height of h. Every value drawn -- bars and the 4-week
+   average -- must fit, whatever its sign: TEDUH sometimes turns sold units back
+   to unsold (Armani Hallson KLCC, Dec 2026: -400 in one week), and the pace
+   line once ran off the bottom of the card. It never reaches less than 4 units
+   up, so one sale is not drawn as a full-height bar. selftest.py runs this. */
+function weekScale(vals, h) {
+  const up = Math.max(4, ...vals), dn = Math.max(0, ...vals.map(v => -v));
+  return { up, dn, k: h / (up + dn) };
 }
+const minusf = v => (v < 0 ? '−' : '') + nf(Math.abs(v));
 
 function weekly() {
-  const list = pickList();
-  const p = list.find(x => pkey(x) === pickedKey) || list[0];
-  if (!p) return;
+  const p = picked(), list = p ? [p] : view(), liveWk = liveDay();
   const cap = $('#pickedName');
   cap.textContent = '';
-  const pn = el('span', 'pn', p.name);
-  const ctg = rkTag(p); if (ctg) pn.appendChild(ctg);
-  cap.appendChild(pn);
-  cap.appendChild(el('span', 'pd', p.developer + (p.codeDisp || p.code ? '  ·  ' + (p.codeDisp || p.code) : '')));
-  const host = $('#weekly'); host.textContent = '';
-  const pts = weeklyPoints(p, 4);
-  /* Today's live reading joins as a partial, orange bar: sold since the last
-     weekly record, no 4-week average because the week is not over. */
-  const liveWk = DATA.todayDate && DATA.todayDate !== DATA.weekLatest;
-  if (liveWk && p.todayNew !== null && p.todayNew !== undefined
-      && (!pts.length || pts[pts.length - 1].d < DATA.todayDate)) {
-    pts.push({ d: DATA.todayDate, v: p.todayNew, total: p.todaySold, avg: null, live: true });
+  cap.hidden = $('#pkpis').hidden = !p;      // on the whole tracker the picker already names it
+  if (p) {
+    const pn = el('span', 'pn', p.name);
+    const ctg = rkTag(p); if (ctg) pn.appendChild(ctg);
+    cap.appendChild(pn);
+    cap.appendChild(el('span', 'pd', p.developer + (codeText(p) ? '  ·  ' + codeText(p) : '')));
   }
+  $('#wknote').textContent = 'Net units sold each week, as in your Excel files.' + (liveWk ? ' The pale bar is since the last Friday record, and keeps growing until the next one.' : '')
+    + (p ? '' : ' Sold-out projects are counted. Pick a project to see it alone.');
+  const host = $('#weekly'); host.textContent = '';
+  const pts = weekSums(list, 12);
+  /* Today joins as a pale bar: net units since the last weekly record. */
+  const L = list.filter(x => x.todayNew !== null && x.todayNew !== undefined);
+  if (liveWk && L.length) pts.push({ d: DATA.todayDate, from: DATA.weekLatest, v: L.reduce((a, x) => a + x.todayNew, 0), total: list.reduce((a, x) => a + (x.todaySold || 0), 0), n: L.length, avg: null, live: true });
+  const lg = $('#wklg'); lg.textContent = '';
+  [['sw', 'var(--blue)', 'Net units sold that week']].concat(pts.some(d => d.live) ? [['sw', 'var(--track)', 'Since ' + fdate(DATA.weekLatest, true) + ', so far']] : [], pts.some(d => d.avg !== null) ? [['swl', 'var(--ink-2)', '4-week average']] : [])
+    .forEach(([c, col, t]) => { const x = el('span'), i = el('i', c); i.style.background = col; x.appendChild(i); x.appendChild(document.createTextNode(t)); lg.appendChild(x); });
   pkpis(p, pts);
   pricePanel(p);
+  const foot = $('#wkfoot'), tblBtn = document.querySelector('[data-tbl="weekly"]');
+  tblBtn.hidden = !pts.length;
   if (!pts.length) {
-    host.appendChild(el('p', 'note', 'Not enough weekly history for this project yet.'));
-    $('#weekly-t').textContent = ''; return;
+    host.appendChild(el('p', 'note', 'Not enough weekly history yet: it needs two Fridays.'));
+    $('#weekly-t').textContent = ''; foot.hidden = true; return;
   }
-  const W = wide(), H = 240, PL = 44, PR = 16, PT = 22, PB = 40;
-  const plotW = W - PL - PR, plotH = H - PT - PB;
-  /* A week can be negative: TEDUH sometimes turns sold units back to
-     unsold (Armani Hallson KLCC, 22 Nov - 4 Dec 2026: -400 in one week).
-     The axis then reaches below zero so every bar and the pace line stay
-     inside the chart; before 14 Dec 2026 it started at 0 and the line ran
-     off the bottom of the card. Four steps across the whole range. */
-  const vals = pts.flatMap(d => d.avg === null || d.avg === undefined ? [d.v] : [d.v, d.avg]);
-  const { step, top, bot } = weekScale(vals);
-  const room = bot < 0 ? 16 : 0;               // below the axis, for a negative bar's number
-  const Y = v => PT + (top - v) / (top - bot) * (plotH - room);
-  const band = plotW / pts.length;
-  const bw = Math.min(24, band * 0.5);
+  const bad = list.filter(x => glitchOf(x) && pts.some(w => inGlitch(x, w.from, w.d)));
+  const said = [];
+  if (pts.length < (liveWk ? 13 : 12)) said.push('Weekly records here start on ' + fdate(pts[0].from) + '.');
+  if (bad.length) said.push('Wrong TEDUH readings, not real sales: ' + glitchText(bad) + '. The bars are as in your Excel files.');
+  foot.textContent = said.join(' '); foot.hidden = !said.length;
 
-  const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, role: 'img' });
-  for (let t = bot; t <= top; t += step) {
-    svg.appendChild(sv('line', { x1: PL, y1: Y(t), x2: W - PR, y2: Y(t), class: t === 0 ? 'ax' : 'gl' }));
-    const tk = sv('text', { x: PL - 9, y: Y(t) + 4, 'text-anchor': 'end', class: 'tk' });
-    tk.textContent = nf(t); svg.appendChild(tk);
-  }
+  const W = wide(), phone = W < 560, n = pts.length;
+  const { up, dn, k } = weekScale(pts.flatMap(d => d.avg === null ? [d.v] : [d.v, d.avg]), 200);
+  const base = 26 + up * k, H = base + dn * k + (dn ? 62 : 46);
+  const step = W / Math.max(n, 6), bw = Math.min(46, step * 0.62), X = i => step * (i + 0.5);
+  const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Net units sold by week, ' + (p ? p.name : allName()) });
+  const text = (x, y, t, c, anchor) => { const e = sv('text', { x, y, 'text-anchor': anchor || 'middle', class: c }); e.textContent = t; svg.appendChild(e); };
+  svg.appendChild(sv('line', { x1: 0, x2: W, y1: base, y2: base, class: 'ax' }));
   pts.forEach((d, i) => {
-    const cx = PL + band * (i + 0.5);
-    const h = Math.max(d.v ? 3 : 0, Math.abs(Y(d.v) - Y(0)));
-    if (h > 0) svg.appendChild(sv('rect', { x: cx - bw / 2, y: d.v > 0 ? Y(0) - h : Y(0), width: bw, height: h, rx: 4,
-                                            fill: d.live ? 'var(--orange)' : 'var(--blue)', class: 'mark' }));
-    /* Sit the number beyond the bar's end (above it, or below a negative
-       one), clear of the pace dot, so the line never covers it. */
-    const hasAvg = d.avg !== null && d.avg !== undefined;
-    const capY = d.v < 0
-      ? Math.min(PT + plotH - 1, Math.max(Y(0) + h + 15, hasAvg ? Y(d.avg) + 18 : -Infinity))
-      : Math.min(Y(d.v) - 8, hasAvg ? Y(d.avg) - 11 : Infinity);
-    const cap = sv('text', { x: cx, y: capY, 'text-anchor': 'middle', class: 'vlab' });
-    cap.textContent = nf(d.v); svg.appendChild(cap);
-    const xl = sv('text', { x: cx, y: H - PB + 20, 'text-anchor': 'middle', class: 'tk' });
-    xl.textContent = d.live ? 'Today' : fdate(d.d, true); svg.appendChild(xl);
+    if (!d.v) return;
+    const h = Math.max(2, Math.abs(d.v) * k);
+    svg.appendChild(sv('rect', { x: X(i) - bw / 2, y: d.v > 0 ? base - h : base, width: bw, height: h, rx: 4, fill: d.live ? 'var(--track)' : 'var(--blue)', class: 'mark' }));
   });
-  /* The pace line only covers completed weeks — today has no 4-week average. */
-  const avgPts = pts.map((d, i) => ({ d, i })).filter(x => x.d.avg !== null && x.d.avg !== undefined);
-  const path = avgPts.map((x, k) => (k ? 'L' : 'M') + (PL + band * (x.i + 0.5)).toFixed(1) + ' ' + Y(x.d.avg).toFixed(1)).join(' ');
-  svg.appendChild(sv('path', { d: path, fill: 'none', stroke: 'var(--orange)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-  avgPts.forEach(x => svg.appendChild(sv('circle', {
-    cx: PL + band * (x.i + 0.5), cy: Y(x.d.avg), r: 4.5, fill: 'var(--orange)', stroke: 'var(--surface)', 'stroke-width': 2 })));
+  /* The pace line covers finished weeks only, with a light edge so it reads over the bars. */
+  const line = pts.map((d, i) => d.avg === null ? '' : X(i).toFixed(1) + ' ' + (base - d.avg * k).toFixed(1)).filter(Boolean);
+  if (line.length > 1) [['var(--surface)', 5], ['var(--ink-2)', 2.2]].forEach(([c, w]) =>
+    svg.appendChild(sv('path', { d: 'M' + line.join('L'), fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })));
+  else if (line.length) { const [x, y] = line[0].split(' '); svg.appendChild(sv('circle', { cx: x, cy: y, r: 4.5, fill: 'var(--ink-2)', stroke: 'var(--surface)', 'stroke-width': 2 })); }
   pts.forEach((d, i) => {
-    const hit = sv('rect', { x: PL + band * i, y: 0, width: band, height: H - PB + 24, class: 'hit' });
-    const rows = [
-      { value: nf(d.v) + ' units', label: d.live ? 'sold since ' + fdate(DATA.weekLatest) : 'sold this week', color: 'var(--blue)' },
-    ];
-    if (d.avg !== null && d.avg !== undefined) {
-      rows.push({ value: d.avg.toFixed(1) + ' units', label: '4-week average', color: 'var(--orange)' });
-    }
-    rows.push({ value: nf(d.total) + ' total', label: 'sold to date' });
-    onHit(hit, e => showTip(e, rows, p.name + ' — ' + (d.live ? 'Today, ' : '') + fdate(d.d)));
+    /* Past the bar's end, and past the line where it runs close by. */
+    const a = d.avg, near = a !== null && Math.abs(a - d.v) * k < 18;
+    const y = d.v >= 0 ? base - Math.max(d.v, near ? a : 0) * k - 8 : base + Math.max(-d.v, near ? -a : 0) * k + 16;
+    text(X(i), y, minusf(d.v), 'vlab edge');
+    if (!phone || (n - 1 - i) % 2 === 0) text(Math.min(W - 19, Math.max(19, X(i))), H - 22, d.live ? (step < 84 ? 'So far' : 'Since ' + fdate(DATA.weekLatest, true)) : fdate(d.d, true), 'tk');
+    const off = !d.live && AN.DOWN.find(q => q.to > d.from && q.from <= d.d);
+    if (off) text(Math.min(W - 58, Math.max(58, X(i))), H - 5, off.text, 'tk');
+  });
+  pts.forEach((d, i) => {
+    const hit = sv('rect', { x: step * i, y: 0, width: step, height: H, class: 'hit' });
+    const rows = [{ value: minusf(d.v) + (Math.abs(d.v) === 1 ? ' unit' : ' units'), label: d.live ? 'net, so far' : 'net, that week', color: d.live ? 'var(--track)' : 'var(--blue)' }];
+    if (d.avg !== null) rows.push({ value: num1(d.avg), label: '4-week average', color: 'var(--ink-2)' });
+    rows.push(p ? { value: nf(d.total) + ' of ' + nf(p.units), label: 'sold to date' } : { value: nf(d.n), label: d.n === 1 ? 'project read' : 'projects read' });
+    onHit(hit, e => showTip(e, rows, (p ? p.name : allName()) + ' — ' + (d.live ? 'since ' + fdate(DATA.weekLatest) : 'week to ' + fdate(d.d))));
     svg.appendChild(hit);
   });
   host.appendChild(svg);
@@ -3722,19 +3788,108 @@ function weekly() {
   const h = $('#weekly-t'); h.textContent = '';
   const tb = el('table');
   const hr = el('tr');
-  ['Week', 'Sold that week', '4-week average', 'Total sold', '% sold'].forEach((c, i) => hr.appendChild(el('th', i === 0 ? 'l' : '', c)));
+  ['Week to', 'Net sold', '4-week average'].concat(p ? ['Total sold', '% sold'] : ['Projects read']).forEach((c, i) => hr.appendChild(el('th', i === 0 ? 'l' : '', c)));
   tb.appendChild(el('thead')).appendChild(hr);
   const bd = el('tbody');
   pts.slice().reverse().forEach(d => {
     const tr = el('tr', d.live ? 'today' : '');
-    [[d.live ? 'Today · ' + fdate(d.d) : fdate(d.d), 'l'], [sgn(d.v), ''],
-     [d.avg === null || d.avg === undefined ? '–' : d.avg.toFixed(1), ''],
-     [nf(d.total), ''], [p.units ? pf(d.total / p.units) : '–', '']]
+    [[d.live ? 'Today · ' + fdate(d.d) : fdate(d.d), 'l'], [sgn(d.v), ''], [d.avg === null ? '–' : num1(d.avg), '']]
+      .concat(p ? [[nf(d.total), ''], [p.units ? pf(d.total / p.units) : '–', '']] : [[nf(d.n), '']])
       .forEach(([v, c]) => tr.appendChild(el('td', c, v)));
     bd.appendChild(tr);
   });
   tb.appendChild(bd);
   const wrap = el('div', 'scroll'); wrap.appendChild(tb); h.appendChild(wrap);
+}
+const num1 = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
+
+/* ---------- project list ----------
+   One row per project in place of three charts of the same projects -- Sold and
+   unsold, Sell-through and Trends (her call, 24 Dec 2026, from
+   drafts/visual-draft.html). The weekly bars use one scale for every row, so a
+   big week looks big. It follows the filter, the sold-out switch and Top view
+   like the charts do, but has its own order. */
+let listBy = 'new', listAll = false;
+const LIST_BY = [['new', 'Since Friday'], ['pct', 'Sold %'], ['unsold', 'Unsold'], ['excel', 'Excel order']];
+const LIST_FIRST = 12;
+function weekBars(p, weeks, S) {
+  const at = new Map(p.weekly.map((x, i, a) => [x.d, i ? { v: x.v - a[i - 1].v, from: a[i - 1].d } : null]));
+  const w = 9, H = 30, base = 1 + S.up * S.k;
+  const svg = sv('svg', { viewBox: `0 0 ${weeks.length * w} ${H}`, width: weeks.length * w, height: H, class: 'wkb', role: 'img' });
+  svg.appendChild(sv('line', { x1: 0, x2: weeks.length * w, y1: base, y2: base, class: 'ax' }));
+  const moved = [];
+  weeks.forEach((d, i) => {
+    const x = at.get(d); if (!x || !x.v) return;
+    moved.push({ value: sgn(x.v), label: 'week to ' + fdate(d, true) + (inGlitch(p, x.from, d) ? ', wrong TEDUH reading' : ''), color: x.v > 0 ? 'var(--blue)' : 'var(--orange)' });
+    const room = x.v > 0 ? base - 1 : H - base - 1, h = Math.max(2, Math.min(room, Math.abs(x.v) * S.k));
+    svg.appendChild(sv('rect', { x: i * w + 1, y: x.v > 0 ? base - h : base + .5, width: w - 2, height: h, rx: 1.5, fill: x.v > 0 ? 'var(--blue)' : 'var(--orange)' }));
+  });
+  svg.setAttribute('aria-label', moved.length ? moved.map(m => m.value + ' ' + m.label).join(', ') : 'No change in 12 weeks');
+  const hit = sv('rect', { x: 0, y: 0, width: weeks.length * w, height: H, class: 'hit' });
+  onHit(hit, e => showTip(e, moved.length ? moved.reverse() : [{ value: 'No change', label: 'in these weeks' }], p.name + (sharesName(p) ? ' ' + codeText(p) : '')));
+  svg.appendChild(hit);
+  return svg;
+}
+function projList() {
+  const live = liveDay(), val = k => sortVal(k), nw = val('new'), sold = val('sold'), pct = val('pct'), left = val('unsold');
+  const none = v => v === null || v === undefined, order = new Map(vis().map((p, i) => [p, i]));
+  const base = act(), rows = base.filter(p => !none(pct(p)));
+  const down = f => (a, b) => (none(f(a)) - none(f(b))) || (f(b) || 0) - (f(a) || 0);
+  const lastWk = p => p.wNew || 0;
+  const by = { new: (a, b) => (nw(b) || 0) - (nw(a) || 0) || lastWk(b) - lastWk(a) || pct(b) - pct(a), pct: down(pct), unsold: down(left), excel: () => 0 }[listBy];
+  rows.sort((a, b) => by(a, b) || order.get(a) - order.get(b));
+  const since = live ? 'Since ' + fdate(DATA.weekLatest, true) : 'This week';
+  const bar = $('#plsort'); bar.textContent = '';
+  bar.appendChild(el('span', 'plby', 'Sort by'));
+  const seg = el('div', 'seg'); bar.appendChild(seg);
+  LIST_BY.forEach(([k, label]) => {
+    const b = el('button', '', k === 'new' ? since : label);
+    b.setAttribute('aria-pressed', String(k === listBy));
+    b.onclick = () => { listBy = k; projList(); };
+    seg.appendChild(b);
+  });
+  const weeks = DATA.weeks.slice(-12);
+  /* One scale for the whole list, left alone by wrong TEDUH readings: those are cut at the edge. */
+  const V = rows.flatMap(p => p.weekly.map((x, i, a) => i && weeks.includes(x.d) && !inGlitch(p, a[i - 1].d, x.d) ? x.v - a[i - 1].v : 0));
+  const most = Math.max(0, ...V), S = { ...weekScale(V, 28) };
+  const tb = $('#plist'); tb.textContent = '';
+  const hr = el('tr');
+  [['l pn1', 'Project'], ['l pb1', 'Sold %'], ['pp1', ''], ['ps1', 'Sold'], ['pu1', 'Unsold'], ['pw1', 'Last ' + weeks.length + ' weeks'], ['pt1', since]].forEach(([c, t]) => hr.appendChild(el('th', c, t)));
+  tb.appendChild(el('thead')).appendChild(hr);
+  const bd = el('tbody');
+  const short = rows.length > LIST_FIRST + 3 && !listAll;
+  const shown = short ? rows.filter((p, i) => i < LIST_FIRST || pkey(p) === FOCUS) : rows;
+  shown.forEach(p => {
+    const tr = el('tr', (FOCUS && pkey(p) === FOCUS ? 'focused' : '') + (soldOut(p) ? ' soldout' : '') + (staleOf(p) ? ' stale' : ''));
+    const nm = el('td', 'l nm pn1'); nm.appendChild(nameBtn(p));
+    if (sharesName(p) && codeText(p)) nm.append(' ', el('span', 'plcode', codeText(p)));
+    const rt = rkTag(p); if (rt) nm.appendChild(rt);
+    if (soldOut(p)) nm.appendChild(el('span', 'sotag', 'Sold out'));
+    if (staleTag(p)) nm.appendChild(staleTag(p));
+    tr.appendChild(nm);
+    const b = el('td', 'l pb1'), track = el('div', 'plbar'), fill = el('i');
+    fill.style.width = (Math.max(0, Math.min(1, pct(p))) * 100).toFixed(1) + '%'; track.appendChild(fill); b.appendChild(track);
+    tr.appendChild(b);
+    tr.appendChild(el('td', 'pp1', pf(pct(p))));
+    tr.appendChild(el('td', 'ps1', nf(sold(p)) + ' of ' + nf(p.units)));
+    tr.appendChild(el('td', 'pu1', nf(Math.max(0, left(p)))));
+    const w = el('td', 'pw1'); w.appendChild(weekBars(p, weeks, S)); tr.appendChild(w);
+    const t = newTd('pt1', nw(p)); if (none(nw(p))) { t.textContent = '–'; t.title = 'First read after the last weekly record, so there is nothing to compare yet.'; }
+    tr.appendChild(t);
+    bd.appendChild(tr);
+  });
+  tb.appendChild(bd);
+  const more = $('#plmore'); more.hidden = rows.length <= LIST_FIRST + 3;
+  more.textContent = listAll ? 'Show the first ' + LIST_FIRST : 'Show all ' + rows.length;
+  more.onclick = () => { listAll = !listAll; projList(); if (!listAll) $('#sec-list').scrollIntoView({ block: 'start' }); };
+  const nHid = soOk() ? 0 : view().filter(p => soldOut(p) && pkey(p) !== FOCUS).length, nNo = base.length - rows.length;
+  const top = topOn() ? view().length - base.length - nHid : 0, bad = rows.filter(p => glitchOf(p) && p.weekly.some((x, i, a) => i && weeks.includes(x.d) && inGlitch(p, a[i - 1].d, x.d)));
+  $('#plistnote').textContent = 'As at ' + fdate(live ? DATA.todayDate : DATA.weekLatest) + '.'
+    + (most ? ' The tallest weekly bar is ' + nf(most) + (most === 1 ? ' unit' : ' units') + '; orange means units put back to unsold.' : '')
+    + (nHid ? ' ' + nHid + ' sold out ' + (nHid === 1 ? 'is' : 'are') + ' hidden; the bar at the top has the switch.' : '')
+    + (nNo ? ' ' + nNo + ' with no TEDUH figures yet ' + (nNo === 1 ? 'is' : 'are') + ' not listed.' : '')
+    + (top > 0 ? ' Top view: ' + top + ' more hidden.' : '')
+    + (bad.length ? ' Wrong TEDUH readings, not real sales: ' + glitchText(bad) + '.' : '');
 }
 
 /* ---------- overall KPIs ---------- */
@@ -3780,7 +3935,7 @@ function hbars(host, rows, opts) {
   host.textContent = '';
   if (!rows.length) { host.appendChild(el('p', 'note', opts.empty || 'Nothing to show.')); return; }
   const narrow = innerWidth < 640;
-  const LW = narrow ? 130 : 240, RW = opts.rw || 60, BH = 18, GAP = 13;
+  const LW = narrow ? 130 : 240, RW = 60, BH = 18, GAP = 13;
   const W = wide(), H = rows.length * (BH + GAP) + 6, PW = Math.max(90, W - LW - RW);
   const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, role: 'img' });
   rows.forEach((r, i) => {
@@ -3788,10 +3943,9 @@ function hbars(host, rows, opts) {
     const foc = FOCUS && r.key === FOCUS;
     const lab = sv('text', { x: LW - 10, y: y + BH / 2 + 4, 'text-anchor': 'end', class: 'clab' + (foc ? ' flab' : '') });
     lab.textContent = rkText(r.key ? byKey(r.key) : null) + trunc(r.label, narrow ? 16 : 34); svg.appendChild(lab);
-    if (opts.track) svg.appendChild(sv('rect', { x: LW, y, width: PW, height: BH, rx: 4, fill: 'var(--track)', class: foc ? 'fbar' : '' }));
     const w = Math.max(2, r.frac * PW);
-    svg.appendChild(sv('rect', { x: LW, y, width: opts.track ? Math.max(2, w - 2) : w, height: BH, rx: 4, fill: 'var(--blue)', class: 'mark' + (foc && !opts.track ? ' fbar' : '') }));
-    const v = sv('text', { x: LW + (opts.track ? PW : w) + 8, y: y + BH / 2 + 4, class: 'vlab' });
+    svg.appendChild(sv('rect', { x: LW, y, width: w, height: BH, rx: 4, fill: 'var(--blue)', class: 'mark' + (foc ? ' fbar' : '') }));
+    const v = sv('text', { x: LW + w + 8, y: y + BH / 2 + 4, class: 'vlab' });
     v.textContent = r.value; svg.appendChild(v);
     const hit = sv('rect', { x: 0, y: y - GAP / 2, width: W, height: BH + GAP, class: 'hit' });
     onHit(hit, e => showTip(e, r.tip, r.label));
@@ -3833,107 +3987,6 @@ function movers() {
   });
   tb.appendChild(bd);
   const wrap = el('div', 'scroll'); wrap.appendChild(tb); h.appendChild(wrap);
-}
-
-function sellthru() {
-  /* Today's live share between Fridays, the weekly record on a Friday. */
-  const live = DATA.todayDate && DATA.todayDate !== DATA.weekLatest;
-  const pc = p => (live ? p.pct : p.wPct);
-  const sd = p => (live ? p.todaySold : p.wSold);
-  /* Top view keeps the ascending sales order; the full view sorts by share. */
-  const rows = act().filter(p => pc(p) !== null && pc(p) !== undefined);
-  if (!topOn()) rows.sort((a, b) => pc(b) - pc(a));
-  const nHid = soOk() ? 0 : view().filter(p => soldOut(p) && pkey(p) !== FOCUS).length;
-  const nTrim = view().length - act().length - nHid;
-  $('#stnote').textContent = 'Share of total units sold as at ' + fdate(live ? DATA.todayDate : DATA.weekLatest) +
-    (live ? ' — live daily numbers.' : ' — the weekly record.') + ' The pale bar is what is still unsold.' +
-    (nHid ? ' ' + nHid + ' sold-out project' + (nHid > 1 ? 's are' : ' is') + ' hidden — use the toggle in the section bar above.' : '') +
-    (nTrim ? ' Top view: ' + nTrim + ' project' + (nTrim > 1 ? 's' : '') + ' hidden. Top view ranks by share of units sold as at today; the project nearest sold out is last.' : '');
-  hbars($('#sellthru'), rows.map(p => ({
-    key: pkey(p), label: p.name, frac: pc(p), value: pf(pc(p)),
-    tip: [{ value: pf(pc(p)), label: 'sold', color: 'var(--blue)' },
-          { value: nf(sd(p)) + ' of ' + nf(p.units), label: 'units' },
-          { value: nf(p.units - sd(p)), label: 'still unsold' }],
-  })), { track: true, rw: 66 });
-}
-
-function bytype() {
-  /* Unit-type detail is only captured when the scraper runs, so until a Friday run
-     exists it can be a day ahead of the weekly record. Mark it live when it is. */
-  const btLive = DATA.typesDate && DATA.typesDate !== DATA.weekLatest;
-  $('#btcard').classList.toggle('live-card', !!btLive);
-  $('#btnote').textContent = (btLive ? 'Live figures for today, ' : 'Weekly record, ')
-    + fdate(DATA.typesDate) + ' — one bar per project.'
-    + (btLive ? ' These will match the weekly numbers again from the next Friday run.' : '')
-    + (DATA.typesNewer ? ' Projects added since then show their newest reading.' : '')
-    + (topOn() && view().length > act().length ? ' Top view: the projects closest to selling out, nearest sold out last.' : '');
-  const rows = [];
-  act().forEach(p => (p.types || []).forEach(t => rows.push({ p, t })));
-  if (!rows.length) { $('#bytype').textContent = ''; $('#bytype').appendChild(el('p', 'note', 'Unit-type data appears after the first scheduled run.')); return; }
-  const maxU = Math.max(...rows.map(r => r.t.units));
-  hbars($('#bytype'), rows.map(r => ({
-    key: pkey(r.p), label: r.p.name,
-    frac: r.t.units / maxU, value: nf(r.t.sold) + ' / ' + nf(r.t.units),
-    inner: r.t.sold / r.t.units,
-    tip: [{ value: nf(r.t.sold) + ' sold', label: 'of ' + nf(r.t.units) + ' units', color: 'var(--blue)' },
-          { value: nf(r.t.units - r.t.sold) + ' unsold', label: 'still unsold' }],
-  })), { rw: 96, stacked: true });
-  /* repaint the sold portion inside each total-units bar */
-  const svg = $('#bytype').querySelector('svg');
-  if (!svg) return;
-  const bars = svg.querySelectorAll('rect.mark');
-  rows.forEach((r, i) => {
-    const bar = bars[i]; if (!bar) return;
-    const full = parseFloat(bar.getAttribute('width'));
-    bar.setAttribute('fill', 'var(--track)');
-    /* Clamped: a tracker total below TEDUH's sold count must not overflow the bar. */
-    const sold = r.t.units ? Math.min(1, r.t.sold / r.t.units) * full : 0;
-    if (sold > 2) {
-      const s = sv('rect', { x: bar.getAttribute('x'), y: bar.getAttribute('y'), width: Math.max(2, sold - 2),
-                             height: bar.getAttribute('height'), rx: 4, fill: 'var(--blue)', class: 'mark' });
-      bar.parentNode.insertBefore(s, bar.nextSibling);
-    }
-  });
-}
-
-function trends() {
-  const host = $('#trends'); host.textContent = '';
-  const live = DATA.todayDate && DATA.todayDate !== DATA.weekLatest;
-  act().forEach(p => {
-    /* Weekly series, with today's live reading as the newest point so the
-       panel and its headline agree with the rest of the page. */
-    const pts = p.weekly.slice();
-    if (live && p.todaySold !== null && p.todaySold !== undefined
-        && (!pts.length || pts[pts.length - 1].d < DATA.todayDate)) {
-      pts.push({ d: DATA.todayDate, v: p.todaySold });
-    }
-    const card = el('div', 'smc' + (FOCUS && pkey(p) === FOCUS ? ' focused' : ''));
-    const t = el('div', 't', p.name); t.title = p.name;
-    const ttg = rkTag(p); if (ttg) t.appendChild(ttg);
-    card.appendChild(t);
-    const last = pts.length ? pts[pts.length - 1].v : null;
-    const first = pts.length ? pts[0].v : null;
-    card.appendChild(el('div', 'm', nf(last) + ' sold' + (last !== null && first !== null ? '  ·  ' + sgn(last - first) : '')));
-    const W = 200, H = 52, PL = 2, PR = 8, PT = 8, PB = 6;
-    const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img' });
-    svg.style.marginTop = '7px';
-    if (pts.length < 2) { card.appendChild(svg); host.appendChild(card); return; }
-    const vs = pts.map(d => d.v), lo = Math.min(...vs), hi = Math.max(...vs), span = (hi - lo) || 1;
-    const X = i => PL + (i / (pts.length - 1)) * (W - PL - PR);
-    const Y = v => PT + (1 - (v - lo) / span) * (H - PT - PB);
-    svg.appendChild(sv('line', { x1: PL, y1: H - PB, x2: W - PR, y2: H - PB, class: 'gl' }));
-    const d = pts.map((pt, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(pt.v).toFixed(1)).join(' ');
-    svg.appendChild(sv('path', { d: d + ` L ${X(pts.length - 1).toFixed(1)} ${H - PB} L ${PL} ${H - PB} Z`, fill: 'var(--blue)', opacity: '.10' }));
-    svg.appendChild(sv('path', { d, fill: 'none', stroke: 'var(--blue)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    svg.appendChild(sv('circle', { cx: X(pts.length - 1), cy: Y(last), r: 4, fill: 'var(--blue)', stroke: 'var(--surface)', 'stroke-width': 2 }));
-    const band = (W - PL - PR) / pts.length;
-    pts.forEach((pt, i) => {
-      const hit = sv('rect', { x: X(i) - band / 2, y: 0, width: band, height: H, class: 'hit' });
-      onHit(hit, e => showTip(e, [{ value: nf(pt.v) + ' sold', label: fdate(pt.d), color: 'var(--blue)' }], p.name));
-      svg.appendChild(hit);
-    });
-    card.appendChild(svg); host.appendChild(card);
-  });
 }
 
 /* ---------- suggest a project ---------- */
@@ -4526,8 +4579,8 @@ function secnav() {
   sel2.title = SELECT ? 'Stop selecting and drop the ticks' : 'Tick several projects, on any tracker, and compare them in Analysis';
   sel2.onclick = () => setSelect(!SELECT);
   r1.appendChild(sel2);
-  [['#sec-table', 'Table'], ['#sec-weekly', 'Weekly sales'], ['#prcard', 'Prices'], ['#btcard', 'Sold/unsold'],
-   ['#sec-movers', 'Movement'], ['#sec-sellthru', 'Sell-through'], ['#sec-trends', 'Trends'],
+  [['#sec-table', 'Table'], ['#sec-weekly', 'Weekly sales'], ['#prcard', 'Prices'], ['#sec-list', 'Project list'],
+   ['#sec-movers', 'Movement'],
    ['#sec-dl', 'Download Data']].forEach(([id, label]) => {
     const a = el('a', '', label);
     a.href = id;
@@ -4613,12 +4666,12 @@ function render() {
   $('#sec-market').hidden = !mkt;
   $('#sec-map').hidden = !mp;
   $('#sec-prelaunch').hidden = !pre;
-  if (home) { $('#secnav').hidden = true; trackerBar(); fchip(); return; }
+  if (home) { $('#secnav').hidden = true; AN.home(); trackerBar(); fchip(); return; }
   if (pre) { secnav(); prelaunchView(); fchip(); return; }
   if (ana) { secnav(); AN.open(); fchip(); return; }
   if (mkt) { secnav(); MK.open(); fchip(); return; }
   if (mp) { secnav(); MAP.open(); fchip(); return; }
-  secnav(); sortFilterBar(); table(); insight(); picker(); weekly(); kpis(); movers(); sellthru(); bytype(); trends(); fchip();
+  secnav(); sortFilterBar(); table(); insight(); picker(); weekly(); kpis(); projList(); movers(); fchip();
 }
 
 /* ---------- search: marketing names, registered TEDUH names, codes ----------
@@ -4765,8 +4818,9 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() 
   if (tracker === 'analysis') { AN.resize(); return; }
   if (tracker === 'market') { MK.resize(); return; }
   if (tracker === 'map') { MAP.resize(); return; }
-  if (!tracker || tracker === 'prelaunch') return;
-  weekly(); movers(); sellthru(); bytype(); }, 160); });
+  if (!tracker) { AN.home(); return; }
+  if (tracker === 'prelaunch') return;
+  weekly(); movers(); }, 160); });
 </script>
 </body>
 </html>
