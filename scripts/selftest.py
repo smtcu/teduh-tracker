@@ -866,6 +866,11 @@ if BD:
     if shutil.which("node"):
         rc = subprocess.run(["node", "--check", os.path.join(ROOT, "scripts", "analysis.js")], capture_output=True)
         ck(rc.returncode == 0, "analysis.js parses")
+    for a in ["summary", "price", "launch"]:
+        ck(f"ANSWERS.{a} = " in ajs and f"['{a}', " in ajs, f"the Analysis page has its {a} tab")
+    ck("a: 'summary'," in ajs, "the Analysis page opens on Summary")
+    ck("const nameKey = p => baseKey(p) + (inTwo(p)" in ajs, "one name in two states is two projects (Daisy, Jasmine)")
+    ck("GLITCH[c]" in ajs and "x[0] < bad[0] || x[0] > bad[1]" in ajs, "readings TEDUH got wrong are skipped on the Analysis page")
 
 # --------------------------------------------------------------------------
 section("Weekly sales chart axis")
@@ -904,6 +909,23 @@ if PRX:
     ck(int(r["units"]) == len(units) and int(r["sold"]) == 3, "unit and sold counts are every unit, priced or not")
     ck(PRX.label(0) == "Below 300k" and PRX.label(len(PRX.BANDS) - 1).endswith("and above"), "band labels read whole")
     ck(PRX.band_of(300000) == 1 and PRX.band_of(299999) == 0, "a price on a band edge goes to the higher band")
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        wf = os.path.join(td, "w.csv")
+        r0 = dict(r, bands="[[1,3,1,0,0,0],[4,1,0,0,0,0]]")
+        PRX.save_week(wf, "2026-12-11", [r0]); PRX.save_week(wf, "2026-12-18", [r0])
+        ck(PRX.week_change(wf)[1] == "", "price bands: no four-week figure until a Friday four weeks back is saved")
+        r1 = dict(r, bands="[[1,3,3,0,0,0],[4,1,0,0,0,0]]")
+        PRX.save_week(wf, "2027-01-08", [r0]); PRX.save_week(wf, "2027-01-08", [r1])
+        wk = PRX.week_change(wf)
+        ck(wk == (["2026-12-11", "2026-12-18", "2027-01-08"], "2026-12-11", "2027-01-08", {"1-1": {1: 2, 4: 0}}),
+           "price bands: sold in four weeks is Friday less Friday, and a second run replaces its own Friday")
+    bw = os.path.join(ROOT, "data", "teduh_price_bands_weekly.csv")
+    if os.path.exists(bw):
+        from datetime import date as _d
+        with open(bw, newline="", encoding="utf-8") as fh:
+            wks = {x["week"] for x in csv.DictReader(fh)}
+        ck(all(_d.fromisoformat(w).weekday() == 4 for w in wks), "teduh_price_bands_weekly.csv holds Fridays only")
     pf = os.path.join(ROOT, "data", "teduh_prices.csv")
     if os.path.exists(pf):
         # load() hands the bands back already decoded.

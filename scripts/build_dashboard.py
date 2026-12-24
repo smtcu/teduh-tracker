@@ -466,13 +466,15 @@ def stalled(wpts, today_new, days=28):
     return wpts[-1][1] - then[-1] <= 0 and not (today_new or 0) > 0
 
 
-def price_of(row):
+def price_of(row, sold4=None):
     """A prices.py row, trimmed for the page: band labels added, codes dropped."""
     if not row:
         return None
     out = {k: row[k] for k in PX.FIELDS if k not in ("codes", "bands")}
     out["bands"] = [{"label": PX.label(b[0]), "n": b[1], "sold": b[2], "list": b[3],
                      "spa": b[4], "gap": b[5]} for b in row["bands"]]
+    if sold4 is not None:           # sold in the last four Fridays, by band
+        out["sold4"] = [[PX.label(i), n] for i, n in sold4.items() if n]
     return out
 
 
@@ -497,6 +499,8 @@ def build_payload():
     daily = read("data/teduh_daily.csv") or weekly
     # Website-only price columns and panel (agreed 8 Dec 2026; see prices.py).
     price_rows = PX.load(os.path.join(ROOT, "data", "teduh_prices.csv"))
+    band_weeks, band_from, band_to, band_sold = PX.week_change(
+        os.path.join(ROOT, "data", "teduh_price_bands_weekly.csv"))
     details = {r["code"]: r for r in read("data/teduh_detail.csv")}
     bytype = read("data/teduh_by_type.csv")
 
@@ -658,7 +662,7 @@ def build_payload():
             # under-reports completed projects (unsold units vanish from the
             # listing), which made TriTower read 224/224 instead of 224/360.
             "types": [{"type": "", "units": units or t_units, "sold": t_sold}] if t_units else [],
-            "price": price_of(price_rows.get(",".join(codes))),
+            "price": price_of(price_rows.get(",".join(codes)), band_sold.get(",".join(codes))),
             "phases": [phase_of(c, details[c]) for c in codes if c in details],
         })
 
@@ -807,6 +811,8 @@ def build_payload():
         "typesDate": types_date,
         "typesNewer": types_newer,
         "todayDate": days[-1] if days else "",
+        "bandWeeks": {"saved": band_weeks, "from": band_from, "to": band_to},
+        "priceBands": [PX.label(i) for i in range(len(PX.BANDS))],
         "projects": out,
         "insight": insight,
     }
@@ -1372,6 +1378,17 @@ body.mpfull #mptop .sp{flex:1 1 0}
 .anbtns .ghost{padding:6px 12px;min-height:36px;font-size:12.5px}
 .anchart{margin:0 0 14px}
 .antab td.nm{white-space:normal;min-width:170px}
+.ankpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0 0 14px}
+.ankpi{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;display:flex;flex-direction:column;justify-content:flex-start;width:100%}
+button.ankpi{cursor:pointer}button.ankpi:hover{border-color:var(--blue)}
+.ankpi span{display:block;font-size:12.5px;color:var(--ink-2)}.ankpi b{display:block;font-size:24px;letter-spacing:-.02em;margin:2px 0}
+.anpts{margin:0 0 12px;padding-left:20px;font-size:15px;max-width:86ch}.anpts li{margin:6px 0}
+.ansub{font-size:14.5px;margin:18px 0 6px}
+.antwo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:0 20px}
+@media (max-width:640px){.ankpis{grid-template-columns:1fr 1fr}.ankpi{padding:10px 11px}.ankpi b{font-size:21px}.antwo .antab td,.antwo .antab th{padding-left:7px;padding-right:7px}}
+.anheat td:not(.l){text-align:right;line-height:1.35}.anheat td small{display:block;color:var(--ink-2);font-weight:400;font-size:12px}
+.anheat td.few{color:var(--muted);font-weight:400;font-size:12px}
+.anwk{overflow-x:auto}.anwk svg{min-width:600px;display:block}
 .anlink{all:unset;cursor:pointer;font-weight:700}
 .anlink:hover{text-decoration:underline}
 .anlink:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
@@ -2242,7 +2259,7 @@ tr.noterow .notebox b,.pcnote b{font-size:11px}
 
 <div class="card" id="sec-analysis" hidden>
   <h2>Analysis</h2>
-  <p class="note">Type a question, or pick one below and set the boxes. Worked out on this page from your trackers: no AI, and nothing is sent anywhere.</p>
+  <p class="note">The Summary says what changed. For anything else, type a question or pick a tab and set the boxes. Worked out on this page from your trackers: no AI, and nothing is sent anywhere.</p>
   <form class="askf" id="anform">
     <input class="sgin" id="anq" type="search" placeholder="Ask: top 10 KL 2026" autocomplete="off" aria-label="Ask a question about your trackers">
     <button class="ghost" type="submit">Ask</button>

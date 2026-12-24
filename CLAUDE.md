@@ -119,6 +119,7 @@ data/teduh_history.csv           WEEKLY series — Fridays only — drives the E
 data/teduh_daily.csv             DAILY series — every run — drives the website
 data/teduh_by_type.csv           sold/unsold by unit type, per run
 data/teduh_unit_types_weekly.csv weekly unit-type series
+data/teduh_price_bands_weekly.csv units and sold by price band, Fridays only -- Analysis Price tab
 data/teduh_units.csv             per-unit rows for the classified Johor projects
 docs/index.html                  the dashboard
 docs/downloads/                  generated .xlsx and .pdf files
@@ -361,7 +362,26 @@ page by build_dashboard.py; its header comment carries the agreed rules (what
 figure. No AI and no server: a typed question is read by `parse()`, which names
 the words it does not know and offers the nearest analyses rather than guess.
 
-Five analyses: Top, Pace, Compare developers / places, Compare projects,
+**Opens on Summary since 24 Dec 2026** (her calls that day, from
+drafts/analysis-draft.html), with two more new tabs, Price and New launches:
+- **Summary**: the four weeks to the last Friday against the four before, over
+  projects read on all three Fridays; its sentences are worked out, not typed.
+  No "check before quoting" list and no CPI Land comparison (her call).
+- **Price**: sold % by list-price band, permits from two calendar years back.
+  `data/teduh_price_bands_weekly.csv` is saved each Friday; "Sold in the last 4
+  weeks" appears by itself once two Fridays 28 days apart are saved (8 Jan
+  2027; 11 and 18 Dec 2026 were recovered from git).
+- **New launches**: first APDL in the last 183 days.
+- **Same name joins only within a state**: Scientex has a Daisy in Selangor and
+  in Perak, a Jasmine in Selangor and in Penang. Such names show their state.
+- **`GLITCH` in analysis.js** skips readings TEDUH got wrong, on this page only:
+  Armani Hallson KLCC 22 Nov - 15 Dec 2026 (she confirmed). TEDUH was under
+  maintenance 15-17 Nov 2026 (`DOWN`, marked under the weekly chart).
+- **No sales** leaves out projects TEDUH shows as sold out though her total is
+  higher (48 on 24 Dec 2026). They still count as unsold elsewhere; she had not
+  decided on those when this was built.
+
+The five older analyses: Top, Pace, Compare developers / places, Compare projects,
 Launches and unsold. The address carries every setting, so an answer can be
 shared. Excel files are written by hand (`xlsx()`), no library. A row showing
 more sold than its total (Emilia: 80 of 24 on 23 Nov 2026) is left out and named.

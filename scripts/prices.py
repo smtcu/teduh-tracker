@@ -134,6 +134,60 @@ def load(path):
     return out
 
 
+WEEK_FIELDS = ["week", "codes", "bands"]
+
+
+def save_week(path, date, fresh):
+    """Friday's units and sold units by price band, one row per project.
+
+    Kept every Friday (her call, 24 Dec 2026) so the Analysis page's Price tab
+    can show what sold in the last four weeks; teduh_prices.csv holds only the
+    newest reading. bands is [[band, units, sold], ...]. A second run on the
+    same Friday replaces that Friday's rows; other weeks are never touched.
+    """
+    rows = {}
+    if os.path.exists(path):
+        with open(path, newline="", encoding="utf-8") as f:
+            rows = {(r["week"], r["codes"]): r["bands"] for r in csv.DictReader(f)}
+    for r in fresh:
+        bands = [[b[0], b[1], b[2]] for b in json.loads(r["bands"] or "[]")]
+        rows[(date, r["codes"])] = json.dumps(bands, separators=(",", ":"))
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(WEEK_FIELDS)
+        for (week, codes) in sorted(rows):
+            w.writerow([week, codes, rows[(week, codes)]])
+    return len(fresh)
+
+
+def week_change(path, days=28):
+    """What sold by band between the newest saved Friday and the one `days`
+    before it: (weeks saved, from, to, {codes: {band: units sold}}).
+
+    from is "" until a Friday that far back is saved. A project with no row on
+    the earlier Friday is left out: build_dashboard decides if it is new.
+    """
+    from datetime import date, timedelta
+    by = {}
+    if os.path.exists(path):
+        with open(path, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                by.setdefault(r["week"], {})[r["codes"]] = {b[0]: b[2] for b in json.loads(r["bands"] or "[]")}
+    weeks = sorted(by)
+    if not weeks:
+        return [], "", "", {}
+    to = weeks[-1]
+    frm = (date.fromisoformat(to) - timedelta(days=days)).isoformat()
+    if frm not in by:
+        return weeks, "", to, {}
+    out = {}
+    for codes, now in by[to].items():
+        then = by[frm].get(codes)
+        if then is not None:
+            out[codes] = {i: now.get(i, 0) - then.get(i, 0) for i in sorted(set(now) | set(then))}
+    return weeks, frm, to, out
+
+
 def save(path, fresh, keep_codes):
     """Write today's rows over the old file.
 
