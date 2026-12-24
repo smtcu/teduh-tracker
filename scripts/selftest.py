@@ -877,9 +877,11 @@ section("Weekly sales chart axis")
 # --------------------------------------------------------------------------
 # A negative week (TEDUH turning sold units back to unsold) once drew the
 # pace line far outside the chart: the axis started at 0. weekScale() must
-# cover every value it is given, negative or not.
+# cover every value it is given, negative or not. And the whole tracker's bar
+# (24 Dec 2026) is the sum of the table's NEW column for that week, so a
+# project's first reading is never counted as a sale.
 if BD:
-    m = re.search(r"function weekScale\(vals\) \{.*?\n\}", BD.TEMPLATE, re.S)
+    m = re.search(r"function weekScale\(vals, h\) \{.*?\n\}", BD.TEMPLATE, re.S)
     ck(m is not None, "the page has weekScale() for the weekly chart")
     ck("#weekly svg{overflow:hidden}" in BD.TEMPLATE, "the weekly chart cannot paint outside its box")
     import shutil, subprocess
@@ -887,12 +889,28 @@ if BD:
         cases = [[-8, 5.3, -400, -98.3, -76, -118.8, -14, -124.5, 10],   # Armani Hallson KLCC, Dec 2026
                  [1, 4.5, 2, 4.0, 7, 3.5, 7, 4.25, 1], [0, 0, 0], [-3], [0.4, 1200]]
         js = m.group(0) + "\nconst C = " + json.dumps(cases) + ";\n" + \
-             "console.log(JSON.stringify(C.map(v => { const s = weekScale(v);" \
-             " return s.bot <= Math.min(...v) && s.top >= Math.max(...v) && s.top > s.bot" \
-             " && s.step > 0 && (s.top - s.bot) / s.step <= 8; })));"
+             "console.log(JSON.stringify(C.map(v => { const s = weekScale(v, 200);" \
+             " return s.k > 0 && s.up >= Math.max(...v) && s.dn >= -Math.min(...v)" \
+             " && (s.up + s.dn) * s.k <= 200.001; })));"
         rc = subprocess.run(["node", "-e", js], capture_output=True, text=True)
         ok = rc.returncode == 0 and all(json.loads(rc.stdout or "[]") or [False])
         ck(ok, "weekScale() covers negative weeks and big swings (axis holds every value)")
+        w = re.search(r"function weekSums\(list, n\) \{.*?\n\}", BD.TEMPLATE, re.S)
+        js = (w.group(0) if w else "") + "\nconst P = s => ({ weekly: s.map(([d, v]) => ({ d, v })) });" \
+            "const L = [P([['a', 10], ['b', 12], ['c', 9], ['d', 9], ['e', 15]]), P([['c', 500], ['d', 501], ['e', 503]]), P([['e', 80]])];" \
+            "console.log(JSON.stringify(weekSums(L, 3).map(x => [x.d, x.v, x.n, x.total, x.avg])));"
+        rc = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        got = json.loads(rc.stdout) if rc.returncode == 0 and rc.stdout.strip() else None
+        ck(got == [["c", -3, 1, 509, None], ["d", 1, 2, 510, None], ["e", 8, 2, 598, 2]],
+           "a whole tracker's week is the sum of its NEW column; a first reading is not a sale")
+    T = BD.TEMPLATE
+    ck("function projList(" in T and 'id="sec-list"' in T
+       and not any(x in T for x in ("function sellthru(", "function bytype(", "function trends(", "sec-sellthru", "sec-trends")),
+       "one project list stands in for the three long charts")
+    _an = open(os.path.join(ROOT, "scripts", "analysis.js"), encoding="utf-8").read()
+    ck("AN.home()" in T and all(x in T for x in ('id="hometiles"', 'id="homewk"', 'id="homebest"'))
+       and re.search(r"return \{[^}]*\bhome\b[^}]*\bGLITCH\b", _an) is not None,
+       "Home opens with this week's figures, worked out by the Analysis page's own code")
 
 # --------------------------------------------------------------------------
 section("TEDUH prices (website only)")
