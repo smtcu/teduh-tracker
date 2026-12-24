@@ -356,8 +356,9 @@ touches projects.csv or the Excel files.
 
 ## Home, Project list and Weekly sales (built 24 Dec 2026)
 
-Her calls, 24 Dec 2026, items 1-3 of drafts/visual-draft.html. Items 4-7 of
-that draft and its small fixes were **not** agreed; do not build them unasked.
+Her calls, 24 Dec 2026, items 1-3 of drafts/visual-draft.html. Items 4-7 followed
+the same day (see "The four charts of 24 Dec 2026" below); the draft's small fixes
+were **not** agreed, so do not build them unasked.
 
 - **Home** opens with four boxes, "Units sold each week, all trackers" and
   "Selling most since <Friday>", above Choose a tracker (a button jumps down to
@@ -375,6 +376,20 @@ that draft and its small fixes were **not** agreed; do not build them unasked.
   a Friday there is no pale bar and the labels say "This week" (`liveDay()`).
 - The trackers keep TEDUH's wrong readings, because her Excel files have them,
   and name them under the chart (`GLITCH`). Only Analysis and Home leave them out.
+
+**The four charts of 24 Dec 2026** (items 4-7 of the same draft):
+- **Compare developers / places**: one ranked list (`rankTable()`) whose bar is
+  always the figure being ranked. It is the table too; Copy and Excel carry the
+  rest. Where more than half of a developer's projects were not yet read when
+  the period began it shows "–" and says so: HCK read "0" over four weeks from
+  one project of seven.
+- **New launches**: sold % against months since the permit (`speed()`); circle
+  size = units, hollow = no sales yet. A tap picks the nearest circle.
+- **Launches by year**: columns, left to right; anything older than ten years
+  (eight on a phone) is one "Up to ..." column (`foldYears()`). The table keeps
+  every year.
+- **Movement**: units put back to unsold run left in orange (`hbars()`); a phone
+  puts the name above its bar.
 
 ## The Analysis page
 

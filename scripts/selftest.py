@@ -911,6 +911,26 @@ if BD:
     ck("AN.home()" in T and all(x in T for x in ('id="hometiles"', 'id="homewk"', 'id="homebest"'))
        and re.search(r"return \{[^}]*\bhome\b[^}]*\bGLITCH\b", _an) is not None,
        "Home opens with this week's figures, worked out by the Analysis page's own code")
+    # Compare, New launches, Launches by year and Movement (24 Dec 2026).
+    fy = re.search(r"  function foldYears\(rows, keep\) \{.*?\n  \}", _an, re.S)
+    sp = re.search(r"  const spanOf = .*?;\n", _an)
+    if fy and sp and shutil.which("node"):
+        js = fy.group(0) + "\n" + sp.group(0) + "const Y = (n, u, s) => ({ name: String(n), units: u, sold: s, unsold: u - s });" \
+            "const R = [Y(1992, 10, 9), Y(2015, 20, 20), Y(2016, 5, 1), Y(2017, 7, 7), Y(2024, 9, 3), Y(2026, 50, 5)];" \
+            "const L = foldYears(R, 10), f = x => [x.name, x.units, x.sold];" \
+            "console.log(JSON.stringify([L.length, f(L[0]), f(L[1]), f(L[2]), f(L[10]), L.reduce((a, r) => a + r.units, 0), foldYears(R.slice(4), 10).map(r => r.name)," \
+            " spanOf(-5, -5, 15), spanOf(15, -5, 15), spanOf(.5, 0, 1)]));"
+        rc = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        got = json.loads(rc.stdout) if rc.returncode == 0 and rc.stdout.strip() else None
+        ck(got == [11, ["Up to 2016", 35, 30], ["2017", 7, 7], ["2018", 0, 0], ["2026", 50, 5], 101, ["2024", "2025", "2026"],
+                   {"left": 0, "width": 25}, {"left": 25, "width": 75}, {"left": 0, "width": 50}],
+           "years: older ones fold into one column, an empty year keeps its place, no unit is lost; a minus bar runs left of nought")
+    ck(fy is not None and sp is not None and "pc.short.length * 2 <= P.list.length ?" in _an and "No net sold figure for " in _an,
+       "Compare gives no net sold figure where most projects were not read when the period began")
+    ck(all(x in _an for x in ("rankTable(h, rows, by,", "speed(h, list)", "yearCols(h, rows)")) and _an.count("onHit(hit, e =>") == 2,
+       "Compare, New launches and Launches by year draw their own charts, and a tap shows the figures")
+    ck("text-anchor': left ? 'end' : 'start'" in T and "Sold and unsold card" not in T,
+       "Movement draws units put back to the left, in orange")
 
 # --------------------------------------------------------------------------
 section("TEDUH prices (website only)")

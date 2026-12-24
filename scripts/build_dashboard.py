@@ -1896,6 +1896,10 @@ h1.brand img{width:auto;height:34px;max-width:100%}
 .plist tr.soldout .plbar{opacity:.5}
 .plist .pb1{width:15%}
 @media (max-width:1100px){.plist .pb1{width:10%}.plbar{min-width:60px}.plist th,.plist td{padding-left:7px;padding-right:7px}}
+.plbar.nt{background:none}
+.rkt{width:100%}.rkt td.nm{min-width:120px}.rkt .pb1{width:34%}.rkt td.rkv{font-weight:700}
+@media (max-width:1100px){.rkt .pb1{width:26%}}
+@media (max-width:640px){.rkt .wideonly{display:none}.rkt td.nm{min-width:0}.rkt th{white-space:normal;vertical-align:bottom}.plist.rkt th,.plist.rkt td{padding-left:5px;padding-right:5px}.rkt .plbar{min-width:48px}}
 .wkb{display:inline-block;vertical-align:middle;overflow:hidden}
 .plist.best td{padding:8px 4px}
 .plist.best small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
@@ -1905,6 +1909,7 @@ h1.brand img{width:auto;height:34px;max-width:100%}
 .ax{stroke:var(--rule)}
 .tk{fill:var(--muted);font-size:12px}
 .vlab{fill:var(--ink);font-weight:700}
+.slab{fill:var(--ink);font-size:12px;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 .vlab.edge{stroke:var(--surface);stroke-width:4px;stroke-linejoin:round;paint-order:stroke}
 .lg{font-size:13px;color:var(--muted)}
 .tip{border:1px solid var(--rule);border-radius:12px;box-shadow:0 10px 30px rgba(10,40,52,.18)}
@@ -3930,44 +3935,51 @@ function kpis() {
       wTop && newOf(wTop) ? trunc(wTop.name, 18) + ' +' + newOf(wTop) : 'no movement');
 }
 
-/* ---------- horizontal bar helper ---------- */
+/* ---------- horizontal bar helper ----------
+   Sold units run right in blue, units put back to unsold run left in orange
+   (item 7 of drafts/visual-draft.html, her call, 24 Dec 2026). On a phone the
+   name sits above its bar, so it is read whole. */
 function hbars(host, rows, opts) {
   host.textContent = '';
   if (!rows.length) { host.appendChild(el('p', 'note', opts.empty || 'Nothing to show.')); return; }
-  const narrow = innerWidth < 640;
-  const LW = narrow ? 130 : 240, RW = 60, BH = 18, GAP = 13;
-  const W = wide(), H = rows.length * (BH + GAP) + 6, PW = Math.max(90, W - LW - RW);
-  const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  const W = wide(), narrow = W < 560, LW = narrow ? 0 : Math.min(300, W * .4), BH = 16, RH = narrow ? 44 : 30, TOP = narrow ? 21 : 7;
+  const up = Math.max(0, ...rows.map(r => r.n)), dn = Math.max(0, ...rows.map(r => -r.n)), H = rows.length * RH + 6;
+  const gapL = dn ? 38 : 0, k = Math.max(80, W - LW - gapL - 48) / Math.max(1, up + dn), Z = LW + gapL + dn * k;
+  if (dn) {
+    const lg = el('div', 'lg');
+    [['var(--blue)', opts.up], ['var(--orange)', opts.down]].forEach(([col, t]) => { const s = el('span'), i = el('i', 'sw'); i.style.background = col; s.appendChild(i); s.appendChild(document.createTextNode(t)); lg.appendChild(s); });
+    host.appendChild(lg);
+  }
+  const svg = sv('svg', { width: '100%', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': opts.title });
+  if (!narrow) svg.appendChild(sv('line', { x1: Z, x2: Z, y1: 0, y2: H, class: 'ax' }));
   rows.forEach((r, i) => {
-    const y = i * (BH + GAP) + 3;
-    const foc = FOCUS && r.key === FOCUS;
-    const lab = sv('text', { x: LW - 10, y: y + BH / 2 + 4, 'text-anchor': 'end', class: 'clab' + (foc ? ' flab' : '') });
-    lab.textContent = rkText(r.key ? byKey(r.key) : null) + trunc(r.label, narrow ? 16 : 34); svg.appendChild(lab);
-    const w = Math.max(2, r.frac * PW);
-    svg.appendChild(sv('rect', { x: LW, y, width: w, height: BH, rx: 4, fill: 'var(--blue)', class: 'mark' + (foc ? ' fbar' : '') }));
-    const v = sv('text', { x: LW + w + 8, y: y + BH / 2 + 4, class: 'vlab' });
+    const y = i * RH + TOP, foc = FOCUS && r.key === FOCUS, w = Math.max(2, Math.abs(r.n) * k), left = r.n < 0;
+    const rk = rkText(r.key ? byKey(r.key) : null), code = r.code ? '  ' + r.code : '', room = (narrow ? Math.floor(W / 7) : Math.floor(LW / 7)) - rk.length - code.length;
+    const lab = sv('text', narrow ? { x: 0, y: y - 6, class: 'clab' + (foc ? ' flab' : '') } : { x: LW - 10, y: y + BH / 2 + 4, 'text-anchor': 'end', class: 'clab' + (foc ? ' flab' : '') });
+    lab.textContent = rk + trunc(r.label, Math.max(8, room)) + code; svg.appendChild(lab);
+    svg.appendChild(sv('rect', { x: left ? Z - w - 1 : Z + 1, y, width: w, height: BH, rx: 3, fill: left ? 'var(--orange)' : 'var(--blue)', class: 'mark' + (foc ? ' fbar' : '') }));
+    const v = sv('text', { x: left ? Z - w - 8 : Z + w + 8, y: y + BH / 2 + 4, 'text-anchor': left ? 'end' : 'start', class: 'vlab' });
     v.textContent = r.value; svg.appendChild(v);
-    const hit = sv('rect', { x: 0, y: y - GAP / 2, width: W, height: BH + GAP, class: 'hit' });
-    onHit(hit, e => showTip(e, r.tip, r.label));
+    const hit = sv('rect', { x: 0, y: i * RH, width: W, height: RH, class: 'hit' });
+    onHit(hit, e => showTip(e, r.tip, r.label + (r.code ? ' · ' + r.code : '')));
     svg.appendChild(hit);
   });
   host.appendChild(svg);
 }
 
 function movers() {
-  /* The only place on the page that uses today's live numbers. */
   const isLive = DATA.todayDate && DATA.todayDate !== DATA.weekLatest;
   $('#mvnote').textContent = isLive
     ? 'Today (' + fdate(DATA.todayDate) + ') against the last weekly record (' + fdate(DATA.weekLatest) +
-      '). Bars and the table below use the same window; the Sold and unsold card carries the same live figures.'
+      '). The bars and the table use the same window.'
     : 'Today is the latest weekly record, so there is nothing newer to compare against.';
   const rows = isLive ? act().filter(p => p.todayNew).sort((a, b) => b.todayNew - a.todayNew) : [];
-  const max = rows.length ? rows[0].todayNew : 1;
+  const net = p => (p.todayNew > 0 ? '+' : '') + minusf(p.todayNew), since = 'since ' + fdate(DATA.weekLatest, true);
   hbars($('#movers'), rows.map(p => ({
-    key: pkey(p), label: p.name, frac: p.todayNew / max, value: sgn(p.todayNew),
-    tip: [{ value: sgn(p.todayNew) + ' units', label: 'since ' + fdate(DATA.weekLatest), color: 'var(--blue)' },
+    key: pkey(p), label: p.name, code: sharesName(p) ? codeText(p) : '', n: p.todayNew, value: net(p),
+    tip: [{ value: net(p) + (Math.abs(p.todayNew) === 1 ? ' unit' : ' units'), label: 'since ' + fdate(DATA.weekLatest), color: p.todayNew < 0 ? 'var(--orange)' : 'var(--blue)' },
           { value: nf(p.todaySold) + ' / ' + nf(p.units), label: 'sold today (' + pf(p.todaySold / p.units) + ')' }],
-  })), { empty: isLive ? 'Nothing has moved since the last weekly record.' : 'No live data to show today.' });
+  })), { title: 'Movement ' + since + ', by project', up: 'Sold ' + since, down: 'Put back to unsold', empty: isLive ? 'Nothing has moved since the last weekly record.' : 'No live data to show today.' });
 
   const h = $('#movers-t'); h.textContent = '';
   const tb = el('table'); const hr = el('tr');
