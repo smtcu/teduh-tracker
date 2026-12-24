@@ -255,11 +255,17 @@ try:
     ck(not WD.family_match("ECOLOGY SDN. BHD.", fams),
        "ECO matches whole words only, not ECOLOGY")
     # TS Law's SPVs never carry its name; their @tslawland.com email does.
-    devs = {r["kod_pemaju"]: r.get("emel") or "" for r in WD.read(WD.DEVELOPERS)
-            if r.get("found") == "yes"}
+    devs = WD.known_emails()
     doms = WD.domain_trackers(WD.read(os.path.join(ROOT, "projects.csv")), devs)
     ck(doms.get("tslawland.com") == "tslaw", "@tslawland.com -> tslaw")
     ck("sunway.com.my" not in doms, "a joint venture's partner domain (@sunway.com.my) is not borrowed")
+    # Brightwood (31234-1), missed Nov-Dec 2026: Armani's domain is learned
+    # from a tracked SPV's fresh email, the new SPV's comes with the listing.
+    ck(doms.get("armanigroup.com.my") == "armani", "@armanigroup.com.my -> armani")
+    ck(WD.listing_emails([{"id": "31234-1", "kod_pemaju": "31234",
+                           "pemaju": {"emel": "x@armanigroup.com.my"}},
+                          {"id": "1-1", "kod_pemaju": "1", "pemaju": None}])
+       == {"31234": "x@armanigroup.com.my"}, "a new SPV's email is read from the listing row")
     # Time budget (3 Dec 2026): a walk cut short resumes where it stopped
     # and wraps round, so no developer is skipped two days running.
     ck(WD.walk_order(["30141", "835", "31332"], None) == ["835", "30141", "31332"],

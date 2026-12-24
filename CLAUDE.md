@@ -108,6 +108,7 @@ scripts/map_data.py              docs/map.json: pins, areas, figures and rail fo
 scripts/map_areas.py             area outlines -> docs/map-areas.json, data/map_states.json (by hand)
 scripts/rail.py                  rail lines and stations from data.gov.my GTFS -> data/rail.json (monthly)
 data/teduh_pins.csv              TEDUH's map pin per code (read with fetch_details.py)
+data/teduh_emails.csv            email per tracked developer code (same read), for the launch watch
 data/map_pins/                   her own pins: <code> = "lat, lng" (Set the pin)
 data/map_states.json             state outlines, to drop a pin TEDUH put in the wrong state
 data/rail.json                   rail lines and stations; rail_source.json says when read
@@ -444,14 +445,22 @@ Mah Sing's (so is 11606-2, M Adora).
 
 The SPV sweep also matches on **email domain** when the SPV's name carries no
 family name. TS Law's SPVs (PLAZA SENTOSA PROPERTIES, L & T REALTY, SKYLINE
-EMBASSY, and 31436's) never say TS LAW, but all register `@tslawland.com`. The
-domain map is built each run from the emails of SPVs already tracked
-(`data/developers.csv`), skipping webmail, domains shared by two trackers, and
+EMBASSY, and 31436's) never say TS LAW, but all register `@tslawland.com`. The domain
+map is built each run from the emails of SPVs already tracked
+(`known_emails()`: `data/teduh_emails.csv` over the one-off crawl
+`data/developers.csv`), skipping webmail, domains shared by two trackers, and
 domains a tracker only borrowed through a JV (tracked SPVs must be at least a
 quarter of that domain's SPVs -- this drops `@sunway.com.my`, which Majestic
-Gen holds through one Sunway JV). SPVs newer than the developers.csv crawl cost
-one detail fetch each, capped at `EMAIL_CHECKS_MAX` (40) per run. An email
+Gen holds through one Sunway JV). A new SPV's own email comes with its row in
+TEDUH's listing, at no extra request. An email
 match is a `new-spv` notice whose label is the domain; never auto-added.
+
+`data/teduh_emails.csv` exists since 24 Dec 2026: Brightwood (31234-1, permit
+2 Oct) registers `@armanigroup.com.my`, but the only tracked SPV on that domain
+(31000, added 23 Nov) was "not found" in the crawl, so the watch passed it by.
+fetch_details.py now saves each tracked developer's email as it reads the
+codes, about weekly. Still not catchable: a new SPV on webmail with no family
+name -- a placeholder row (the name watch) is what finds those.
 
 **Colours on the site.** Finds that need her judgment -- `new-spv` (family
 name or email domain) and `name-match` -- are never added, and show **purple**

@@ -57,6 +57,7 @@ EXTRA = os.path.join(ROOT, "data", "teduh_watch_extra.csv")
 INDEX = os.path.join(ROOT, "data", "projects_index.csv")
 FAMILIES = os.path.join(ROOT, "data", "developer_families.csv")
 DEVELOPERS = os.path.join(ROOT, "data", "developers.csv")
+EMAILS = os.path.join(ROOT, "data", "teduh_emails.csv")   # by fetch_details.py
 PROGRESS = os.path.join(ROOT, "data", "teduh_watch_progress.json")
 # Minutes of TEDUH probing before the watch stops and writes what it has. The
 # workflow step's hard cap is 55; one stubborn code can take ~6.5 minutes of
@@ -74,8 +75,8 @@ FIELDS = ["first_seen", "kind", "kod_projek", "kod_pemaju", "nama", "pemaju",
 WEBMAIL = {"gmail.com", "yahoo.com", "yahoo.com.my", "hotmail.com", "outlook.com",
            "live.com", "msn.com", "icloud.com", "me.com", "ymail.com",
            "rocketmail.com", "streamyx.com", "tm.net.my"}
-# Detail fetches the email check may spend per run on SPVs that
-# data/developers.csv has not seen yet, newest first.
+# The register listing carries each SPV's email. Detail fetches the email check
+# may spend per run, newest first, should TEDUH ever leave it out.
 EMAIL_CHECKS_MAX = 40
 MAX_NEW_PER_DEV = 3        # cap the walk upward, in case a developer lands several at once
 # Words too generic to search TEDUH by. The name watch below picks the most
@@ -155,6 +156,28 @@ def domain_trackers(projects, emails):
         total[d] = total.get(d, 0) + 1
     return {d: next(iter(ts)) for d, ts in seen.items()
             if len(ts) == 1 and 4 * len(spvs[d]) >= total.get(d, 0)}
+
+
+def known_emails():
+    """Developer code -> email. data/developers.csv is a one-off crawl of every
+    SPV; data/teduh_emails.csv is re-read about weekly for the tracked ones and
+    wins. The crawl has 31000 as "not found", so @armanigroup.com.my stayed
+    unknown after Armani Hallson Bukit Bintang was tracked, and Brightwood
+    (31234-1) went by unmatched until 24 Dec 2026."""
+    out = {r.get("kod_pemaju"): r.get("emel") or "" for r in read(DEVELOPERS)
+           if r.get("found") == "yes"}
+    out.update({r["kod_pemaju"]: r["email"] for r in read(EMAILS) if r.get("email")})
+    return out
+
+
+def listing_emails(rows):
+    """Developer code -> email from the register listing's own rows."""
+    out = {}
+    for it in rows:
+        pm, kod = it.get("pemaju"), str(it.get("kod_pemaju") or "").strip()
+        if kod and isinstance(pm, dict) and "@" in (pm.get("emel") or ""):
+            out[kod] = pm["emel"].strip()
+    return out
 
 
 def detail_email(detail):
@@ -517,12 +540,8 @@ def main():
     # A family name only works when the SPV carries it. TS Law's do not --
     # PLAZA SENTOSA PROPERTIES, L & T REALTY, SKYLINE EMBASSY -- but all of
     # them register a @tslawland.com email, so the email domain is the
-    # fallback. data/developers.csv already holds the email for every SPV it
-    # has crawled; anything newer costs one detail fetch, capped per run.
-    dev_rows = read(DEVELOPERS)
-    emails = {r.get("kod_pemaju"): r.get("emel") or "" for r in dev_rows
-              if r.get("found") == "yes"}
-    domains = domain_trackers(projects, emails)
+    # fallback. The listing row itself carries the new SPV's email.
+    emails = known_emails()
     email_checks = 0
     index_new = []
     try:
@@ -530,6 +549,8 @@ def main():
     except Exception as e:                             # noqa: BLE001
         print(f"sweep skipped ({e})")
         sweep = []
+    emails.update(listing_emails(sweep))
+    domains = domain_trackers(projects, emails)
     for it in sweep:
         if out_of_time("SPV sweep"):
             break
