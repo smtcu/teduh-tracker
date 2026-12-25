@@ -383,7 +383,7 @@ def main(argv=None):
         return
 
     projects = W.read(W.PROJECTS)
-    nocode = [p for p in projects if not (p.get("code") or "").strip()]
+    nocode = W.no_code_rows(projects)
     by_name = {}
     for p in nocode:
         by_name.setdefault(W.simple(p["project"]).lower(), p)

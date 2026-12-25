@@ -11,6 +11,7 @@ from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apply_prelaunch_resolutions as PR      # the find-id recipe her answers use
+from watch_prelaunch import no_code_rows      # which rows Pre-launch lists
 import prelaunch_images as PI                 # the picture-id recipe her "Remove" uses
 import prices as PX                            # website-only price panel (8 Dec 2026)
 import napic as NP                             # NAPIC market page (8 Dec 2026)
@@ -290,9 +291,7 @@ def prelaunch(projects):
         return ((tracker or "").strip(), (project or "").replace("\n", " ").strip().upper())
 
     rows, by_name = [], {}
-    for p in projects:
-        if (p.get("code") or "").strip():
-            continue
+    for p in no_code_rows(projects):
         name = (p.get("project") or "").replace("\n", " ").strip()
         # Horizon 27 sits on both the Ukay and Setia Awan trackers: one row
         # here, carrying both tracker labels.

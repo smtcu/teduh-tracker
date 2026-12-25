@@ -567,6 +567,10 @@ Added 29 Oct 2026, phase 1 of 6 (design agreed with her the same day). The
 site's **Pre-launch** button (in the Areas row) lists every projects.csv row
 with no TEDUH code, with what has been seen of it, closest to launch first. A
 row leaves the list the day it gets a code; its finds stay in the files.
+`data/prelaunch_off.csv` (`tracker,project,note`, 25 Dec 2026) lists the
+no-code rows she took off Pre-launch: finished projects TEDUH never listed
+(Villaria). They stay on their tracker; the page and the daily and Firecrawl
+watches skip them (`no_code_rows()` in watch_prelaunch.py).
 
 - `data/prelaunch_finds.csv` -- one line per sign of life (an ad, a news item,
   an agent page): stage, event date, ad start date, permit, developer or agent

@@ -52,6 +52,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(ROOT, "projects.csv")
 SOURCES = os.path.join(ROOT, "prelaunch_sources.csv")
 FINDS = os.path.join(ROOT, "data", "prelaunch_finds.csv")
+OFF = os.path.join(ROOT, "data", "prelaunch_off.csv")   # no-code rows she took off Pre-launch
 PAGES = os.path.join(ROOT, "data", "prelaunch_pages.csv")
 SEEN = os.path.join(ROOT, "data", "prelaunch_seen.json")
 PLACES = os.path.join(ROOT, "data", "prelaunch_places.csv")
@@ -121,6 +122,22 @@ def clean_url(url):
         return url.strip()
     q = [(k, v) for k, v in urllib.parse.parse_qsl(u.query, keep_blank_values=True) if not TRACKING.match(k)]
     return urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, urllib.parse.urlencode(q), ""))
+
+
+def off_prelaunch():
+    """(tracker, NAME) of the no-code rows she took off Pre-launch, such as a
+    finished condo TEDUH never listed. They stay on their tracker."""
+    if not os.path.exists(OFF):
+        return set()
+    return {((r.get("tracker") or "").strip(), (r.get("project") or "").strip().upper()) for r in read(OFF)}
+
+
+def no_code_rows(projects):
+    """The rows Pre-launch is about: no TEDUH code, and not taken off by her."""
+    off = off_prelaunch()
+    return [p for p in projects if not (p.get("code") or "").strip()
+            and ((p.get("tracker") or "").strip(),
+                 (p.get("project") or "").replace("\n", " ").strip().upper()) not in off]
 
 
 def simple(name):
@@ -560,7 +577,7 @@ def main():
     report = bool(args.report)
 
     projects = read(PROJECTS)
-    nocode = [p for p in projects if not (p.get("code") or "").strip()]
+    nocode = no_code_rows(projects)
     # One entry per name: Horizon 27 sits on two trackers.
     by_name = {}
     for p in nocode:
