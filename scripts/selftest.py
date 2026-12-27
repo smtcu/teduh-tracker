@@ -1340,6 +1340,8 @@ if BD:
        "a long figure in a Market or Prices box wraps instead of running under the next box")
     ck(_mp.count("pinKey()") == 3 and "#sec-map .pk i{" in T,
        "the Map says what its pin colours mean with the panel hidden (tag and card)")
+    ck(".sgrow[hidden]{display:none}" in T,
+       "Suggest a project hides the fill-a-row menu when the tracker has no row without a code")
 
 print()
 if FAILS:

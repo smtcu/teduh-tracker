@@ -889,6 +889,7 @@ button,.btn{font:inherit;color:inherit;cursor:pointer}
 .sgrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .sgin{font:inherit;color:inherit;background:var(--sunk);border:1.5px solid var(--border);border-radius:10px;padding:9px 12px;font-size:13.5px;min-height:40px;flex:1 1 160px;min-width:0}
 .sgin:focus{outline:none;border-color:var(--blue)}
+.sgrow[hidden]{display:none}
 .sgrow .ghost{flex:0 0 auto}
 .sgopt{display:flex;gap:10px;align-items:baseline;padding:9px 12px;border:1.5px solid var(--border);border-radius:10px;margin-bottom:6px;cursor:pointer;font-size:13.5px;font-weight:600}
 .sgopt input{accent-color:var(--blue);flex:none;position:relative;top:1px}
