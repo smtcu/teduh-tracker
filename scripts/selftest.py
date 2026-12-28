@@ -39,7 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "teduh_ahead", "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "watch_firecrawl", "firecrawl_test", "find_new_launches",
+             "watch_firecrawl", "firecrawl_test", "find_new_launches", "firecrawl_articles_test",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
              "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
     try:
