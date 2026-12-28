@@ -83,6 +83,7 @@ data/prelaunch_brochures.json    its memory: pages read when, PDFs opened (once)
 scripts/prelaunch_images.py      one building picture per pre-launch card -- see Pre-launch pictures
 scripts/firecrawl_test.py        Firecrawl test, report only, writes nothing -- see Firecrawl test
 scripts/find_new_launches.py     test, report only: launches by developer, news and own sites -- see New launches by developer
+scripts/firecrawl_articles_test.py  test, report only: launches named inside news articles, via Firecrawl
 scripts/watch_firecrawl.py       sites GitHub cannot read, via Firecrawl every 2 days -- see Pre-launch via Firecrawl
 data/prelaunch_firecrawl.json    its memory: last run, credits a month, pages and links already seen
 data/prelaunch_images.csv        every page it looked at, picture kept or why not
@@ -845,6 +846,28 @@ no watch step runs it. Results that day:
   Hi-Tech Park); the other three it lists are older neighbours of the same
   name. Both pages were there when the watch first read the site, so a live
   check would have stayed silent on them.
+
+**Opening the articles: Crawl4AI and Firecrawl compared** (28 Dec 2026, her
+"cant just use it for articles?"). Nine developers, 32 of the 47 missed
+projects; matches checked by eye. Headlines alone named 5. Crawl4AI (from a
+Claude session, articles picked by hand) named 20. **Firecrawl named 21**,
+without a key, from GitHub (`scripts/firecrawl_articles_test.py`, report only,
+`.github/workflows/firecrawl-articles-test.yml`), in two goes: 14 with web
+results only, 7 more for the five developers it had nothing for once news
+results (`"sources": ["news", "web"]`) were asked for too. Neither found
+SkyWorld's three or Radium's two.
+- **Free tier speed limit**: refused (429) after 56 requests in one run. Do a
+  few developers a day, never all 32 at once.
+- **Credits**: a search is 2 a source (news + web = 4), an article 1, and
+  Firecrawl's own list of the projects in an article 5. The two runs cost 177.
+- **Its own list is good enough to use**: it had 13 of the first run's 14, the
+  14th (Corus Hotel) without its name. A list entry with no name, or an
+  existing township (Kulai, Kuantan), is noise. `names_for()` in
+  find_new_launches.py takes a bracketed "(Phase 2)" as a project's name and so
+  matched Seroja Gardens Phase 2 to Aura 1: fix before any live use.
+- A place in the text proves nothing by itself: Alam Damai was Maxim D'Parc,
+  Batu Kawan was Seiras, Putrajaya and Mont Kiara were sidebar links.
+- Nothing is live. Every find would be hers to confirm.
 
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 
