@@ -613,6 +613,18 @@ if NL and WPm:
        and not _j("binastra", "Binastra bags RM300 mil contract for condominium")[0]
        and not _j("lagenda", "Lagenda Properties on track for RM1.9bil sales")[0],
        "new launches: her own project, a contract and sales results are not")
+    _own = lambda h, p: NL.own_page("https://" + h + p, {h})
+    ck(_own("binastra.com", "/collection/binastra-embassy/") and _own("ecoworld.my", "/ecobusinesspark7/")
+       and _own("sksgroup.com.my", "/project/senai-29/?portfolioCats=60")
+       and _own("tslawland.com", "/en/our-projects/skyline-kl") is True,
+       "new launches: a project's page counts without a project word in its address")
+    ck(not any(_own("hck.my", p) for p in ("/careers/", "/8-ways-to-protect-your-home-during-rainy-season/",
+               "/investor-relations/share-price-tools", "/our-projects/completed-projects/", "/2026/11/12/a-story/")),
+       "new launches: company pages, lists and articles do not")
+    _d = __import__("datetime").date
+    ck(len(NL.merge([{"title": "LBS Launches RM400 Million KLOOP Commercial Development In Melaka", "date": _d(2026, 12, 7), "via": "a"},
+                     {"title": "LBS Bina previews KLOOP Lifestyle Hub in Melaka", "date": _d(2026, 12, 7), "via": "b"}],
+                    ["LBS"])) == 1, "new launches: two outlets on one story are one line")
     _src = open(os.path.join(ROOT, "scripts", "find_new_launches.py"), encoding="utf-8").read()
     ck(_src.count('"w"') == 1 and "open(args.report" in _src, "new launches: the script writes its report and nothing else")
 

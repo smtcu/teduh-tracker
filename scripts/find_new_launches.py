@@ -16,19 +16,21 @@ news   One Google News search a developer tracker (NEWS_NAMES). A story is
        flagged when its HEADLINE names the developer, reads like a launch or a
        land deal, and names no project on her trackers. Google News gives the
        headline only, so a project named only inside a story is not seen.
-sites  Every developer site the daily watch reads: project pages that are not
-       on her trackers, with the day the daily watch first saw each link. The
-       rules are watch_firecrawl.py's, which already make notices for the
-       sites read through Firecrawl; for those the pages come from that step's
-       memory, at no credit.
+sites  Every developer site the daily watch reads: pages that could be a
+       project's (own_page) and are not on her trackers, with the day the
+       daily watch first saw each link. The sites read through Firecrawl
+       already make notices (watch_firecrawl.py); their pages come from that
+       step's memory, at no credit.
 """
 import argparse, collections, json, os, re, sys, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import watch_firecrawl as F
 import watch_prelaunch as W
 
+SINCE = "2026-11-24"    # the last sites were put right that day (see prelaunch_seen.json)
 DAYS = 60               # how far back the news test looks: about when the watch began (30 Oct 2026)
 
 # tracker -> (names to search for, names a headline uses, ambiguous). The last
@@ -76,6 +78,9 @@ OTHER = re.compile(
     r"(?i)\b(?:net profit|profits?|earnings|revenue|shares?|stocks?|target price|tp|analysts?|dividends?|"
     r"bonus issue|private placement|sukuk|warrants?|rating|bursa|contracts?|sub-?contract|awards?|awarded|accolades?|"
     r"wins|bags|appoint(?:s|ed)?|resigns?|ceo|chairman|director|festive|raya|christmas|cny|marathon|run|charity|"
+    r"stakes?|takeover|buyout|shareholders?|vote|adjudication|payment risk|concert|tickets?|sculptures?|museum|"
+    r"airways|flights?|hospital|hotel acquisition|softer quarter|scale back|unbilled|record sales|sales (?:reach|hit|record)|"
+    r"extends? deadline|delivers|lend|bank|homeowners|tops off|"
     r"donat\w+|scholarships?|csr|solar|data cent(?:re|er)s?|tax|court|suit|lawsuit|financing|loan|"
     r"sales target|\d[\d.,]*\s?(?:bil|mil|bn|b|m|million|billion) (?:in )?sales|(?:property|record|new|higher|annual) sales|"
     r"topp(?:ed|ing)[- ]out|hand(?:s|ed)? over|handover|vacant possession)\b")
@@ -86,10 +91,56 @@ LAUNCH = re.compile(
     r"industrial park|business park|shoplots?|shop offices?|hub|jv|joint venture|tie-up|partners?)\b"
     r"|\brm\s?\d[\d.,]*\s?(?:bil|mil|m|b|bn|million|billion)\b")
 OVERSEAS = re.compile(r"(?i)\b(?:vietnam|hanoi|ho chi minh|australia\w*|melbourne|sydney|perth|brisbane|london|uk|"
-                      r"battersea|singapore|japan|tokyo|bangkok|indonesia|jakarta)\b")
+                      r"battersea|singapore|japan|tokyo|bangkok|indonesia|jakarta|india|bengaluru|hong kong)\b")
 AT_HOME = re.compile(r"(?i)\b(?:malaysia|klang valley|kuala lumpur|kl|selangor|johor|iskandar|penang|perak|kedah|"
                      r"melaka|negeri sembilan|pahang|putrajaya|cyberjaya)\b")
 STOP = {"the", "a", "an", "to", "of", "in", "on", "at", "for", "and", "with", "its", "by", "as", "from", "new"}
+
+
+# A page on a developer's own site that could be a project. watch_firecrawl.py's
+# project_link() wants a project word in the address; 15 of the sites here
+# have none (/ecobusinesspark7, /collection/binastra-embassy/, /SapphireGarden/,
+# /planters-enclave/the-ambers/), so any page counts that is not the company's
+# own business, an article or a list. Fitted 28 Dec 2026 to the sites' real
+# addresses (the test run's lists).
+COMPANY = re.compile(
+    r"(?i)^(?:ir|cny|plc|esg|csr|agm|egm|pdpa|abc|abac)(?:-|\d|$)|(?:^|-)(?:about|aboutus|awards?|accolades?|achievements?|"
+    r"announcements?|annual|apdl|articles?|bizopp|audit|author|benefits|blogs?|board|boardroom|book|brochures?|bursa|"
+    r"calculator|calendar|campaign|careers?|celebration|certifications?|chairman|charter|christmas|circulars?|clippings?|column|commit\w+|"
+    r"communities|community|company|conduct|construction|contact|copyright|corporate|corporation|culture|dialogue|"
+    r"directors?|disclaimer|donation|download|educator|e-spa|events?|faqs?|feedback|financials?|food|forgenerations|foundation|founder|"
+    r"frequently|gallery|general|healthcare|homeclick|"
+    r"giving|governance|greenliving|egreenliving|happenings?|homefest|imunify360|imunify|information|investors?|invest\w*|"
+    r"investment|job|join|journey|landacquisition|leaders?|leadership|leasing|licen[cs]es?|loyalty|manage|management|meet|media|meeting|mission|missionvision|"
+    r"milestones?|missionhomepossible|naf|news|newsroom|newsletters?|notices?|notification|notis|office|offices|packag\w+|plastics|portcat|promises|"
+    r"partners?|permits?|platforms?|policy|policies|portal|positions|press|"
+    r"privacy|profiles?|programme|progress|promotions?|purchase|quality|quarter\w*|reference|register|registration|"
+    r"recognitions?|reports?|reserved|resources|results?|review|rewards?|scholarships?|sign2secure|sitemap\d*|skyassets|skyproperties|services|share|site-?map|statements?|stock|stories|structure|"
+    r"staging|sustainab\w+|synergy|talent|team|terms|testimonials?|thank|values|video|videos|virtual|visit|vision|whistle\w*)(?:-|$)|"
+    r"[${%]|itemdataobject|bak$|^(?:who-we-are|malls|raya|land|land-(?:acquisition|proposal)|life-at-.*|"
+    r"our-(?:story|promises|business(?:es)?|people|team|founder|leaders|communities|company))$|^raya-|\.html$|\.xml$|\.com$")
+ARTICLE = re.compile(r"(?i)(?:^|-)(?:your|that|how|why|what|when|tips|ways|ideas|things|with|marks?|tops?|launches|launching|"
+                     r"posts|signs|becomes|acquires?|extends?|records?|wins|collaboration|finding|importance|the-rise)(?:-|$)")
+KIND_ONLY = re.compile(r"(?i)^(?:(?:our|all|new|for|high|rise|landed|mixed|current|future|ongoing|completed?|upcoming|latest|"
+                       r"overseas|portfolio|collections?|international|northern|klang|valley|malaysia|commercial|industrial|residential|retail|hospitality|hotel|lifestyle|business|park|"
+                       r"projects?|propert(?:y|ies)|developments?|launch(?:es)?|phases?|townships?|residences?|sale|rent|collection|"
+                       r"location|gallery|home|index|main|v?\d+)(?:-|$))+$")
+
+
+def own_page(link, sites):
+    """A page of the developer's site that could be a project's."""
+    u = urllib.parse.urlsplit(link)
+    if W.site_of(link) not in sites or (u.query and not u.query.startswith("portfolioCats=")):   # SKS's own links
+        return False
+    segs = [x.lower() for x in u.path.split("/") if x]
+    if not segs or segs[0] in F.LANG or F.FILE_END.search(u.path) or re.search(r"/(?:19|20)\d\d/|/wp-|/files/", u.path):
+        return False
+    if any(COMPANY.search(x) or F.NOT_PROJECT.search(x) or F.PAST.search(x) for x in segs):
+        return False
+    last = segs[-1]
+    if last in F.STATES or (len(segs) >= 2 and segs[-2] in F.FILTERS) or segs[0] in ("location", "property_category"):
+        return False
+    return not (KIND_ONLY.search(last) or ARTICLE.search(last) or last.count("-") >= 7)
 
 
 # ---------------------------------------------------------------- judging a headline
@@ -152,15 +203,19 @@ def judge(title, said, names):
     return True, ""
 
 
-def merge(stories):
-    """One entry a story: outlets that carry the same one are counted on it."""
-    out = []
+def merge(stories, said=()):
+    """One entry a story, newest first: another outlet's headline, or a
+    follow-up within a fortnight, that shares two telling words (KLOOP and
+    Melaka) with it is counted on it."""
+    out, common = [], STOP | {w for s in said for w in plain(s).split()}
     for s in sorted(stories, key=lambda s: s["date"] or date.min, reverse=True):
-        w = set(plain(s["title"]).split()) - STOP
+        w = {x for x in plain(s["title"]).split()
+             if x not in common and not LAUNCH.fullmatch(x) and not re.fullmatch(r"\d|mil|bil|million|first|malaysia", x)}
         for o in out:
-            near = not (s["date"] and o["date"]) or abs((s["date"] - o["date"]).days) <= 10
-            if near and len(w & o["words"]) >= 0.5 * min(len(w), len(o["words"])):
+            near = not (s["date"] and o["date"]) or abs((s["date"] - o["date"]).days) <= 14
+            if near and len(w & o["words"]) >= 2:
                 o["outlets"].add(s["via"])
+                o["words"] |= w
                 break
         else:
             out.append(dict(s, words=w, outlets={s["via"]}))
@@ -199,15 +254,21 @@ def score_lines(added, hit, what):
     return L
 
 
-def part_news(rows, labels, added, fetch):
-    today, flagged, dropped, blocks, asked = date.today(), [], collections.Counter(), [], 0
+def part_news(rows, labels, old, added, fetch):
+    today, flagged, dropped, blocks, asked, past = date.today(), [], collections.Counter(), [], 0, []
     for t in sorted(labels, key=lambda t: labels[t].lower()):
         if t not in NEWS_NAMES:
             continue
         ask, said, vague = NEWS_NAMES[t]
         q = "(" + " OR ".join(f'"{a}"' for a in ask) + ") " + CONTEXT + (" Malaysia" if vague else "")
-        xml = fetch.get(W.gnews(q, recent=False).replace("&hl=", urllib.parse.quote_plus(f" when:{DAYS}d") + "&hl="),
-                        "Google News " + labels[t])
+        url = W.gnews(q, recent=False)
+        xml = fetch.get(url.replace("&hl=", urllib.parse.quote_plus(f" when:{DAYS}d") + "&hl="), "Google News " + labels[t])
+        if any(p["tracker"] == t for p in added):
+            # Scored over a year, on the list from before: most of the projects
+            # were in the news long before the window the list below covers.
+            year = fetch.get(url.replace("&hl=", urllib.parse.quote_plus(" when:1y") + "&hl="), "a year of " + labels[t])
+            was = names_for(old, t)
+            past += [(t, headline(i)) for i in W.rss_items(year or "") if judge(headline(i), said, was)[0]]
         if xml is None:
             blocks.append((t, None, [], 0))
             continue
@@ -222,7 +283,7 @@ def part_news(rows, labels, added, fetch):
             if not ok:
                 dropped["names a project you track" if why.startswith("names ") else
                         "about something else" if why.startswith("about ") else why] += 1
-        keep = merge(keep)
+        keep = merge(keep, said)
         flagged += [(t, s) for s in keep]
         blocks.append((t, keep, drop, len(items)))
     week = sum(1 for _, s in flagged if s["date"] and s["date"] >= today - timedelta(days=7))
@@ -232,7 +293,7 @@ def part_news(rows, labels, added, fetch):
          f"last {DAYS} days, {sum(b[3] for b in blocks)} stories read.", "",
          f"**{len(flagged)} would be flagged: {week} in the last 7 days, {month} in the last 30.**", "",
          "Left out: " + "; ".join(f"{n} {w}" for w, n in dropped.most_common()) + ".", ""]
-    L += score_lines(added, score(added, [(t, s["title"]) for t, s in flagged]), "A flagged headline")
+    L += score_lines(added, score(added, past), "Over a year of news, a flagged headline")
     L += ["## Would be flagged", ""]
     for t, keep, _, n in blocks:
         if keep is None:
@@ -255,73 +316,70 @@ def part_news(rows, labels, added, fetch):
     return L, f"{len(flagged)} stories would be flagged, {week} in the last 7 days"
 
 
-def part_sites(rows, labels, added, fetch):
+def part_sites(rows, labels, old, added, fetch):
     today, names = date.today(), F.tracked_names(rows)
     first = {}
     for path in (W.SEEN, F.MEMORY):
         if os.path.exists(path):
             with open(path, encoding="utf-8") as fh:
                 for u, d in json.load(fh).get("links", {}).items():
-                    k = F.key_of(u if "//" in u else "https://" + u)
-                    first[k] = min(d, first.get(k, d))
-    blocks = []
+                    full = u if "//" in u else "https://" + u
+                    k = F.key_of(full)
+                    first[k] = min((d, full), first.get(k, (d, full)))
+    todo = collections.OrderedDict()        # one site is read by one worker, one request at a time
     for s in W.read(W.SOURCES):
         t, probe = (s.get("tracker") or "").strip(), (s.get("probe") or "").lower()
         if s["kind"] not in ("developer", "sitemap") or t not in labels:
             continue            # no tracker of its own (Sunway, OSK, Titijaya, Shang Height): nowhere to show a notice
-        via_fc = F.MARK in probe
-        if not via_fc and any(w in probe for w in W.SKIP_WORDS):
-            continue
-        url, links, front_keys, flat = s["url"], {}, set(), False
-        if via_fc:
-            if any(b["site"] == W.site_of(url) for b in blocks):
-                continue
-            sites = {W.site_of(url)}
-            for k in first:
-                if k.split("/", 1)[0] in sites:
-                    links["https://" + k] = ""
-        else:
-            page = fetch.get(url, f"{s['kind']} {s['developer']}")
+        if F.MARK in probe or not any(w in probe for w in W.SKIP_WORDS):
+            todo.setdefault((t, W.site_of(s["url"])), []).append(s)
+
+    def read_site(item):
+        (t, site), rows_ = item
+        b = {"t": t, "dev": rows_[0]["developer"], "site": site, "fc": F.MARK in rows_[0]["probe"].lower(),
+             "links": {}, "failed": False}
+        sites = {site}
+        if b["fc"]:
+            b["links"] = {u: "" for k, (_, u) in first.items() if k.split("/", 1)[0] == site}
+        for s in [] if b["fc"] else rows_:
+            url, one = s["url"], W.Fetcher(fetch.budget)
+            page = one.get(url, f"{s['kind']} {s['developer']}")
             if page is None:
-                blocks.append({"t": t, "dev": s["developer"], "site": W.site_of(url), "failed": True})
-                continue
-            base = fetch.final.get(url, url)
-            sites = {W.site_of(url), W.site_of(base)}
-            if s["kind"] == "sitemap":
-                links = {u.strip(): "" for u in re.findall(r"(?is)<loc>\s*(.*?)\s*</loc>", page)}
+                b["failed"] = b["failed"] or s["kind"] == "developer"
             else:
-                front = W.links_of(page, base)
-                front_keys, on_list = {F.key_of(u) for u, _ in front}, []
-                for lp in W.listing_pages(front, sites):
-                    sub = fetch.get(lp, f"listing {s['developer']} {urllib.parse.urlsplit(lp).path}")
-                    if sub is not None:
-                        on_list += W.links_of(sub, fetch.final.get(lp, lp))
-                for u, a in front + on_list:
-                    links[u] = links.get(u) or a
-                flat = bool(on_list) and not any(F.project_link(u, sites) for u in links)
-        new, mine, seen = [], 0, set()
-        for u, a in links.items():
+                base = one.final.get(url, url)
+                sites |= {W.site_of(base)}
+                found = [(u.strip(), "") for u in re.findall(r"(?is)<loc>\s*(.*?)\s*</loc>", page)] \
+                    if s["kind"] == "sitemap" else W.links_of(page, base)
+                for lp in W.listing_pages(found, sites) if s["kind"] == "developer" else []:
+                    sub = one.get(lp, f"listing {s['developer']} {urllib.parse.urlsplit(lp).path}")
+                    found += W.links_of(sub, one.final.get(lp, lp)) if sub is not None else []
+                for u, a in found:
+                    b["links"][u] = b["links"].get(u) or a
+            fetch.errors += one.errors
+            fetch.skipped += one.skipped
+        b["sites"], b["new"], b["mine"], seen = sites, [], 0, set()
+        for u, a in b["links"].items():
             k = F.key_of(u)
-            if k in seen or not (F.project_link(u, sites) or
-                                 (flat and k not in front_keys and F.project_link(u, sites, flat=True))):
+            if k in seen or not own_page(u, sites):
                 continue
             seen.add(k)
             if F.tracked_as(a, u, names, t):
-                mine += 1
+                b["mine"] += 1
             else:
-                new.append({"url": u, "name": F.name_of(a, u), "first": first.get(k, "")})
-        # A day on which the watch met more than REDESIGN pages of one site is
-        # a first read or a new design, which would be silent.
-        days = collections.Counter(x["first"] for x in new)
-        for x in new:
-            x["notice"] = bool(x["first"]) and x["first"] > "2026-11-24" and days[x["first"]] <= F.REDESIGN \
-                and not via_fc
-        # The site's other addresses, to fit the rule to a site whose project
-        # pages it does not recognise (Binastra's /collection/...).
-        others = sorted({urllib.parse.urlsplit(u).path for u in links
-                         if W.site_of(u) in sites and F.key_of(u) not in seen})
-        blocks.append({"t": t, "dev": s["developer"], "site": W.site_of(url), "fc": via_fc,
-                       "new": new, "mine": mine, "others": others})
+                b["new"].append({"url": u, "name": F.name_of(a, u), "first": first.get(k, ("",))[0]})
+        # The first day the watch read this site, and any day it met more than
+        # REDESIGN pages of it (a new design), would have been silent.
+        days = collections.Counter(x["first"] for x in b["new"])
+        start = min((d for k, (d, _) in first.items() if k.split("/", 1)[0] == site), default="")
+        for x in b["new"]:
+            x["notice"] = bool(start) and x["first"] > max(start, SINCE) and days[x["first"]] <= F.REDESIGN and not b["fc"]
+        return b
+
+    with ThreadPoolExecutor(6) as pool:
+        blocks = list(pool.map(read_site, todo.items()))
+    for b in blocks:
+        b["failed"] = b["failed"] and not b["links"]
     ok = [b for b in blocks if not b.get("failed")]
     new = [(b["t"], x) for b in ok for x in b["new"]]
     late = [(t, x) for t, x in new if x["notice"]]
@@ -332,7 +390,10 @@ def part_sites(rows, labels, added, fetch):
          "the watch first read the site: once live, those stay silent, so this is the time to look through them.", ""]
     L += [f"- {x['first']} -- {labels[t]}: [{cell(x['name'], 70)}]({x['url']})" for t, x in
           sorted(late, key=lambda z: z[1]["first"], reverse=True)] + [""]
-    L += score_lines(added, score(added, [(t, x["name"] + " " + W.slug_words(x["url"])) for t, x in new]),
+    was = F.tracked_names(old)
+    then = [(b["t"], F.name_of(a, u) + " " + W.slug_words(u)) for b in ok for u, a in b["links"].items()
+            if own_page(u, b["sites"]) and not F.tracked_as(a, u, was, b["t"])]
+    L += score_lines(added, score(added, then),
                      "A project page not on your trackers")
     L += ["## Not on your trackers, by developer", ""]
     for b in ok:
@@ -343,9 +404,10 @@ def part_sites(rows, labels, added, fetch):
                   for x in sorted(b["new"], key=lambda x: x["first"], reverse=True)[:80]] + ["", "</details>", ""]
         elif b["mine"]:
             L += [f"{b['dev']}: {b['mine']} project pages, all on your trackers.", ""]
-        if not b["new"] and not b["mine"] or len(b["others"]) > 3 * (len(b["new"]) + b["mine"]):
-            L += [f"<details><summary>{b['dev']}: {len(b['others'])} other addresses the rule does not take for "
-                  "projects</summary>", ""] + [f"- {cell(u, 90)}" for u in b["others"][:60]] + ["", "</details>", ""]
+    none = [b["dev"] for b in ok if not b["new"] and not b["mine"]]
+    if none:
+        L += ["No project page to be found on (the site builds its list in the browser, or keeps it a level deeper): "
+              + ", ".join(none) + ".", ""]
     bad = [b["dev"] for b in blocks if b.get("failed")]
     if bad:
         L += ["Not read today: " + ", ".join(bad) + ".", ""]
@@ -356,15 +418,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--part", choices=["news", "sites"], required=True)
     ap.add_argument("--report", metavar="FILE", required=True)
-    ap.add_argument("--before", metavar="CSV", help="an older projects.csv to test against")
+    ap.add_argument("--before", metavar="CSV", help="an older projects.csv: would the projects added since have been found?")
     ap.add_argument("--budget", type=int, default=480)
     args = ap.parse_args(argv)
     now = W.read(W.PROJECTS)
-    rows = W.read(args.before) if args.before else now
-    added = added_since(now, rows) if args.before else []
+    old = W.read(args.before) if args.before else now
+    added = added_since(now, old)
     labels = {p["tracker"]: p["tracker_label"] for p in now if p["tracker"] not in W.AREA_WORDS}
     fetch = W.Fetcher(args.budget)
-    L, line = (part_news if args.part == "news" else part_sites)(rows, labels, added, fetch)
+    L, line = (part_news if args.part == "news" else part_sites)(now, labels, old, added, fetch)
     if fetch.errors or fetch.skipped:
         L += ["## Problems", ""] + [f"- {cell(e)}" for e in fetch.errors] + \
              [f"- skipped (time budget): {cell(s)}" for s in fetch.skipped] + [""]
