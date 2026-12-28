@@ -91,7 +91,12 @@ GENERIC = {"taman", "residensi", "residence", "residences", "the", "at", "apartm
            # place and building words in HCK's placeholder names (29 Nov 2026):
            # "Cheras Gardens", "U9 Heights", "Perdana Peak Suites" would each
            # pull a page of unrelated Cheras/Heights/Perdana projects
-           "heights", "suites", "gardens", "garden", "cheras", "perdana", "sentral"}
+           "heights", "suites", "gardens", "garden", "cheras", "perdana", "sentral",
+           # "Kulai (new township)" and "Myra Tenuman Halaman 3" (28 Dec 2026):
+           # "kulai" pulls every Bandar Putra Kulai phase, "halaman" (yard) 20
+           # unrelated projects, and "myra" would tie any new Myra SPV to that row
+           # (its own code, 30962-3, comes from the phase walk: teduh_watch_extra.csv)
+           "kulai", "township", "halaman", "myra"}
 
 
 def words_of(name):

@@ -1284,7 +1284,8 @@ beat the general rule — that is what separates `A-6-3` (A2) from `A-7-3` (A).
   24 -> 99. TEDUH drops some completed projects' units from its list, so these
   rows now read 100% sold. The other totals that differ (HillView, 20Trees, The
   Shang Residence, Sapphire Springs, Tamansari, Sentrio, Lavender, Taman Kinding
-  Flora, Accent PJ, Haus on 15) were left as they were.
+  Flora, Haus on 15) were left as they were. Accent Petaling Jaya followed on
+  28 Dec 2026 (231 -> 258, TEDUH's count and the news both).
 - **The June 19 / June 26 gaps stay as they are.** "Skip june gap."
 - **Calia** is 281 on 31.07 and 284 on 07.08. An earlier 119 was a typo producing
   a false −156.
