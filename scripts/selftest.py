@@ -576,6 +576,26 @@ if WPm:
     ck(WPm.has(_slug, "damansara heights"),
        "pre-launch: a text-less tile still matches its no-code row by its address")
 
+# Rows named by their place, and industrial or commercial ones (28 Dec 2026).
+if WPm:
+    from datetime import date as _d2, timedelta as _td
+    _two = [{"tracker": "maxim", "tracker_label": "Maxim", "project": "Taman Desa (Maxim site)"},
+            {"tracker": "tslaw", "tracker_label": "TS Law", "project": "Taman Desa (TS Law site)"},
+            {"tracker": "sks", "tracker_label": "SKS", "project": "Mall @ Tampoi (SKS and MB World site)"},
+            {"tracker": "mbworld", "tracker_label": "MB World", "project": "Mall @ Tampoi (SKS and MB World site)"}]
+    ck([p["tracker"] for _, p in WPm.name_rows(_two)] == ["maxim", "tslaw", "sks"],
+       "pre-launch: two developers' sites in one place stay two rows, one project on two trackers is one")
+    ck(all(WPm.broad(p) for p in _two) and not WPm.site_named("KL Exchange (KLX)")
+       and not WPm.site_named("BBR North @ Kuala Selangor (industrial)"),
+       "pre-launch: a row named by its place counts only next to its developer")
+    _nocode = WPm.no_code_rows(WPm.read(WPm.PROJECTS))
+    _turns = [sum(WPm.news_today(p, _d2(2026, 12, 28) + _td(i)) for i in range(7)) for p in _nocode]
+    ck(set(_turns) <= {1, 7}, "pre-launch: every no-code row's news is searched daily or once in seven days")
+    WDn = mods.get("watch_developers")
+    ck(WDn.name_tokens("Taman Desa (Maxim site)") == [] and WDn.name_tokens("KLOOP @ Klebang (commercial)") == []
+       and WDn.name_tokens("M Tiara II") == ["tiara"],
+       "name watch: a place, an industrial or a commercial row is not searched on TEDUH")
+
 # The pre-launch watch must never write projects.csv: adding a project is
 # always her Accept. A cheap guard against a future edit that forgets.
 wp = os.path.join(ROOT, "scripts", "watch_prelaunch.py")

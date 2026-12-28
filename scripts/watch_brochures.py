@@ -232,7 +232,7 @@ def row_for(text, nocode, own_tracker):
     for key, p in nocode.items():
         if not W.has(text, key):
             continue
-        if W.too_broad(key) and own_tracker != p["tracker"] and \
+        if W.broad(p) and own_tracker != p["tracker"] and \
                 not any(W.has(text, w.lower()) for w in W.developer_words(p)):
             continue
         return p
@@ -275,7 +275,9 @@ def main(argv=None):
     known = known_codes(projects)
     nocode = {}
     for p in projects:
-        if not (p.get("code") or "").strip():
+        # A row named by its place ("Batu Kawan (Paramount site)") would claim
+        # every page and permit of its developer there, so it is left out.
+        if not (p.get("code") or "").strip() and not W.site_named(p["project"]):
             nocode.setdefault(W.simple(p["project"]).lower(), p)
     rows_by_key = {(p["tracker"].strip(), p["project"].strip().upper()): p for p in projects
                    if not (p.get("code") or "").strip()}

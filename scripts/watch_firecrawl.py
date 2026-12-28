@@ -273,6 +273,8 @@ def tracked_names(rows):
             out.setdefault(k, (n, set()))[1].add(tracker)
     for p in rows:
         n, tracker = p["project"], p.get("tracker", "")
+        if W.site_named(n):
+            continue        # "Taman Desa (Maxim site)" is a place, not a name a page can carry
         for v in [n.replace("@", " "), W.simple(n)] + [x for a in re.findall(r"\((.*?)\)", n)
                                                       for x in (a.replace("@", " "), W.simple(a))]:
             k = name_key(v)
@@ -384,9 +386,7 @@ def main(argv=None):
 
     projects = W.read(W.PROJECTS)
     nocode = W.no_code_rows(projects)
-    by_name = {}
-    for p in nocode:
-        by_name.setdefault(W.simple(p["project"]).lower(), p)
+    by_name = W.name_rows(nocode)
     finds = W.read(W.FINDS)
     known_urls = {W.clean_url(f["url"]) for f in finds if f.get("url")} | \
                  {W.clean_url(p["url"]) for p in W.read(W.PAGES) if p.get("url")}
@@ -478,10 +478,10 @@ def main(argv=None):
                     continue
                 # 1. A link that names a no-code row: a find on that row (the daily watch's rule).
                 hit = None
-                for nk, p in by_name.items():
+                for nk, p in by_name:
                     if not W.has(text, nk):
                         continue
-                    if W.too_broad(nk) and tracker != p["tracker"] and \
+                    if W.broad(p) and tracker != p["tracker"] and \
                             not any(W.has(text, w.lower()) for w in W.developer_words(p)):
                         continue
                     hit = p

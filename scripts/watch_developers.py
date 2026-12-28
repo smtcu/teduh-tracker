@@ -50,6 +50,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fill_apdl import PAUSE, fetch, permit_start
 from teduh_ahead import ahead, project_url
+from watch_prelaunch import not_homes, site_named
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WATCH = os.path.join(ROOT, "data", "teduh_watch.csv")
@@ -92,11 +93,11 @@ GENERIC = {"taman", "residensi", "residence", "residences", "the", "at", "apartm
            # "Cheras Gardens", "U9 Heights", "Perdana Peak Suites" would each
            # pull a page of unrelated Cheras/Heights/Perdana projects
            "heights", "suites", "gardens", "garden", "cheras", "perdana", "sentral",
-           # "Kulai (new township)" and "Myra Tenuman Halaman 3" (28 Dec 2026):
-           # "kulai" pulls every Bandar Putra Kulai phase, "halaman" (yard) 20
-           # unrelated projects, and "myra" would tie any new Myra SPV to that row
-           # (its own code, 30962-3, comes from the phase walk: teduh_watch_extra.csv)
-           "kulai", "township", "halaman", "myra"}
+           # "Myra Tenuman Halaman 3" and "Taman Lagenda Senawang" (28 Dec 2026):
+           # "halaman" (yard) pulls 20 unrelated projects, and a developer's own
+           # name would tie any new SPV of theirs to that one row (Halaman 3's
+           # code comes from the phase walk: teduh_watch_extra.csv)
+           "halaman", "myra", "lagenda", "binastra"}
 
 
 def words_of(name):
@@ -119,7 +120,13 @@ def name_tokens(project):
     One word used to be enough, but "Hanya Wahyu @ Taman Wahyu" searched only
     for "hanya", which TEDUH's q= does not match against HAN-YA. Searching
     "wahyu" as well would have found it.
+
+    None for a row named by its place ("Taman Desa (Maxim site)") -- every
+    Taman Desa project would match -- nor for an industrial or commercial one,
+    which TEDUH never lists.
     """
+    if site_named(project) or not_homes(project):
+        return []
     words = {w for w in words_of(project)
              if len(w) >= 4 and w not in GENERIC and not w.isdigit()}
     return sorted(words, key=lambda w: (-len(w), w))
@@ -655,6 +662,10 @@ def main():
             if hid in done:
                 continue
             done.add(hid)
+            # TEDUH's q= matches inside words: "tiara" (M Tiara II) finds every
+            # Mutiara, "araya" (M Araya) every Bandaraya. A match starts a word.
+            if not any(w.startswith(t) for w in words_of(h.get("nama")) for t in tokens):
+                continue
             # Already raised as this tracker's new SPV (by family name or
             # email)? Then it most likely IS this code-less row: say so, so
             # accepting it fills the row instead of appending a duplicate.

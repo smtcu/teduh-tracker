@@ -52,7 +52,7 @@ import urllib.error, urllib.parse, urllib.request
 from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from watch_prelaunch import read, clean_url, simple, has, UA, PAUSE, TIMEOUT  # noqa: E402
+from watch_prelaunch import read, clean_url, simple, has, site_named, UA, PAUSE, TIMEOUT  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(ROOT, "projects.csv")
@@ -298,7 +298,9 @@ def judge(net, html, page_url):
 def candidates():
     """(row key, find) for each find a picture may come from, best first."""
     projects = read(PROJECTS)
-    nocode = {(p["tracker"].strip(), p["project"].strip()) for p in projects if not (p.get("code") or "").strip()}
+    # A row named by its place has no building yet: its news shows a site plan or another project.
+    nocode = {(p["tracker"].strip(), p["project"].strip()) for p in projects
+              if not (p.get("code") or "").strip() and not site_named(p["project"])}
     dev_hosts = {host_of(s["url"]) for s in read(SOURCES) if s.get("kind") == "developer"}
     out = []
     for pg in read(PAGES):

@@ -589,6 +589,27 @@ watches skip them (`no_code_rows()` in watch_prelaunch.py).
   its button. Blue = information, nothing added. **Nothing in the pre-launch
   watch ever writes projects.csv** -- an accept (phase 4) is always hers.
 
+**How a no-code row is named matters** (28 Dec 2026, when she had the 44
+untracked projects of a launch-news search added: seven, then the other 37
+lines as 40 projects, Capital City Mall on both SKS and MB World). The rules
+read the bracket at the end of the name, in `site_named()` / `not_homes()`:
+- **"Taman Desa (Maxim site)"** -- no marketing name yet: the place, then a
+  bracket ending in site, project, land or township. The place counts only next to
+  the developer's name, two developers' sites in one place stay two rows, and
+  the row gets no picture (no building yet), no brochure check and no TEDUH
+  name search. When the project gets its name, rename the row (its lines in the
+  prelaunch files too) or fill it through Suggest a project.
+- **"BBR North @ Kuala Selangor (industrial)"**, **"(commercial)"** -- TEDUH
+  lists homes only, so there is no TEDUH search, and the row stays on Pre-launch
+  until she takes it off (`data/prelaunch_off.csv`).
+- Both kinds have their news searched once in seven days (`news_today()`); it
+  looks back 30 days, and the step had used 466 of its 540 seconds before them.
+- The name watch keeps a TEDUH hit only when her word **starts** a word of the
+  registered name: q= matches inside words, so "tiara" brought every Mutiara.
+- The type (residential, mixed, commercial, industrial, or not stated) is in
+  each row's `note_prefix` and in its find. "due 3Q2026" = the date passed with
+  no launch report found.
+
 Her own method, which the watch copies: search the project or area keywords,
 collect agent sites and Lowyat threads (Property Talk and Property Q&A), then
 **verify** each one -- the same name can be another project (Shang Villa,

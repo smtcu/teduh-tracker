@@ -43,7 +43,7 @@ the laptop runs (prelaunch_sources.csv rows marked "blocked", "browser only",
 "laptop" or "untested" are skipped here). Rows marked "firecrawl" are read by
 scripts/watch_firecrawl.py every two days instead (21 Dec 2026).
 """
-import argparse, csv, html as htmlmod, json, os, re, sys, time
+import argparse, csv, html as htmlmod, json, os, re, sys, time, zlib
 import urllib.error, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -184,6 +184,7 @@ def developer_words(row):
 
 
 def has(text, phrase):
+    text, phrase = text.replace("\u2019", "'"), phrase.replace("\u2019", "'")     # Bandar Dato' Onn
     return re.search(r"(?<![\w])" + re.escape(phrase.lower()) + r"(?![\w])", text) is not None
 
 
@@ -193,6 +194,54 @@ def too_broad(key):
     only next to its developer -- the HAN-YA lesson in reverse."""
     core = re.sub(r"^the\s+", "", key)
     return key in AREA_LOWER or " " not in core or len(core) < 8
+
+
+# How a row with no marketing name yet is written (28 Dec 2026): where it is,
+# then whose land it is, in a bracket that ends in one of these words --
+# "Taman Desa (Maxim site)", "Kulai (new township)". And a project TEDUH will
+# never list ends in its kind: "BBR North @ Kuala Selangor (industrial)".
+SITE_NAME = re.compile(r"\((?:[^()]*\b)?(?:sites?|projects?|land|township)\)\s*$", re.I)
+NOT_HOMES = re.compile(r"\((?:[^()]*\b)?(?:industrial|commercial)\)\s*$", re.I)
+
+
+def site_named(name):
+    """True for a row named by its place. The place alone says nothing: it
+    counts only next to the developer, and it never gets a picture."""
+    return SITE_NAME.search(name or "") is not None
+
+
+def not_homes(name):
+    return NOT_HOMES.search(name or "") is not None
+
+
+def broad(row):
+    """Whether this row's name counts only next to its developer."""
+    return site_named(row["project"]) or too_broad(simple(row["project"]).lower())
+
+
+def name_rows(nocode):
+    """[(search name, row)], one entry a project: The Iconic on two trackers is
+    asked once. Two developers' sites in one place stay apart -- "Taman Desa
+    (Maxim site)" and "Taman Desa (TS Law site)" share a search name."""
+    out, seen = [], set()
+    for p in nocode:
+        key = simple(p["project"]).lower()
+        one = p["project"].replace("\n", " ").strip().upper() if site_named(p["project"]) else key
+        if one not in seen:
+            seen.add(one)
+            out.append((key, p))
+    return out
+
+
+def news_today(row, today):
+    """Rows named by place, and industrial or commercial ones, take turns: a
+    seventh of them a day. The search looks back 30 days, so nothing is lost,
+    and 30 more searches a day would not fit in BUDGET (28 Dec 2026: 466 of
+    its 540 seconds were in use)."""
+    name = row["project"]
+    if not (site_named(name) or not_homes(name)):
+        return True
+    return zlib.crc32(name.encode("utf-8")) % 7 == today.toordinal() % 7
 
 
 # ---------------------------------------------------------------- fetching
@@ -578,10 +627,7 @@ def main():
 
     projects = read(PROJECTS)
     nocode = no_code_rows(projects)
-    # One entry per name: Horizon 27 sits on two trackers.
-    by_name = {}
-    for p in nocode:
-        by_name.setdefault(simple(p["project"]).lower(), p)
+    by_name = name_rows(nocode)
 
     finds = read(FINDS)
     known_urls = {clean_url(f["url"]) for f in finds if f.get("url")}
@@ -605,14 +651,17 @@ def main():
     teduh_rows = teduh_watch(fetch, seen, today, nocode_keys)
 
     # 1. Google News: one search per no-code name.
-    for key, p in by_name.items():
+    for key, p in by_name:
+        if not news_today(p, today) and not report:
+            continue
         q = f'"{simple(p["project"])}"'
         dev = developer_words(p)
-        if too_broad(key) and dev:
+        if broad(p) and dev:
             q += f' "{dev[0]}"'                     # '"The Eclipse" "Chin Hin"', not solar eclipses
         # A row's first search has no 30-day limit (not on the silent baseline,
-        # which would bury the old news it is meant to surface).
-        backfill = not baseline and key not in backfilled
+        # which would bury the old news it is meant to surface). A row named by
+        # its place has none: old stories there are about other projects.
+        backfill = not baseline and key not in backfilled and not site_named(p["project"])
         xml = fetch.get(gnews(q, recent=not backfill), "Google News " + q + (" (all dates)" if backfill else ""))
         if backfill and xml is not None:
             backfilled[key] = today.isoformat()
@@ -702,10 +751,10 @@ def main():
         if not text.strip():
             continue
         hit = None
-        for key, p in by_name.items():
+        for key, p in by_name:
             if not has(text, key):
                 continue
-            if too_broad(key) and it["own"] != p["tracker"] and \
+            if broad(p) and it["own"] != p["tracker"] and \
                     not any(has(text, w.lower()) for w in developer_words(p)):
                 continue
             hit = p
