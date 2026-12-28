@@ -1,0 +1,42 @@
+name: New launches by developer (test run)
+
+# Report only, asked for 28 Dec 2026: what the watch would flag if it searched
+# the news by developer and looked for project pages it does not know on the
+# developers' own sites (scripts/find_new_launches.py). The lists are on the
+# run's Summary page. Nothing is committed and no data file is written.
+#
+# It also scores itself: the project list from before the 47 of 28 Dec 2026
+# were added (commit 00f4f33) is what it knows, so the report says how many of
+# them it would have found. No Firecrawl credit is used.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/find_new_launches.py'
+      - '.github/workflows/new-launches-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [news, sites]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: List what would be flagged (${{ matrix.part }}, report only)
+        run: |
+          git fetch --no-tags --depth=1 origin 00f4f33cc78b2c376f3a4506d7793dd63eb42239
+          git show FETCH_HEAD:projects.csv > /tmp/before.csv
+          python scripts/find_new_launches.py --part ${{ matrix.part }} --before /tmp/before.csv --report report.md
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"

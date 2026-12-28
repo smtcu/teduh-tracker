@@ -39,7 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "teduh_ahead", "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "watch_firecrawl", "firecrawl_test",
+             "watch_firecrawl", "firecrawl_test", "find_new_launches",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
              "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
     try:
@@ -595,6 +595,26 @@ if WPm:
     ck(WDn.name_tokens("Taman Desa (Maxim site)") == [] and WDn.name_tokens("KLOOP @ Klebang (commercial)") == []
        and WDn.name_tokens("M Tiara II") == ["tiara"],
        "name watch: a place, an industrial or a commercial row is not searched on TEDUH")
+
+# New launches by developer (28 Dec 2026): report only.
+NL = mods.get("find_new_launches")
+if NL and WPm:
+    _all = WPm.read(WPm.PROJECTS)
+    _devs = {p["tracker"] for p in _all if p["tracker"] not in WPm.AREA_WORDS}
+    ck(_devs == set(NL.NEWS_NAMES), "new launches: every developer tracker has its news names "
+       + ", ".join(sorted(_devs ^ set(NL.NEWS_NAMES))))
+    _old = [p for p in _all if p["code"].strip()]
+    def _j(t, h):
+        return NL.judge(h, NL.NEWS_NAMES[t][1], NL.names_for(_old, t))
+    ck(_j("lbs", "LBS Bina previews KLOOP Lifestyle Hub in Melaka")[0]
+       and _j("mahsing", "Mah Sing deepens Ampang bet with RM1.92bil M Araya")[0]
+       and _j("mahsing", "Mah Sing launches M Aurora 2")[0], "new launches: a launch she does not track is flagged")
+    ck(_j("mahsing", "Mah Sing launches M Aurora") == (False, "names M AURORA")
+       and not _j("binastra", "Binastra bags RM300 mil contract for condominium")[0]
+       and not _j("lagenda", "Lagenda Properties on track for RM1.9bil sales")[0],
+       "new launches: her own project, a contract and sales results are not")
+    _src = open(os.path.join(ROOT, "scripts", "find_new_launches.py"), encoding="utf-8").read()
+    ck(_src.count('"w"') == 1 and "open(args.report" in _src, "new launches: the script writes its report and nothing else")
 
 # The pre-launch watch must never write projects.csv: adding a project is
 # always her Accept. A cheap guard against a future edit that forgets.
