@@ -17,6 +17,11 @@ the same nine developers, with the same search words, through Firecrawl:
 3. ask Firecrawl itself to list the projects in the two fullest articles, to
    see whether a script could make the list with nobody reading.
 
+The first run (28 Dec 2026) matched 17 of 32, 14 of them real, and was refused
+(429, the free tier's speed limit) after 56 requests. --again gives the five
+developers it found nothing for a second go: news results as well as web ones,
+PDFs opened (first 15 pages), a shorter search too, and no lists.
+
 It writes the report and nothing else. It spends at most CAP credits.
 """
 import argparse, os, re, sys
@@ -58,6 +63,8 @@ TEST = {
     "radium": (["Radium Development" + WORDS, '"Radium Development" to launch project GDV 2027'],
                {"Cheras Velodrome": r"velodrome", "OUG": r"\boug\b|overseas union"}),
 }
+AGAIN = {"ecoworld": "EcoWorld", "paramount": "Paramount Property", "simedarby": "Sime Darby Property",
+         "skyworld": "SkyWorld", "radium": "Radium Development"}
 SCHEMA = {"type": "object", "properties": {"projects": {"type": "array", "items": {"type": "object", "properties": {
     k: {"type": "string"} for k in ("name", "developer", "place", "type", "launch", "gdv")}}}}}
 PROMPT = ("List every property project, township, industrial park or development site in Malaysia that this article says "
@@ -75,9 +82,9 @@ def used(fc, j):
     return n
 
 
-def search(fc, q):
+def search(fc, q, sources=("web",)):
     """([{url, title, description}], credits, error, was the year limit kept?)"""
-    body = {"query": q, "limit": 10, "country": "MY", "sources": ["web"], "tbs": "qdr:y"}
+    body = {"query": q, "limit": 10, "country": "MY", "sources": list(sources), "tbs": "qdr:y"}
     st, j, _ = fc.post("search", body, wait=90)
     year = True
     if st == 400:
@@ -85,13 +92,16 @@ def search(fc, q):
         st, j, _ = fc.post("search", {"query": q, "limit": 10}, wait=90)
     n = used(fc, j)
     d = (j.get("data") if isinstance(j, dict) else None) or {}
-    web = (d.get("web") if isinstance(d, dict) else d) or []
+    web = [r for k in sources for r in d.get(k) or []] if isinstance(d, dict) else d or []
     return web, n, "" if st == 200 else f"{st or 'no answer'}: {F.message(j)}", year
 
 
 def read(fc, url, formats):
     """(data, credits, error)"""
-    st, j, _ = fc.post("scrape", {"url": url, "formats": formats, "location": {"country": "MY"}, "timeout": 60000}, wait=120)
+    body = {"url": url, "formats": formats, "location": {"country": "MY"}, "timeout": 60000}
+    if re.search(r"(?i)\.pdf(?:$|\?)", url):
+        body["parsers"] = [{"type": "pdf", "maxPages": 15}]
+    st, j, _ = fc.post("scrape", body, wait=120)
     n = used(fc, j)
     d = (j.get("data") if isinstance(j, dict) else None) or {}
     code = str((d.get("metadata") or {}).get("statusCode") or "")
@@ -112,24 +122,29 @@ def around(text, pattern, most=2):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", metavar="FILE", required=True)
+    ap.add_argument("--again", action="store_true", help="the five developers the first run found nothing for")
     args = ap.parse_args(argv)
+    test, skip, sources, listed = TEST, SKIP, ("web",), LISTED
+    if args.again:
+        test = {t: ([TEST[t][0][0], f"{n} to launch GDV acres"], TEST[t][1]) for t, n in AGAIN.items()}
+        skip, sources, listed = re.compile(SKIP.pattern.replace(r"\.pdf(?:$|\?)|", "")), ("news", "web"), 0
     rows = W.read(W.PROJECTS)
     labels = {p["tracker"]: p["tracker_label"] for p in rows}
     fc = F.Firecrawl(BUDGET, CAP)
     L, table, seen_n, all_n = [], [], 0, 0
-    for t, (queries, want) in TEST.items():
+    for t, (queries, want) in test.items():
         said = [s.lower() for s in N.NEWS_NAMES[t][1]]
         names, before, pages, hits = N.names_for(rows, t), fc.credits, {}, {}
         L += [f"## {labels[t]}", ""]
         for q in queries:
-            web, n, err, year = search(fc, q)
+            web, n, err, year = search(fc, q, sources)
             print(f"{t}: {q!r} -> {len(web)} results, {n} credits {err}", flush=True)
             L += [f"Search `{q}`: {len(web)} results, {n} credits" + ("" if year else ", year limit refused")
                   + (f" -- **{N.cell(err)}**" if err else ""), ""]
             for i, r in enumerate(web, 1):
                 url, title = r.get("url") or "", r.get("title") or ""
-                snip = f"{title} {r.get('description') or ''}"
-                why = "skipped (social, portal or PDF)" if SKIP.search(url) else \
+                snip = f"{title} {r.get('description') or r.get('snippet') or ''}"
+                why = "skipped (social, portal or PDF)" if skip.search(url) else \
                       "" if any(s in (snip + " " + url).lower() for s in said) else "does not name the developer"
                 for p, rx in want.items():
                     if not why and re.search(rx, snip, re.I):
@@ -153,7 +168,7 @@ def main(argv=None):
         # The two fullest articles: most launch figures, most mentions of the developer.
         rank = sorted(pages, key=lambda u: -(len(re.findall(r"(?i)\bgdv\b|gross development value|\bacres?\b", pages[u]))
                                              * min(5, sum(pages[u].lower().count(s) for s in said))))
-        for url in [u for u in rank if pages[u]][:LISTED]:
+        for url in [u for u in rank if pages[u]][:listed]:
             d, n, err = read(fc, url, [{"type": "json", "schema": SCHEMA, "prompt": PROMPT}])
             got = (d.get("json") or {}) if isinstance(d.get("json"), dict) else {}
             got = [g for g in got.get("projects") or [] if isinstance(g, dict)]

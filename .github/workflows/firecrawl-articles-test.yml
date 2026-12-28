@@ -5,7 +5,7 @@ name: Firecrawl on news articles (test run)
 # articles (scripts/firecrawl_articles_test.py)? The answer is on the run's
 # Summary page. Nothing is committed and no data file is written.
 #
-# About 200 credits a run, 330 at most. Runs when the script or this file
+# About 80 credits a run, 330 at most. Runs when the script or this file
 # changes on a claude/ branch, or from the Actions tab.
 
 on:
@@ -32,6 +32,6 @@ jobs:
         env:
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
         run: |
-          python scripts/firecrawl_articles_test.py --report report.md
+          python scripts/firecrawl_articles_test.py --again --report report.md
           cat report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
