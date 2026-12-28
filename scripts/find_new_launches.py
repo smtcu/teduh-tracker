@@ -77,7 +77,7 @@ OTHER = re.compile(
     r"bonus issue|private placement|sukuk|warrants?|rating|bursa|contracts?|sub-?contract|awards?|awarded|accolades?|"
     r"wins|bags|appoint(?:s|ed)?|resigns?|ceo|chairman|director|festive|raya|christmas|cny|marathon|run|charity|"
     r"donat\w+|scholarships?|csr|solar|data cent(?:re|er)s?|tax|court|suit|lawsuit|financing|loan|"
-    r"sales target|(?:bil|mil|million|billion|property|record|new|higher|annual) sales|"
+    r"sales target|\d[\d.,]*\s?(?:bil|mil|bn|b|m|million|billion) (?:in )?sales|(?:property|record|new|higher|annual) sales|"
     r"topp(?:ed|ing)[- ]out|hand(?:s|ed)? over|handover|vacant possession)\b")
 LAUNCH = re.compile(
     r"(?i)\b(?:launch\w*|unveil\w*|preview\w*|introduc\w*|debuts?|develop|develops|developing|development|"
