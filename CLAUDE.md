@@ -82,6 +82,7 @@ scripts/watch_brochures.py       APDL numbers on saved pages, project pages and 
 data/prelaunch_brochures.json    its memory: pages read when, PDFs opened (once), permit codes seen
 scripts/prelaunch_images.py      one building picture per pre-launch card -- see Pre-launch pictures
 scripts/firecrawl_test.py        Firecrawl test, report only, writes nothing -- see Firecrawl test
+scripts/find_new_launches.py     test, report only: launches by developer, news and own sites -- see New launches by developer
 scripts/watch_firecrawl.py       sites GitHub cannot read, via Firecrawl every 2 days -- see Pre-launch via Firecrawl
 data/prelaunch_firecrawl.json    its memory: last run, credits a month, pages and links already seen
 data/prelaunch_images.csv        every page it looked at, picture kept or why not
@@ -620,7 +621,7 @@ decided silently.
 **Phase 2, the daily GitHub sources** (built 30 Oct 2026, approved plan):
 `scripts/watch_prelaunch.py`, a step in watch-launches.yml after the
 developer watch, 10-minute cap, `continue-on-error`. It reads Google News RSS
-(one search per no-code row, one per area word), the `developer` / `sitemap`
+(one search per no-code row; the area-word searches ended 2 Dec 2026), the `developer` / `sitemap`
 / `forum` rows of prelaunch_sources.csv (rows whose probe says blocked,
 browser only, laptop or untested are skipped; social rows are for the laptop
 Run C) and the saved pages. It writes only data/prelaunch_finds.csv (status
@@ -824,6 +825,26 @@ brochure check (8-minute cap, 420 s budget, `continue-on-error`).
 - `--report FILE` reads and lists, writes nothing:
   `.github/workflows/firecrawl-watch-test.yml` runs it on a claude/ branch
   push. selftest.py runs it against a stand-in Firecrawl in a temp folder.
+
+**New launches by developer, a test** (built 28 Dec 2026, her "Build the
+test", after a hand search found 47 projects the watch had missed: it searches
+news by the names of rows already listed, never by developer).
+`scripts/find_new_launches.py`, run by `.github/workflows/new-launches-test.yml`
+on a claude/ branch push or from the Actions tab, **writes only its report**;
+no watch step runs it. Results that day:
+- **News** (one Google News search a developer tracker, `NEWS_NAMES`): 22
+  headlines flagged in 60 days, 13 in the last 30. One was a project she does
+  not track (Setia EcoHill 2 Business Park, industrial); most of the rest were
+  rows of hers the headline does not name (LBS "The Reserva" = Sherwood
+  Residence, Paramount "Jalan Ampang" = The Ashbourne). Over a year of news it
+  names about 10 of the 47. Headlines only: a site named inside a story is
+  never seen. 64 searches in one run brought a 429 on the last.
+- **Developers' own sites** (`own_page()`, which needs no project word in the
+  address): 4 new pages in five weeks -- two hotels, a landing page and one new
+  phase (The Ambers). It shows 2 of the 47 (Binastra Embassy, Tanjong Malim
+  Hi-Tech Park); the other three it lists are older neighbours of the same
+  name. Both pages were there when the watch first read the site, so a live
+  check would have stayed silent on them.
 
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 
