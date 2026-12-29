@@ -1568,6 +1568,14 @@ if BD:
     ck("#sec-market .mkkpis{display:grid;grid-template-columns:repeat(auto-fit" in T
        and not any("nowrap" in ln for ln in T.splitlines() if ".mkkpi .v" in ln or "#prcard .kpi .v" in ln),
        "a long figure in a Market or Prices box wraps instead of running under the next box")
+    # 29 Dec 2026: Market has the section buttons a tracker page has. Each must
+    # name something the page builds, or it would silently not be shown.
+    _nav = re.findall(r"\['(mk\w+)', '[^']+'\]", _mk[_mk.index("const NAV = {"):_mk.index("function nav()")])
+    _lost = sorted({i for i in _nav if not re.search(rf"\.id = '{i}'", _mk)})
+    ck(len(_nav) == 22 and not _lost and _mk.count("nav();") >= 1 and "scrollIntoView" not in _mk,
+       "every Market section button has a section to land on, clear of the bar" + (f" (missing {_lost})" if _lost else ""))
+    ck("page\u2019s file" not in _mk.replace('was "This page\'s file"', "") and "'Sales with price details (NAPIC open data)'" in _mk,
+       "Market calls NAPIC's open data 'Sales with price details', not 'This page's file' (her call)")
     ck(_mp.count("pinKey()") == 3 and "#sec-map .pk i{" in T,
        "the Map says what its pin colours mean with the panel hidden (tag and card)")
     ck(".sgrow[hidden]{display:none}" in T,

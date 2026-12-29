@@ -1105,6 +1105,14 @@ here touches projects.csv, the Excel trackers or the PDFs.
   `bnm.py opr` its OPR decisions every morning (two requests; the file only
   changes when a meeting is added). All `continue-on-error`. `.github/workflows/napic-tables-test.yml` does a full
   read on a claude/ branch without committing.
+- **Section buttons** (her call, 29 Dec 2026): Market fills the sticky bar's
+  second row like a tracker page, with a button per set of figures on the open
+  tab (`NAV` / `nav()` in market.js), and the other two tabs beside the menu.
+  A section with nothing for the area gets no button. A new card needs an id
+  and a line in `NAV`.
+- **"Sales with price details (NAPIC open data)"** is what the page calls the
+  sales-by-sale open data (her call, same day; it was "This page's file", which
+  she could not make out). NAPIC's own total is "NAPIC's full count".
 - The site hides every `.sel` element (a phone's tracker menu): mark a picked
   row `isel`. A Supply row marked `sel` vanished while this was built;
   selftest.py checks.

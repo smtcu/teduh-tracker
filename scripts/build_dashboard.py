@@ -2091,6 +2091,7 @@ body.mpfull #mptop{background:var(--surface);border-bottom:1px solid var(--rule)
   .secnav .long{display:none}
   .secnav .short{display:inline}
   .secnav .tsel{font-size:16px;max-width:none;flex:1 1 auto;min-width:0}
+  .secnav.mk .bt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .secnav .sn2 a{padding:11px 11px 12px;font-size:14.5px}
   .kpis{gap:8px}
   .kpi{padding:10px 12px 11px}
@@ -4544,7 +4545,7 @@ function plOpen(r) {
 
 function secnav() {
   const host = $('#secnav'); if (!host) return;
-  host.textContent = ''; shownHash = location.hash;
+  host.textContent = ''; shownHash = location.hash; host.classList.toggle('mk', tracker === 'market');
   /* Two rows (redesign): Home, the tracker menu and actions on top; the
      section tabs and the view toggles underneath, scrolling sideways on phones. */
   const r1 = el('div', 'sn1'), r2 = el('div', 'sn2');
@@ -4555,7 +4556,8 @@ function secnav() {
   home.onclick = () => { route(''); pickedKey = null; FOCUS = null; render(); scrollTo(0, 0); };
   r1.appendChild(home);
   if (lastView && lastView.key !== tracker) {
-    const b = el('button', 'ghost home back', '\u2190 Back to ' + viewLabel(lastView.key));
+    const b = el('button', 'ghost home back', '\u2190');
+    b.appendChild(el('span', 'bt', ' Back to ' + viewLabel(lastView.key)));      /* the arrow alone on a phone's Market bar */
     b.title = 'Back to ' + viewLabel(lastView.key) + ', as you left it';
     b.onclick = goBack;
     r1.appendChild(b);
@@ -4643,6 +4645,8 @@ function spyTabs() {
   let cur = null;
   links.forEach(a => { const t = document.querySelector(a.getAttribute('href'));
     if (t && t.offsetParent && t.getBoundingClientRect().top <= y) cur = a; });
+  /* Market's last section can be too short to reach the top of a tall screen. */
+  if (tracker === 'market' && scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2) cur = links[links.length - 1];
   cur = cur || links[0];
   links.forEach(a => { if (a === cur) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   if (cur !== spyCur) {
