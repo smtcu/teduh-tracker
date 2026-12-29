@@ -49,8 +49,10 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fill_apdl import PAUSE, fetch, permit_start
+import new_developers as ND
+from match_developers import NameWords, row_match
 from teduh_ahead import ahead, project_url
-from watch_prelaunch import not_homes, site_named
+from watch_prelaunch import not_homes, place_of, read_places, site_named
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WATCH = os.path.join(ROOT, "data", "teduh_watch.csv")
@@ -71,15 +73,13 @@ BUDGET_MIN = float(os.environ.get("WATCH_BUDGET_MIN", "25"))
 # page 7 and never seen while this was 5. 15 pages = 300 projects, ~17 seconds.
 SWEEP_PAGES = 15
 FIELDS = ["first_seen", "kind", "kod_projek", "kod_pemaju", "nama", "pemaju",
-          "units", "permit_mula", "trackers", "label"]
+          "units", "permit_mula", "trackers", "label", "why"]
+# why: for a guess, every detail compared (match_developers.py), in words.
 # Webmail domains say nothing about who an SPV belongs to -- nine developer
 # trackers have at least one SPV on gmail.com.
 WEBMAIL = {"gmail.com", "yahoo.com", "yahoo.com.my", "hotmail.com", "outlook.com",
            "live.com", "msn.com", "icloud.com", "me.com", "ymail.com",
            "rocketmail.com", "streamyx.com", "tm.net.my"}
-# The register listing carries each SPV's email. Detail fetches the email check
-# may spend per run, newest first, should TEDUH ever leave it out.
-EMAIL_CHECKS_MAX = 40
 MAX_NEW_PER_DEV = 3        # cap the walk upward, in case a developer lands several at once
 # Words too generic to search TEDUH by. The name watch below picks the most
 # distinctive word of a code-less project's name instead.
@@ -183,35 +183,6 @@ def known_emails():
     return out
 
 
-def listing_emails(rows):
-    """Developer code -> email from the register listing's own rows."""
-    out = {}
-    for it in rows:
-        pm, kod = it.get("pemaju"), str(it.get("kod_pemaju") or "").strip()
-        if kod and isinstance(pm, dict) and "@" in (pm.get("emel") or ""):
-            out[kod] = pm["emel"].strip()
-    return out
-
-
-def detail_email(detail):
-    pm = (detail or {}).get("pemaju") or {}
-    return (pm.get("emel") or pm.get("email") or "") if isinstance(pm, dict) else ""
-
-
-def belongs_elsewhere(pemaju, email, own, dev_labels, domains):
-    """True when a name-watch hit is visibly another tracked developer's SPV.
-
-    The SPV's name carrying another tracker's name is the sign (D'NURI's
-    EXSIM MX4 is not BRDB's), unless its email says it is the searching
-    tracker's own. MAXIM HEIGHTS (11606) registers @mahsing.com.my and is Mah
-    Sing's: M Mira (11606-3) was dropped as Maxim's on 31 Oct 2026.
-    """
-    if domains.get(email_domain(email)) == own:
-        return False
-    pemaju = (pemaju or "").upper()
-    return any(lbl in pemaju for t, lbl in dev_labels.items() if t != own)
-
-
 def search_url(token):
     return ("https://teduh.kpkt.gov.my/api/projek-swasta?q="
             + urllib.parse.quote(token))
@@ -276,25 +247,19 @@ def family_patterns():
     for r in read(FAMILIES):
         t = (r.get("tracker") or "").strip()
         pat = (r.get("pattern") or "").strip().upper()
-        if t and len(pat) >= 3:
+        if t and len(pat) >= 3 and not pat.startswith("@"):
             out.append((t, pat))
     return out
 
 
-def family_match(pemaju, families):
-    """The tracker whose family name appears (whole words) in an SPV name.
+def family_domains():
+    """{email domain: tracker} from the file's '@domain' lines.
 
-    The longest matching pattern wins, so SETIA AWAN HOLDINGS lands on
-    setiaawan even though SETIA alone would also match for S P Setia.
-    Returns '' when nothing matches.
+    For a sister company whose own domain no tracked SPV uses: MGB is LBS
+    Bina's listed subsidiary, and its SPVs register @mgbgroup.com.my.
     """
-    hay = " " + re.sub(r"[^A-Z0-9]+", " ", (pemaju or "").upper()) + " "
-    best_t, best_p = "", ""
-    for t, pat in families:
-        needle = " " + re.sub(r"[^A-Z0-9]+", " ", pat) + " "
-        if needle in hay and len(pat) > len(best_p):
-            best_t, best_p = t, pat
-    return best_t
+    return {(r.get("pattern") or "").strip().lower()[1:]: (r.get("tracker") or "").strip()
+            for r in read(FAMILIES) if (r.get("pattern") or "").strip().startswith("@")}
 
 
 # Finds that are a guess for her to confirm: never added by the watch itself,
@@ -410,6 +375,14 @@ def split_code(code):
     if kod.isdigit() and phase.isdigit():
         return kod, int(phase)
     return None
+
+
+def with_record(rec, why):
+    """Say so when she has already approved the company (new_developers.py)."""
+    if rec.get("status") != "accepted" or not rec.get("answered"):
+        return why
+    return "You approved this company on %s. %s" % (
+        date.fromisoformat(rec["answered"]).strftime("%d %b %Y").lstrip("0"), why)
 
 
 def detail_row(code, detail):
@@ -536,44 +509,43 @@ def main():
             finds.append(row)
             phase += 1
 
-    # --- 1b. sweep the newest registrations for family-named new SPVs ---
+    # --- 1b. sweep the newest registrations for a tracked developer's new SPV ---
     # The phase walk only sees developer codes already in the tracker; a
     # brand-new SPV (EXSIM MX4 registering D'Nuri) has a fresh code and is
     # invisible to it. The register listing is newest-code-first, so a few
-    # pages cover weeks of new SPVs; one whose name carries a tracked
-    # developer's family name raises a new-spv notice -- never auto-added,
-    # because a new SPV's tracker assignment is her call. Whatever the sweep
-    # sees also tops up projects_index.csv, keeping the snapshot fresh.
-    register_codes = {r.get("kod_projek") for r in read(INDEX)}
-    families = family_patterns()
-    # A family name only works when the SPV carries it. TS Law's do not --
-    # PLAZA SENTOSA PROPERTIES, L & T REALTY, SKYLINE EMBASSY -- but all of
-    # them register a @tslawland.com email, so the email domain is the
-    # fallback. The listing row itself carries the new SPV's email.
-    emails = known_emails()
-    email_checks = 0
+    # pages cover weeks of new SPVs. Every detail TEDUH gives of each one is
+    # compared with every tracked developer before deciding
+    # (match_developers.py; her rule, 29 Dec 2026); a match raises a new-spv
+    # notice -- never auto-added, because a new SPV's tracker assignment is
+    # her call. Whatever the sweep sees also tops up projects_index.csv.
+    register = read(INDEX)
+    register_codes = {r.get("kod_projek") for r in register}
     index_new = []
     try:
         sweep = [] if out_of_time("SPV sweep") else newest_registrations(deadline=deadline)
     except Exception as e:                             # noqa: BLE001
         print(f"sweep skipped ({e})")
         sweep = []
-    emails.update(listing_emails(sweep))
-    domains = domain_trackers(projects, emails)
+    if not dry:
+        ND.keep_companies(projects, sweep, deadline)
+    # Companies found by their licence before they had a project
+    # (new_developers.py). She may have answered for one already.
+    on_record = {r["kod_pemaju"]: r for r in ND.read_record()}
+    vouch = ND.build_matcher(projects, list(on_record.values()), sweep)
     for it in sweep:
         if out_of_time("SPV sweep"):
             break
         hid = (it.get("id") or "").strip()
-        pem = it.get("pemaju") or {}
-        pem_name = (pem.get("nama") if isinstance(pem, dict) else str(pem or "")).strip()
+        dev = ND.from_sweep(it.get("pemaju"))
+        dev["kod_pemaju"] = dev["kod_pemaju"] or str(it.get("kod_pemaju") or "").strip()
         if not hid:
             continue
         if hid not in register_codes:
             index_new.append({"kod_projek": hid,
-                              "kod_pemaju": (str(it.get("kod_pemaju") or "")).strip(),
-                              "nama_pemaju": pem_name,
+                              "kod_pemaju": dev["kod_pemaju"],
+                              "nama_pemaju": dev["nama_pemaju"],
                               "projek_nama": (it.get("nama") or "").strip()})
-        # Being in projects_index.csv must NOT suppress the family match: the
+        # Being in projects_index.csv must NOT suppress the match: the
         # bulk discovery crawl indexes everything it sees without matching
         # anything, and Skyawani Cassia (31282-1, a fresh SKYWORLD SPV) sat
         # masked behind it for months. The watch file is the "already
@@ -584,48 +556,34 @@ def main():
         sp = split_code(hid)
         if sp and sp[0] in dev_trackers:
             continue                    # the phase walk owns known developer codes
-        t = family_match(pem_name, families)
-        if t in AREA_TRACKERS:
-            t = ""
-        detail, label = None, pem_name
-        if not t and domains:
-            kp = str(it.get("kod_pemaju") or "").strip() or (sp[0] if sp else "")
-            if kp not in emails and email_checks < EMAIL_CHECKS_MAX:
-                email_checks += 1
-                detail, reached = fetch(hid, net)
-                if reached and detail is not None:
-                    emails[kp] = detail_email(detail)
-            dom = email_domain(emails.get(kp))
-            t = domains.get(dom, "")
-            if t:
-                label = "@" + dom
+        rec = on_record.get(dev["kod_pemaju"]) or {}
+        if rec.get("status") == "dismissed":
+            continue                    # she said this company is not theirs
+        t, _pts, details = vouch.match(dev)
+        t = rec.get("tracker") or t
         if not t:
             continue
-        if detail is None:
-            detail, reached = fetch(hid, net)
-            if not reached or detail is None:
-                continue
+        detail, reached = fetch(hid, net)
+        if not reached or detail is None:
+            continue
         row = detail_row(hid, detail)
-        row.update(first_seen=today, kind="new-spv", trackers=t, label=label)
+        row.update(first_seen=today, kind="new-spv", trackers=t, label=dev["nama_pemaju"],
+                   why=with_record(rec, vouch.told(details, t)))
         finds.append(row)
 
     # --- 2. a name watch for every project tracked WITHOUT a code ---
     # Aetas Taman Desa, Chin Hin Ulu Kelang: no code, and possibly no known
     # SPV, so the phase walk above cannot see them. Search TEDUH's registered
     # names for each one's most distinctive word; a hit that is not already
-    # tracked or known becomes a name-match notice (never auto-added -- the
-    # match is a guess for her to confirm).
-    # A hit whose SPV visibly carries another tracked developer's name is that
-    # developer's launch, not a match for this no-code project. D'NURI @ KWASA
-    # DAMANSARA (EXSIM MX4 SDN. BHD.) was offered to BRDB's "Damansara
-    # Heights" purely on the word Damansara. The SPV sweep and phase walk are
-    # how those developers' launches surface.
-    dev_labels = {}
-    for pr in projects:
-        t = (pr.get("tracker") or "").strip()
-        lbl = (pr.get("tracker_label") or "").strip().upper()
-        if t and len(lbl) >= 3:
-            dev_labels[t] = lbl
+    # tracked or known is compared detail by detail -- name, number, place,
+    # units and company (match_developers.row_match) -- and only a match
+    # becomes a name-match notice (never auto-added -- it is for her to
+    # confirm). One shared word used to be enough: D'NURI @ KWASA DAMANSARA
+    # (EXSIM MX4 SDN. BHD.) was offered to BRDB's "Damansara Heights", and 17
+    # of the 18 notices she dismissed were like it.
+    reg_names = NameWords([r.get("projek_nama") for r in register]
+                          + [it.get("nama") for it in sweep], words_of)
+    places = read_places()
     # Every distinctive word is searched, not just the longest, and the
     # newest registrations from the sweep are matched here too with hyphens
     # closed up -- TEDUH's own q= search will not find HAN-YA from "hanya".
@@ -666,30 +624,54 @@ def main():
             # Mutiara, "araya" (M Araya) every Bandaraya. A match starts a word.
             if not any(w.startswith(t) for w in words_of(h.get("nama")) for t in tokens):
                 continue
-            # Already raised as this tracker's new SPV (by family name or
-            # email)? Then it most likely IS this code-less row: say so, so
-            # accepting it fills the row instead of appending a duplicate.
-            # Hanya Wahyu's 31436-1 matches both ways.
             prior = next((f for f in finds if f["kod_projek"] == hid), None)
-            if prior is not None:
-                if prior.get("kind") == "new-spv" and prior.get("trackers") == own:
-                    prior.update(kind="name-match", label=(p.get("project") or "").strip())
+            if prior is None and (not hid or hid in tracked_codes or hid in seen_codes
+                                  or hid in register_codes):
                 continue
-            if (not hid or hid in tracked_codes or hid in seen_codes
-                    or hid in register_codes
-                    or hid in {f["kod_projek"] for f in finds}):
+            if prior is not None and (prior.get("kind") != "new-spv" or prior.get("trackers") != own):
+                continue
+            dev = ND.from_sweep(h.get("pemaju"))
+            dev["kod_pemaju"] = dev["kod_pemaju"] or str(h.get("kod_pemaju") or "").strip()
+            hit = {"nama": (h.get("nama") or "").strip(), "company": dev,
+                   "units": prior["units"] if prior else None}
+            compare = lambda: row_match(p, hit, vouch, reg_names, tokens, place_of(p, places),
+                                        own in AREA_TRACKERS)
+            verdict, why, more = compare()
+            if prior is not None:
+                # Already raised as this tracker's new SPV, and it fits this
+                # code-less row: say so, so accepting it fills the row instead
+                # of appending a duplicate. Hanya Wahyu's 31436-1 was both.
+                if verdict == "row":
+                    prior.update(kind="name-match", label=(p.get("project") or "").strip(), why=why)
+                continue
+            if not verdict and not more:
                 continue
             detail, reached = fetch(hid, net)
             if not reached or detail is None:
                 continue
             row = detail_row(hid, detail)
-            if belongs_elsewhere(row.get("pemaju"), detail_email(detail), own,
-                                 dev_labels, domains):
+            at = detail.get("projek") or {}
+            hit.update(units=row["units"] or 0,
+                       where="%s %s" % (at.get("daerah") or "", at.get("negeri") or ""))
+            verdict, why, _ = compare()
+            if not verdict:
                 continue
-            row.update(first_seen=today, kind="name-match",
-                       trackers=own,
-                       label=(p.get("project") or "").strip())
+            row.update(first_seen=today, trackers=own, why=why,
+                       kind="name-match" if verdict == "row" else "new-spv",
+                       label=(p.get("project") or "").strip() if verdict == "row" else dev["nama_pemaju"])
             finds.append(row)
+
+    # A phase under a developer code she named for a code-less row is offered
+    # on that row whatever it is called: show what fits and what does not.
+    for f in finds:
+        if f["kind"] == "name-match" and not f.get("why"):
+            p = next((p for p in projects if p.get("tracker") == f["trackers"].split(";")[0]
+                      and (p.get("project") or "").strip() == f["label"]), None)
+            if p:
+                hit = {"nama": f["nama"], "units": f["units"] or 0,
+                       "company": vouch.devs.get(f["kod_pemaju"], {"nama_pemaju": f["pemaju"]})}
+                f["why"] = row_match(p, hit, vouch, reg_names, name_tokens(p["project"]),
+                                     place_of(p, places), p["tracker"] in AREA_TRACKERS)[1]
 
     # --- 3. re-check anything known but still unlicensed ---
     pending = [x for x in extra if split_code(x.get("value"))
@@ -727,6 +709,34 @@ def main():
             r.update(permit_mula=fresh["permit_mula"], units=fresh["units"] or r.get("units", ""),
                      first_seen=today, kind="permit-issued")
             updated += 1
+
+    # --- 4. developers with a licence and no project yet ---
+    # Read last: it must never cost a project its place. Nothing it finds goes
+    # near projects.csv; a company is only ever put to her (new_developers.py).
+    try:
+        if not out_of_time("developer licences"):
+            answered = {(x.get("value") or "").split("-")[0].strip() for x in extra}
+            record, _, arrived = ND.run(projects, state + finds, answered, sweep, deadline, dry)
+            by_kod = {r["kod_pemaju"]: r for r in record}
+            for kod in arrived:
+                # Registered below the project list's reach: ask for its phases.
+                for n in range(1, MAX_NEW_PER_DEV + 1):
+                    code = f"{kod}-{n}"
+                    if code in seen_codes or code in {f["kod_projek"] for f in finds}:
+                        continue
+                    detail, reached = fetch(code, net)
+                    if reached and detail is not None:
+                        finds.append(dict(detail_row(code, detail), first_seen=today, kind="new-spv",
+                                          trackers=by_kod[kod]["tracker"], label=by_kod[kod]["nama"],
+                                          why=with_record(by_kod[kod], by_kod[kod]["why"])))
+            for f in finds:
+                r = by_kod.get(f["kod_pemaju"])
+                if r and r["status"] in ("check", "accepted"):
+                    r.update(status="project", projek=f["kod_projek"])
+            if not dry:
+                ND.write_record(record)
+    except Exception as e:                             # noqa: BLE001
+        print(f"developer licences skipped ({e})")
 
     # A find that already holds a permit joins its developer tracker now;
     # everything else waits in the watch file and is re-checked each run.

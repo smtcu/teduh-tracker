@@ -787,13 +787,25 @@ def build_payload():
                     "permit": (r.get("permit_mula") or "").strip(),
                     "kind": (r.get("kind") or "").strip(),
                     "label": (r.get("label") or "").strip(),
+                    "why": (r.get("why") or "").strip(),
                     "tracked": (r.get("kod_projek") or "").strip() in tracked_codes,
                     "seen": seen,
                 })
 
+    # Companies with a developer licence and no project yet (new_developers.py):
+    # the ones waiting for her answer, and the ones she approved. They are never
+    # rows of a table.
+    companies = {}
+    for r in read("data/teduh_new_developers.csv"):
+        if r["status"] in ("check", "accepted"):
+            companies.setdefault(r["tracker"], {"check": [], "accepted": []})[r["status"]].append(
+                {"code": r["kod_pemaju"], "name": " ".join(r["nama"].split()), "lic": r["lesen_mula"],
+                 "why": r["why"], "ans": r["answered"]})
+
     return {
         "trackers": areas + devs,
         "watch": watch,
+        "companies": companies,
         "prelaunch": prelaunch(projects),
         "repo": os.environ.get("GITHUB_REPOSITORY") or "smtcu/teduh-tracker",
         "downloads": downloads(),
@@ -939,6 +951,15 @@ html[data-theme="dark"] tr.found td{animation-name:rowglowd}
 .wnlink{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--check);text-decoration:underline;cursor:pointer}
 .wnhint{color:var(--muted);font-weight:500}
 .wnrow.check b.plnm{color:var(--ink)}
+/* What was compared, under a guess; and the companies with no project yet. */
+.wnwhy{margin-top:3px;color:var(--ink-2)}
+.corow{margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.corow.plextra{display:none}
+.coall .corow.plextra{display:block}
+.cofoot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px}
+.cofoot .wnres{margin-top:0}
+.cook{margin:6px 0 0;padding-left:18px;font-weight:500}
+.cook[hidden]{display:none}
 .plnewmore{margin-top:6px;font-weight:500}
 .plnewmore[hidden]{display:none}
 .wnrow.plextra{display:none}
@@ -2997,29 +3018,85 @@ const inTop = (p, k) => !topOn() || p.top || pkey(p) === FOCUS || (k && pkey(p) 
 const topOrder = list => topOn() ? list.slice().sort((a, b) => ((a.pctNow || 0) - (b.pctNow || 0)) || ((a.soldNow || 0) - (b.soldNow || 0))) : list;
 /* A new SPV or a name match is a guess -- never added, waits on her. */
 const needsCheck = f => f.kind === 'name-match' || f.kind === 'new-spv';
+/* Companies with a developer licence and no project yet: waiting for her
+   answer (check), or approved and kept on record (accepted). Never rows. */
+const companiesOf = k => (DATA.companies || {})[k] || { check: [], accepted: [] };
+const nChecks = k => ((DATA.watch || {})[k] || []).filter(needsCheck).length + companiesOf(k).check.length;
 
 /* "Resolve…" reveals two links to GitHub's new-file page, pre-filled with
    data/teduh_watch_resolved/<code> = accept | dismiss. Nothing changes until
    she taps Commit there, which needs write access to the repo -- that is the
    guard against a stray tap. scripts/apply_resolutions.py applies it. */
 function resolveLinks(f) {
-  const box = el('span', 'wnres');
-  const more = el('button', 'wnlink', 'Resolve…');
-  const opts = el('span', 'wnopts'); opts.hidden = true;
-  const gh = answer => 'https://github.com/' + DATA.repo + '/new/main/data/teduh_watch_resolved?filename='
-    + encodeURIComponent(f.code) + '&value=' + answer;
-  const yes = f.kind === 'name-match'
+  return answerLinks([[f.kind === 'name-match'
     ? 'Yes — put ' + f.code + ' on “' + (f.label || 'that row') + '”'
-    : 'Yes — add it to this tracker';
-  [[yes, 'accept'], ['Not theirs — dismiss', 'dismiss']].forEach(([text, answer]) => {
+    : 'Yes — add it to this tracker', f.code, 'accept'], ['Not theirs — dismiss', f.code, 'dismiss']]);
+}
+/* links: [[text, file name, what the file says]] */
+function answerLinks(links, open) {
+  const box = el('span', 'wnres');
+  const more = el('button', 'wnlink', open || 'Resolve…');
+  const opts = el('span', 'wnopts'); opts.hidden = true;
+  links.forEach(([text, file, value]) => {
     const a = el('a', 'wnlink', text);
-    a.href = gh(answer); a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://github.com/' + DATA.repo + '/new/main/data/teduh_watch_resolved?filename='
+      + encodeURIComponent(file) + '&value=' + encodeURIComponent(value);
+    a.target = '_blank'; a.rel = 'noopener';
     opts.appendChild(a);
   });
   opts.appendChild(el('span', 'wnhint', 'Opens GitHub — tap Commit there to confirm.'));
-  more.onclick = () => { opts.hidden = !opts.hidden; more.textContent = opts.hidden ? 'Resolve…' : 'Cancel'; };
+  more.onclick = () => { opts.hidden = !opts.hidden; more.textContent = opts.hidden ? open || 'Resolve…' : 'Cancel'; };
   box.appendChild(more); box.appendChild(opts);
   return box;
+}
+
+/* One purple box for the companies that look like this developer's and have a
+   licence but no project yet (her ask, 29 Dec 2026). Approving one puts it on
+   record; it never becomes a row. */
+const CO_SHOW = 3;
+let coAll = null;              /* the tracker whose box shows every company */
+function companyBox(k, label) {
+  const list = companiesOf(k).check, one = list.length === 1;
+  const row = el('div', 'wnrow check' + (coAll === k ? ' coall' : ''));
+  row.appendChild(el('b', '', 'Check: '));
+  row.appendChild(document.createTextNode((one ? '1 company looks' : list.length + ' companies look') + ' like '
+    + label + '’s. ' + (one ? 'It has' : 'They have') + ' a developer licence but no project on TEDUH yet. '
+    + 'Approving ' + (one ? 'it' : 'them') + ' only keeps a record: nothing is added to the table.'));
+  list.forEach((c, i) => {
+    const r = el('div', 'corow' + (i >= CO_SHOW ? ' plextra' : ''));
+    r.appendChild(el('b', 'plnm', c.name));
+    r.appendChild(document.createTextNode(' (' + c.code + ')' + (c.lic ? ' — licensed ' + fdate(c.lic) : '')));
+    r.appendChild(el('div', 'wnwhy', c.why));
+    r.appendChild(answerLinks([['Yes — ' + label + '’s, keep on record', c.code, 'accept'],
+                               ['Not theirs — dismiss', c.code, 'dismiss']]));
+    row.appendChild(r);
+  });
+  if (!one) {
+    const foot = el('div', 'cofoot'), extra = list.length - CO_SHOW;
+    if (extra > 0) {
+      const say = () => coAll === k ? 'Show fewer' : 'Show ' + extra + ' more to check';
+      const tog = el('button', 'plnewtog', say());
+      tog.onclick = () => { coAll = coAll === k ? null : k; row.classList.toggle('coall', coAll === k); tog.textContent = say(); };
+      foot.appendChild(tog);
+    }
+    foot.appendChild(answerLinks([['Yes — all ' + list.length + ' are ' + label + '’s, keep on record',
+      'companies-' + k + '-' + list[0].code, list.map(c => c.code + ' accept').join('\n')]], 'Approve all ' + list.length + '…'));
+    row.appendChild(foot);
+  }
+  return row;
+}
+/* The approved ones, folded to one blue line. */
+function companyRecord(k, label) {
+  const list = companiesOf(k).accepted, row = el('div', 'wnrow seen');
+  row.appendChild(el('b', '', 'On record: '));
+  row.appendChild(document.createTextNode(list.length + ' ' + label + (list.length === 1 ? ' company' : ' companies')
+    + ' with a licence and no project yet. '));
+  const ul = el('ul', 'cook'), b = el('button', 'wnlink', 'Show'); ul.hidden = true;
+  list.forEach(c => ul.appendChild(el('li', '', c.name + ' (' + c.code + ')'
+    + (c.lic ? ', licensed ' + fdate(c.lic) : '') + (c.ans ? ', approved ' + fdate(c.ans) : ''))));
+  b.onclick = () => { ul.hidden = !ul.hidden; b.textContent = ul.hidden ? 'Show' : 'Hide'; };
+  row.appendChild(b); row.appendChild(ul);
+  return row;
 }
 
 /* Rank badges: "#1" as a chip in HTML, "#1 " as a prefix inside SVG labels. */
@@ -3048,7 +3125,7 @@ function trackerBar() {
     /* The tracker buttons carry the purple "needs your check" pills, and they
        are folded away here, so the group button shows the total. */
     let nCheck = TRACKERS.filter(t => (t.kind || 'area') === kind)
-      .reduce((a, t) => a + ((DATA.watch || {})[t.key] || []).filter(needsCheck).length, 0);
+      .reduce((a, t) => a + nChecks(t.key), 0);
     if (kind === 'area') nCheck += PL.newInArea.filter(f => f.status !== 'accepted').length;
     if (nCheck) { const s = el('span', 'plus check', '+' + nCheck); s.title = 'Needs your check'; hp.appendChild(s); }
     b.appendChild(hp);
@@ -3076,7 +3153,7 @@ function trackerBar() {
       const b = el('button', 'ghost'), tn = el('span', 'tn', t.label);
       b.appendChild(tn);
       const fs = (DATA.watch || {})[t.key] || [];
-      const nCheck = fs.filter(needsCheck).length, nAuto = fs.length - nCheck;
+      const nCheck = nChecks(t.key), nAuto = fs.filter(f => !needsCheck(f)).length;
       if (nAuto) { const s = el('span', 'plus', '+' + nAuto); s.title = 'Added automatically'; tn.appendChild(s); }
       if (nCheck) { const s = el('span', 'plus check', '+' + nCheck); s.title = 'Needs your check — not added'; tn.appendChild(s); }
       const nSeen = plSeen(t.key).length;
@@ -3147,10 +3224,8 @@ function table() {
   finds.forEach(f => {
     const tail = f.kind === 'name-match'
       ? '. Possible TEDUH match for “' + (f.label || 'a project tracked without a code') + '” — check it, then Resolve.'
-      : f.kind === 'new-spv' && (f.label || '').startsWith('@')
-      ? '. Its registered email is ' + f.label + ', the same as this developer’s other SPVs — check it, then Resolve.'
       : f.kind === 'new-spv'
-      ? '. Looks like a new SPV of this developer — check it, then Resolve.'
+      ? '. Looks like a new project of this developer, under a new company — check it, then Resolve.'
       : f.tracked
       ? '. Added to its developer tracker automatically — figures appear from the next morning\u2019s run.'
       : (f.permit
@@ -3163,11 +3238,15 @@ function table() {
     row.appendChild(document.createTextNode('New on TEDUH: ' + f.name + ' (' + f.code + ')'
       + (f.units ? ' — ' + nf(f.units) + ' units' : '')
       + (f.permit ? ', permit from ' + fdate(f.permit) : ', no sales permit yet')
-      + (f.pemaju ? ' — ' + f.pemaju : '') + tail
+      + (f.pemaju ? ' — ' + f.pemaju.replace(/\.$/, '') : '') + tail
       + (needsHer && f.seen && f.seen < DATA.todayDate ? ' Waiting since ' + fdate(f.seen) + '.' : '')));
+    if (needsHer && f.why) row.appendChild(el('div', 'wnwhy', f.why));
     if (needsHer) row.appendChild(resolveLinks(f));
     wn.appendChild(row);
   });
+  const co = companiesOf(tracker), trk = (TRACKERS.find(t => t.key === tracker) || {}).label || '';
+  if (co.check.length) wn.appendChild(companyBox(tracker, trk));
+  if (co.accepted.length) wn.appendChild(companyRecord(tracker, trk));
   const seen = plSeen(tracker);
   seen.forEach(r => {
     const row = el('div', 'wnrow seen');
@@ -3179,9 +3258,10 @@ function table() {
     row.appendChild(a);
     wn.appendChild(row);
   });
-  wn.hidden = !finds.length && !seen.length;
+  wn.hidden = !finds.length && !seen.length && !co.check.length && !co.accepted.length;
   /* Phones fold the intro and the Seen lines behind this button (CSS). */
-  $('#aboutbtn .aboutn').textContent = seen.length ? ' · ' + seen.length + ' seen' : '';
+  $('#aboutbtn .aboutn').textContent = (seen.length ? ' · ' + seen.length + ' seen' : '')
+    + (co.accepted.length ? ' · ' + co.accepted.length + ' on record' : '');
 
   const tb = el('table');
   const r1 = el('tr'), r2 = el('tr');

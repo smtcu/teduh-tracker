@@ -67,13 +67,18 @@ scripts/build_pdf.py             weekly and daily PDF reports (landscape A4)
 scripts/build_unit_workbook.py   unit-type and unit-list workbook
 scripts/weekly_summary.py        the summary text used in the email and WhatsApp
 scripts/watch_developers.py      new-launch watch -- see its own section below
+scripts/match_developers.py      whose company, whose row: every detail compared -- see "Every detail"
+scripts/new_developers.py        developers licensed with no project yet -- see its own part below
+data/teduh_new_developers.csv    the record of those: check / accepted / dismissed / project
+data/teduh_companies.csv         parent company, phones, addresses per developer, from the project list
 scripts/apply_resolutions.py     applies her Resolve answers to purple Check notices
 scripts/analysis.js              the Analysis page and Home's figures (put into docs/index.html at build)
 scripts/fill_places.py           one state per tracked code -> data/project_places.csv (state filter)
 data/teduh_watch.csv             what the watch has found (and is still waiting on)
 data/teduh_watch_progress.json   where a cut-short developer walk resumes (only after one)
 data/teduh_watch_extra.csv       extra things to watch that projects.csv cannot imply
-data/teduh_watch_resolved/       one file per answer: <code> = accept | dismiss
+data/teduh_watch_resolved/       one file per answer: <code> = accept | dismiss (a bare developer code
+                                 = a company with no project yet; companies-* = several at once)
 prelaunch_sources.csv            pre-launch watch config: developer pages, sitemaps, Lowyat boards
 data/prelaunch_finds.csv         signs of life for no-code rows: ads, news, agent pages (see below)
 data/prelaunch_pages.csv         pages to keep looking at for no-code rows: agent sites, microsites
@@ -496,38 +501,61 @@ locally with hyphens and apostrophes closed up. Hanya Wahyu (31436-1) is why:
 TEDUH registered it as RESIDENSI HAN-YA WAHYU, and its `q=` search for "hanya"
 does not match HAN-YA.
 
-A name-watch hit whose SPV name carries **another** tracker's name is dropped
-as that developer's launch (D'NURI's EXSIM MX4 was once offered to BRDB) --
-unless the SPV's email domain belongs to the tracker doing the search. Since
-31 Oct 2026: M Mira (11606-3) was found by "mira" and then dropped, because its
-SPV is MAXIM HEIGHTS SDN. BHD. -- but it registers `@mahsing.com.my` and is
-Mah Sing's (so is 11606-2, M Adora).
+**Every detail is compared before anything is a match** (her rule, 29 Dec
+2026; `scripts/match_developers.py`, its header has the points). Until then one
+detail decided: a family name, else an email domain, and for a no-code row one
+shared word; 18 of the 36 notices she had answered were wrong.
+- **Company**: parent company, name, email, both phones, office, registered
+  address, website, each against every developer tracker. A family name alone
+  is not enough (LAGENDA ETIKA's parent is ACME); a stated parent or a group's
+  email that is somebody else's counts against. Email, phone, address or parent
+  count only when a quarter of the companies sharing them are that tracker's.
+  The parent is only on the project list, so data/teduh_companies.csv keeps it.
+- **Project on a no-code row**: the company, plus how much of her name is in
+  TEDUH's (rare words count most), its number, place and units. The developer's
+  own project that fits no row is a `new-spv`, not a name match.
+- **Shown**: the `why` column of teduh_watch.csv, printed under each purple
+  notice -- what matches, what does not, what TEDUH leaves blank.
+- **Tested** 29 Dec 2026 with each company hidden in turn: 265 of 281 tracked
+  ones recognised (235 before), one given to the wrong tracker (Maju Teluk
+  Batik: Setia Awan's, on Lagenda's email and phone), and all 36 of her past
+  answers come out as she gave them. selftest.py keeps the telling ones.
+- `@domain` lines in data/developer_families.csv give a tracker a sister
+  company's email: MGB (LBS's subsidiary), Shang Height (Lagenda's).
 
-The SPV sweep also matches on **email domain** when the SPV's name carries no
-family name. TS Law's SPVs (PLAZA SENTOSA PROPERTIES, L & T REALTY, SKYLINE
-EMBASSY, and 31436's) never say TS LAW, but all register `@tslawland.com`. The domain
-map is built each run from the emails of SPVs already tracked
-(`known_emails()`: `data/teduh_emails.csv` over the one-off crawl
-`data/developers.csv`), skipping webmail, domains shared by two trackers, and
-domains a tracker only borrowed through a JV (tracked SPVs must be at least a
-quarter of that domain's SPVs -- this drops `@sunway.com.my`, which Majestic
-Gen holds through one Sunway JV). A new SPV's own email comes with its row in
-TEDUH's listing, at no extra request. An email
-match is a `new-spv` notice whose label is the domain; never auto-added.
+**Developers with a licence and no project yet** (her ask, 29 Dec 2026: "a
+banner for me to check, it doesn't get a row in the table but it should be
+recorded"). TEDUH's senarai-projek-berlesen page lists a developer from the day
+it is licensed, a median of 137 days before the first permit on the 44 newest
+tracked ones; the rest of the watch reads projects, so could not see them.
+`scripts/new_developers.py` runs last in the watch: the newest codes every
+morning and one older hundred in turn (from 30000, about March 2022), some ten
+questions. The list must be asked by code (`developer-swasta?q=315&type=kod`);
+unfiltered it times out.
+- A company that matches is one line in a purple "Check: N companies look like
+  ..." box on that **developer page** (never an area sheet), and in the +N.
+  **Never a row, never projects.csv.**
+- Approve (one, or "Approve all N") puts it under a folded "On record" line;
+  Dismiss ends it, and its projects are not offered either. A later answer
+  replaces an earlier one.
+- When its first project appears it is an ordinary purple new-spv notice, saying
+  she approved the company, and the record turns to `project`.
+- First run: 33 companies waiting. Developers on area sheets only (Paragon
+  Globe, Kimlun, Tan & Tan...) get none.
 
 `data/teduh_emails.csv` exists since 24 Dec 2026: Brightwood (31234-1, permit
 2 Oct) registers `@armanigroup.com.my`, but the only tracked SPV on that domain
 (31000, added 23 Nov) was "not found" in the crawl, so the watch passed it by.
 fetch_details.py now saves each tracked developer's email as it reads the
-codes, about weekly. Still not catchable: a new SPV on webmail with no family
-name -- a placeholder row (the name watch) is what finds those.
+codes, about weekly. Still not catchable: a new SPV that shares nothing with a
+tracked one -- a placeholder row (the name watch) is what finds those.
 
 The sweep reads **15 pages** of the listing since the same day (it was 5). The
 listing is in developer-code order, not date order: J Rayon (31147-1, a Platinum
 Victory SPV, registered 20 Nov) sat on page 7 and was never seen.
 
-**Colours on the site.** Finds that need her judgment -- `new-spv` (family
-name or email domain) and `name-match` -- are never added, and show **purple**
+**Colours on the site.** Finds that need her judgment -- `new-spv` and
+`name-match` -- are never added, and show **purple**
 (`--check`): a purple-tinted "Check:" banner and a purple `+N` on the tracker
 button. Finds the watch added or that are informational keep a blue-edged
 "Auto:" banner and an orange `+N`. A button can carry both pills.

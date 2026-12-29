@@ -41,7 +41,8 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "teduh_ahead", "watch_prelaunch", "prelaunch_images", "watch_brochures",
              "watch_firecrawl", "firecrawl_test", "find_new_launches", "watch_articles",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
-             "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
+             "rail", "map_data", "map_areas", "napic_tables", "bnm",
+             "match_developers", "new_developers"]:
     try:
         mods[name] = __import__(name)
         ck(True, name)
@@ -238,11 +239,14 @@ if TA:
 # --------------------------------------------------------------------------
 section("new-SPV sweep: family patterns resolve to the right tracker")
 # --------------------------------------------------------------------------
-# The sweep flags a fresh SPV whose name carries a tracked developer's family
-# name. Longest pattern wins, so SETIA AWAN never lands on S P Setia.
+# A family name in a company's name is one of the details compared. Longest
+# pattern wins, so SETIA AWAN never lands on S P Setia.
 try:
+    import new_developers as ND
     import watch_developers as WD
     fams = WD.family_patterns()
+    P_ = WD.read(os.path.join(ROOT, "projects.csv"))
+    MT = ND.build_matcher(P_, [])
     ck(len(fams) >= 20, f"developer_families.csv loads ({len(fams)} patterns)")
     for pemaju, want in [("EXSIM MX4 SDN. BHD.", "exsim"),
                          ("SETIA AWAN HOLDINGS SDN. BHD.", "setiaawan"),
@@ -250,9 +254,9 @@ try:
                          ("SCIENTEX QUATARI SDN. BHD.", "scientex"),
                          ("KHOO SOON LEE REALTY SDN. BHD.", "ksl"),
                          ("JXL KARANGAN DEVELOPMENT SDN. BHD.", "")]:
-        got = WD.family_match(pemaju, fams)
+        got = MT.by_name(pemaju)[0]
         ck(got == want, f"{pemaju[:34]!r} -> {got or 'no match'!r}")
-    ck(not WD.family_match("ECOLOGY SDN. BHD.", fams),
+    ck(not MT.by_name("ECOLOGY SDN. BHD.")[0],
        "ECO matches whole words only, not ECOLOGY")
     # TS Law's SPVs never carry its name; their @tslawland.com email does.
     devs = WD.known_emails()
@@ -262,10 +266,9 @@ try:
     # Brightwood (31234-1), missed Nov-Dec 2026: Armani's domain is learned
     # from a tracked SPV's fresh email, the new SPV's comes with the listing.
     ck(doms.get("armanigroup.com.my") == "armani", "@armanigroup.com.my -> armani")
-    ck(WD.listing_emails([{"id": "31234-1", "kod_pemaju": "31234",
-                           "pemaju": {"emel": "x@armanigroup.com.my"}},
-                          {"id": "1-1", "kod_pemaju": "1", "pemaju": None}])
-       == {"31234": "x@armanigroup.com.my"}, "a new SPV's email is read from the listing row")
+    ck(ND.from_sweep({"kod_pemaju": "31234", "emel": "x@armanigroup.com.my"})["emel"]
+       == "x@armanigroup.com.my" and ND.from_sweep(None)["emel"] == "",
+       "a new SPV's email is read from the listing row")
     ck(WD.SWEEP_PAGES >= 15, "the sweep reaches J Rayon's page (31147-1, page 7), with room")
     # Time budget (3 Dec 2026): a walk cut short resumes where it stopped
     # and wraps round, so no developer is skipped two days running.
@@ -282,21 +285,125 @@ try:
     ck(WD.BUDGET_MIN < 35, f"watch budget {WD.BUDGET_MIN:.0f} min is under the step's 35-minute cap")
     ck("gmail.com" not in doms and WD.email_domain("x@gmail.com") == "",
        "webmail domains never match a developer")
-    # A name-watch hit whose SPV carries another tracker's name is dropped,
-    # unless its email is the searching tracker's own (M Mira, 31 Oct 2026).
     ck(doms.get("mahsing.com.my") == "mahsing", "@mahsing.com.my -> mahsing")
-    labels = {"maxim": "MAXIM", "exsim": "EXSIM", "mahsing": "MAH SING", "brdb": "BRDB"}
-    ck(not WD.belongs_elsewhere("MAXIM HEIGHTS SDN. BHD.", "MMira@mahsing.com.my",
-                                "mahsing", labels, doms),
-       "MAXIM HEIGHTS with a @mahsing.com.my email is kept for Mah Sing")
-    ck(WD.belongs_elsewhere("EXSIM MX4 SDN. BHD.", "syazana.sahimi@exsim.my",
-                            "brdb", labels, doms),
-       "EXSIM MX4 is still dropped from BRDB's name watch")
     ck(WD.name_tokens("Hanya Wahyu @ Taman Wahyu") == ["hanya", "wahyu"],
        f"every distinctive word is searched -> {WD.name_tokens('Hanya Wahyu @ Taman Wahyu')}")
     ck("hanya" in WD.words_of("RESIDENSI HAN-YA WAHYU"), "HAN-YA reads as hanya")
 except Exception as e:                                     # noqa: BLE001
     ck(False, f"family-pattern checks failed to run ({e})")
+
+# --------------------------------------------------------------------------
+section("launch watch: every detail is compared before anything is a match")
+# --------------------------------------------------------------------------
+# Her rule, 29 Dec 2026 (match_developers.py). One detail used to decide. The
+# cases are notices she answered; the companies' details are as TEDUH had them.
+try:
+    import apply_resolutions as AR
+    import match_developers as MD
+    def whose(**d):
+        return MT.match(dict({"kod_pemaju": "99999", "nama_pemaju": "X SDN. BHD."}, **d))
+    ck(whose(emel="a@armanigroup.com.my")[0] == "armani", "a developer's own email domain is enough")
+    ck(whose(nama_pemaju="LAGENDA PROPERTIES X SDN. BHD.")[0] == "", "a family name alone is not enough")
+    t, n, d = whose(nama_pemaju="LAGENDA PROPERTIES X SDN. BHD.", induk="ACME HOLDINGS BERHAD",
+                    induk_no="198901012432 (189740-X)", emel="z@gmail.com")
+    ck(t == "" and [x["says"] for x in d if x["what"] == "parent"] == ["no"],
+       "LAGENDA ETIKA's case: the name fits, the parent (ACME) does not -> no match")
+    ck([x["what"] for x in d] == list(MD.WORDS), "all seven details are looked at, every time")
+    told = MT.told(d, "lagenda")
+    ck("Matches: company name" in told and "ACME" in told and "Not on TEDUH: phone" in told,
+       f"and the notice says what matched, what did not and what is missing -> {told[:60]}...")
+    ck(whose(induk="EXSIM DEVELOPMENT SDN BHD", induk_no="875164-W")[0] == "exsim", "a parent company is enough")
+    ck(whose(emel="car_jb@sunway.com.my")[0] == "",
+       "a joint-venture partner's email is not Majestic Gen's")
+    ck(MD.words("NO.3A10, BLOCK A, PM2/1") == MD.words("No. 3a10, Block A, Pm 2/1"),
+       "one office typed two ways is one office")
+    ck(MD.digits("60342709968") == MD.digits("03-4270 9968"), "one phone typed two ways is one phone")
+    ck(MD.company_ids("X", "201401014460 (1090546-D)") & MD.company_ids("Y", "1090546-D"),
+       "one company number typed two ways is one number")
+    # Rows with no code. Names are weighed by how rare their words are.
+    NW = MD.NameWords([r["projek_nama"] for r in WD.read(WD.INDEX)], WD.words_of)
+    def fits(project, tracker, nama, units=None, yours="", places=(), area=False, developer="", **co):
+        row = {"project": project, "tracker": tracker, "total_units": yours, "developer": developer}
+        co = dict({"kod_pemaju": "99999", "nama_pemaju": "X SDN. BHD."}, **co)
+        return MD.row_match(row, {"nama": nama, "units": units, "company": co}, MT, NW,
+                            WD.name_tokens(project), list(places), area)
+    AG = dict(emel="a@armanigroup.com.my")
+    ck(fits("Brightwood Residence Sungai Besi", "armani", "RESIDENSI BRIGHTWOOD SUNGAI BESI", 204, "204", **AG)[0]
+       == "row", "Brightwood (31234-1) is offered on her row")
+    for project, tracker, nama in [
+            ("Brightwood Residence Sungai Besi", "armani", "TAMAN SUNGAI KARANGAN"),
+            ("Skyline Bukit Bintang", "tslaw", "AMIBA BUKIT BINTANG"),
+            ("Rosewood @ Taman Bestari Alma", "ksl", "RESIDENSI BESTARI"),
+            ("Damansara Heights", "brdb", "SERENE KWASA DAMANSARA"),
+            ("MA Land", "trinitygroup", "30 UNIT RUMAH BERKEMBAR, MA LAND"),
+            ("Lakeside Cove Residences", "hck", "TAMAN CRYSTAL COVE")]:
+        ck(fits(project, tracker, nama, 100)[0] == "", f"{nama[:28]} is not offered as {project[:24]} (she dismissed it)")
+    ck(fits("Damansara Heights", "brdb", "D'NURI RESIDENCES @ KWASA DAMANSARA", 492,
+            nama_pemaju="EXSIM MX4 SDN. BHD.", emel="s@exsim.my")[0] == "",
+       "EXSIM MX4's D'Nuri is not BRDB's Damansara Heights")
+    ck(fits("M Mira", "mahsing", "RESIDENSI M MIRA", 1000, nama_pemaju="MAXIM HEIGHTS SDN. BHD.",
+            emel="MMira@mahsing.com.my")[0] == "row", "M Mira is Mah Sing's though its company says Maxim")
+    ck(fits("Trinity Activerse", "trinitygroup", "TRINITY ONE PJ", 1847, "1847",
+            nama_pemaju="TRINITY ASSETS SDN. BHD.", emel="m@trinitygroup.com.my")[0] == "row",
+       "Trinity Activerse is found by its company and its 1,847 units")
+    ck(fits("Brightwood Residence Sungai Besi", "armani", "SUNGAI UDANG PERMAI", 88, "204", **AG)[0] == "company",
+       "another project of the same developer is a new project of theirs, not her row")
+    v = fits("M Legasi 2", "mahsing", "M LEGASI 1", 300, emel="a@mahsing.com.my")
+    ck(v[0] == "company" and "Number: TEDUH 1, yours 2" in v[1], "M Legasi 1 does not fill the M Legasi 2 row")
+    v = fits("THE SHANG RESIDENCE", "status13", "RESIDENSI SHANG", 449, "898", area=True,
+             developer="LINC VENTURE LAND SDN. BHD.", nama_pemaju="LINC VENTURE LAND SDN. BHD.")
+    ck(v[0] == "row" and "the developer on your row" in v[1], "an area row is compared with the developer typed on it")
+except Exception as e:                                     # noqa: BLE001
+    ck(False, f"matching checks failed to run ({e!r})")
+
+# --------------------------------------------------------------------------
+section("developers with a licence and no project yet: asked, recorded, never a row")
+# --------------------------------------------------------------------------
+try:
+    def listed(kod, projects=0, mula="09 Dec 2026", **k):
+        return ND.from_list(dict({"kodPemaju": kod, "namaPemaju": "NEW CO SDN. BHD.", "jumlahProjek": projects,
+                                  "lesenMula": mula, "emel": "a@armanigroup.com.my"}, **k))
+    rec = [{"kod_pemaju": "39001", "status": "dismissed", "nama": "", "tracker": "armani"}]
+    ls = {k: listed(k, **o) for k, o in {"39001": {}, "39002": {}, "39003": {"projects": 2}, "39004": {"mula": "-"},
+                                         "39005": {"emel": "nobody@gmail.com"}, "39006": {}}.items()}
+    new = ND.update(rec, ls, MT, {"39006"}, "2026-12-29")
+    ck([r["kod_pemaju"] for r in new] == ["39002"],
+       "only a licensed company with no project, not answered or tracked, that matches is put to her")
+    ck(new[0]["status"] == "check" and new[0]["lesen_mula"] == "2026-12-09" and "armanigroup" in new[0]["why"],
+       "it waits as 'check', with its licence date and what matched")
+    ck(ND.hundreds(31545, __import__("datetime").date(2026, 12, 29), True)[0] == 300, "the first run reads from 30000")
+    hs = [ND.hundreds(31545, __import__("datetime").date.fromordinal(739000 + i)) for i in range(16)]
+    ck(all(315 in h and len(h) <= 4 for h in hs) and {h for x in hs for h in x} >= set(range(300, 316)),
+       "each day reads the newest codes and one older hundred; all of them in 16 days")
+    rows_ = [{"kod_pemaju": k, "status": st, "nama": "N", "tracker": "armani", "answered": ""}
+             for k, st in [("1", "check"), ("2", "check"), ("3", "project"), ("4", "accepted")]]
+    ck(AR.apply_companies({"1": "accept", "2": "dismiss", "3": "dismiss", "4": "accept"}, rows_, "2026-12-30")
+       and [r["status"] for r in rows_] == ["accepted", "dismissed", "project", "accepted"],
+       "her answers go on the record; one that has a project by now keeps that")
+    ck(not AR.apply_companies({"1": "accept", "2": "dismiss"}, rows_, "2026-12-31"),
+       "the same answers again change nothing")
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        for name, text in [("companies-armani-31532", "31532 accept\n31531 accept\n"), ("31531", "dismiss"),
+                           ("31234-1", "accept")]:
+            with open(os.path.join(td, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        ck(AR.read_companies(td) == {"31532": "accept", "31531": "dismiss"},
+           "Approve all is one file; a file for one company has the last word")
+        ck(AR.read_answers(td) == {"31234-1": "accept"}, "project answers are read as before")
+    R_ = ND.read_record()
+    codes_ = {c.split("-")[0].strip() for p in P_ for c in (p.get("code") or "").split(",")}
+    trk_ = {p["tracker"] for p in P_} - WD.AREA_TRACKERS
+    bad_ = [r["kod_pemaju"] for r in R_ if r["status"] not in ND.STATUSES or r["tracker"] not in trk_
+            or not r["kod_pemaju"].isdigit()]
+    ck(not bad_ and len({r["kod_pemaju"] for r in R_}) == len(R_), f"the record file is sound ({len(R_)} companies) {bad_ or ''}")
+    src_ = open(os.path.join(ROOT, "scripts", "new_developers.py"), encoding="utf-8").read()
+    ck("write_projects" not in src_ and "auto_add" not in src_, "new_developers.py never writes projects.csv")
+    wf_ = open(os.path.join(ROOT, ".github", "workflows", "watch-launches.yml"), encoding="utf-8").read()
+    ck(wf_.count("data/teduh_new_developers.csv") == 3 and wf_.count("data/teduh_companies.csv") == 2,
+       "the launch watch rebuilds the site for it and commits it")
+except Exception as e:                                     # noqa: BLE001
+    ck(False, f"new-developer checks failed to run ({e!r})")
 
 # --------------------------------------------------------------------------
 section("Check-notice answers: accept fills the right row, dismiss adds nothing")

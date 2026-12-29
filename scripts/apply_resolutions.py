@@ -23,13 +23,20 @@ accepted code is scraped in the same run.
                       own auto-add does.
   dismiss             the notice comes down; nothing else changes.
 
+A company with a licence and no project yet (scripts/new_developers.py) is
+answered the same way in a file named after its developer code, <31535>, or
+several at once in a companies-* file, one "31535 accept" a line. Its status in
+data/teduh_new_developers.csv changes and nothing else does: no row, no code.
+
 The files are left in place as the record of what she decided, and applying
 them again changes nothing. Never fails the run: a bad file is reported and
 skipped.
 """
 import csv, os, sys
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import new_developers as ND
 import watch_developers as WD
 
 ROOT = WD.ROOT
@@ -56,6 +63,44 @@ def read_answers(folder=RESOLVED):
         else:
             print(f"WARN {name}: expected 'accept' or 'dismiss', skipped")
     return out
+
+
+def read_companies(folder=RESOLVED):
+    """{developer code: 'accept' | 'dismiss'}: companies-* files first, so a
+    file for one company has the last word."""
+    out = {}
+    names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    stem = lambda n: os.path.splitext(n)[0].strip()
+    for name in ([n for n in names if n.startswith("companies-")]
+                 + [n for n in names if stem(n).isdigit()]):
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            lines = [x.split() for x in f.read().lower().splitlines() if x.strip()]
+        if stem(name).isdigit():
+            lines = [[stem(name)] + x for x in lines[:1]]
+        for x in lines:
+            answer = ANSWERS.get(x[1]) if len(x) > 1 else None
+            if x[0].isdigit() and answer:
+                out[x[0]] = answer
+            else:
+                print(f"WARN {name}: expected '31535 accept' or '31535 dismiss', skipped {' '.join(x)[:40]}")
+    return out
+
+
+def apply_companies(answers, record, today):
+    """Put her answers on the record, in memory. Returns whether it changed.
+    A later answer replaces an earlier one, until the company has a project."""
+    by_kod = {r["kod_pemaju"]: r for r in record}
+    changed = False
+    for kod, answer in answers.items():
+        r = by_kod.get(kod)
+        status = "accepted" if answer == "accept" else "dismissed"
+        if r is None:
+            print(f"WARN {kod}: not in data/teduh_new_developers.csv, nothing to resolve")
+        elif r["status"] not in (status, "project"):
+            r.update(status=status, answered=today)
+            changed = True
+            print(f"{status.upper()} company {kod} {r['nama']} ({r['tracker']})")
+    return changed
 
 
 def apply(answers, watch, rows, cols):
@@ -106,6 +151,12 @@ def apply(answers, watch, rows, cols):
 
 def main():
     dry = "--dry-run" in sys.argv
+    companies = read_companies()
+    if companies:
+        record = ND.read_record()
+        today = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+        if apply_companies(companies, record, today) and not dry:
+            ND.write_record(record)
     answers = read_answers()
     if not answers:
         print("no resolutions")
