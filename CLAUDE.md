@@ -83,9 +83,10 @@ data/prelaunch_brochures.json    its memory: pages read when, PDFs opened (once)
 scripts/prelaunch_images.py      one building picture per pre-launch card -- see Pre-launch pictures
 scripts/firecrawl_test.py        Firecrawl test, report only, writes nothing -- see Firecrawl test
 scripts/find_new_launches.py     test, report only: launches by developer, news and own sites -- see New launches by developer
-scripts/firecrawl_articles_test.py  test, report only: launches named inside news articles, via Firecrawl
+scripts/watch_articles.py        new launches named inside news articles, one developer a day -- see Article check
 scripts/watch_firecrawl.py       sites GitHub cannot read, via Firecrawl every 2 days -- see Pre-launch via Firecrawl
-data/prelaunch_firecrawl.json    its memory: last run, credits a month, pages and links already seen
+data/prelaunch_firecrawl.json    its memory: last run, credits a month, pages and links already seen; and, under
+                                 "articles", the article check's: developers checked when, articles used
 data/prelaunch_images.csv        every page it looked at, picture kept or why not
 data/prelaunch_images_removed/   her "Wrong picture? Remove" answers, one file per picture id
 scripts/napic.py                 NAPIC market data and her project matches -- see Market page
@@ -851,9 +852,8 @@ no watch step runs it. Results that day:
 "cant just use it for articles?"). Nine developers, 32 of the 47 missed
 projects; matches checked by eye. Headlines alone named 5. Crawl4AI (from a
 Claude session, articles picked by hand) named 20. **Firecrawl named 21**,
-without a key, from GitHub (`scripts/firecrawl_articles_test.py`, report only,
-`.github/workflows/firecrawl-articles-test.yml`), in two goes: 14 with web
-results only, 7 more for the five developers it had nothing for once news
+without a key, from GitHub (a report-only test, since replaced by the live
+script below), in two goes: 14 with web results only, 7 more for the five developers it had nothing for once news
 results (`"sources": ["news", "web"]`) were asked for too. Neither found
 SkyWorld's three or Radium's two.
 - **Free tier speed limit**: refused (429) after 56 requests in one run. Do a
@@ -862,12 +862,54 @@ SkyWorld's three or Radium's two.
   Firecrawl's own list of the projects in an article 5. The two runs cost 177.
 - **Its own list is good enough to use**: it had 13 of the first run's 14, the
   14th (Corus Hotel) without its name. A list entry with no name, or an
-  existing township (Kulai, Kuantan), is noise. `names_for()` in
-  find_new_launches.py takes a bracketed "(Phase 2)" as a project's name and so
-  matched Seroja Gardens Phase 2 to Aura 1: fix before any live use.
+  existing township (Kulai, Kuantan), is noise.
 - A place in the text proves nothing by itself: Alam Damai was Maxim D'Parc,
   Batu Kawan was Seiras, Putrajaya and Mont Kiara were sidebar links.
-- Nothing is live. Every find would be hers to confirm.
+
+**Article check** (built 29 Dec 2026, her "Build article check").
+`scripts/watch_articles.py` is a step in watch-launches.yml after the Firecrawl
+site step (8-minute cap, 420 s budget, `continue-on-error`).
+- **One developer a day**, the one checked longest ago (never checked: the
+  biggest trackers first), so each about once a month. What to search for is
+  `NEWS_NAMES` in find_new_launches.py; a new tracker not in it is searched by
+  its label. When nothing is written about a developer the next is tried, up to
+  three.
+- One search (news + web, a year back the first time, then since a week before
+  its last check), up to 4 articles opened (news outlets first), Firecrawl's
+  list of projects from the 2 fullest. About 18 credits a day (15.5 on
+  average in the first test).
+- **Shares the 800 credits a month** with the site step and keeps 8 a day back
+  for it (`SITE_DAILY`), so articles never cost that step a run.
+- **A list is a machine's reading, so it is checked** (`judge()`): the name
+  must stand in the article's own words; a GDV, land size, launch date or unit
+  count is kept only within 300 letters of the name. "Completed" is not
+  believed when TEDUH has a permit under 3 years old: the first test had M
+  Astra (10168-4, permit Nov 2025) as completed.
+- **What is hers already** (`Hers.project()`): the row's name, its bracketed
+  names, TEDUH's names for its codes, on any tracker; accents, Roman numerals,
+  "Residensi", "Taman" and the developer's own name ignored. A name that adds a
+  number is new ("M Aurora 2"); **a phase or tower of a project of hers is
+  not** ("M Legasi 1 Phase 3") -- the developer watch reports a new phase when
+  TEDUH gives it its code. Earlier notices count, dismissed ones too. When the
+  news calls a row by another name, add that name to its places in
+  data/prelaunch_places.csv (The Reserva = Sherwood Residence, Eco Business
+  Park 9 = IBTEC South). An unnamed site inside a project of hers is taken as
+  that project (a second Batu Kawan site next to Utropolis Batu Kawan would
+  be); the Actions log lists everything left out, with the reason.
+- **A find** is a purple "Check: new in <developer>" on the Pre-launch page
+  (a data/prelaunch_finds.csv line, kind `news`, no project): type, place,
+  launch, GDV, the article's own sentence, and the TEDUH code when the name is
+  in data/projects_index.csv. Accept adds a **no-code** row even then: put the
+  code in with Suggest a project. A site with no name yet is written her way,
+  "Senawang (Lagenda site)", and needs a figure, a date or the word "upcoming"
+  or the like; an industrial or commercial name ends in "(industrial)". A new
+  name in a place where she has a "(... site)" row says it may be that row.
+- Another tracked developer's project goes to that developer's tracker; area
+  trackers never get one. Never writes projects.csv.
+- `--report FILE --only maxim,lbs` writes nothing:
+  `.github/workflows/articles-watch-test.yml` runs it on a claude/ branch
+  push, and judges the same lists on the projects.csv from before the 47 were
+  added. selftest.py runs it against a stand-in Firecrawl.
 
 ## The Market page -- NAPIC (built 8 Dec 2026, live 10 Dec 2026)
 

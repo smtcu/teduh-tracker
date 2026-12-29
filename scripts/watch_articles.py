@@ -75,7 +75,7 @@ DAILY = os.path.join(W.ROOT, "data", "teduh_daily.csv")
 WORDS = " new launches upcoming projects GDV land"
 SKIP = re.compile(r"(?i)facebook\.|instagram\.|tiktok\.|youtube\.|linkedin\.|threads\.|//(?:www\.)?x\.com/|\.pdf(?:$|\?)|"
                   r"propertyguru\.|iproperty\.|mudah\.|gradmalaysia\.|jobstreet\.|wikipedia\.|"
-                  r"/(?:category|tag|author|page)/")          # a list of stories, not one
+                  r"/(?:category|tag|author|page)/|/news/?$")          # a list of stories, not one
 OUTLETS = {"theedgemalaysia.com": "The Edge Malaysia", "edgeprop.my": "EdgeProp", "thestar.com.my": "The Star",
            "starproperty.my": "StarProperty", "nst.com.my": "New Straits Times", "malaymail.com": "Malay Mail",
            "bernama.com": "Bernama", "themalaysianreserve.com": "The Malaysian Reserve",
@@ -97,7 +97,7 @@ PROMPT = ("List every property project, township, industrial park or development
 # ---------------------------------------------------------------- names
 
 ROMAN = {"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7", "viii": "8", "ix": "9"}
-SHORT = [("eco business park", "ebp"), ("bandar bukit raja", "bbr"), ("bukit bintang city centre", "bbcc")]
+SHORT = [("seksyen", "section"), ("eco business park", "ebp"), ("bandar bukit raja", "bbr"), ("bukit bintang city centre", "bbcc")]
 # Left out when names are compared: "Pangsapuri Kita Sejati" is KITA Sejati.
 FILLER = F.NAME_FILLER | {"pangsapuri", "perkhidmatan", "kondominium", "condominium", "condominiums", "condo",
                           "serviced", "service", "apartment", "apartments", "residency", "taman", "malaysia"}
@@ -115,14 +115,15 @@ KIND = DESCRIBES | FILLER | set(
     "high rise highrise low luxury premium affordable mass market freehold leasehold integrated boutique launch launches "
     "service homes home house houses housing terrace terraced terraces semi detached bungalow bungalows villa villas tower "
     "towers block blocks units unit shop shops shoplot shoplots retail office offices hotel business logistics hub soho "
-    "sohos acre acres storey double single building scheme jv joint venture component jalan jln".split())
+    "sohos acre acres storey double single building scheme jv joint venture component jalan jln transit oriented tod "
+    "park parks parklot".split())
 STATEWIDE = set("johor kedah kelantan melaka malacca negeri negri sembilan pahang perak perlis penang pulau pinang sabah "
                 "sarawak selangor terengganu kuala lumpur kl wp wilayah persekutuan putrajaya labuan klang valley greater "
                 "malaysia peninsular peninsula northern southern central eastern western region part iskandar "
                 "north south east west coast".split()) - {"putrajaya"}
 # Left out of a site's place, as the article describes it: "Upcoming landed
 # homes in Taman Melawati" is Taman Melawati, "Corus Hotel site" is Corus Hotel.
-GLUE = KIND - {"taman", "jalan", "jln", "hotel", "tower", "towers", "park", "hub", "office", "offices"}
+GLUE = KIND - {"taman", "jalan", "jln", "hotel", "tower", "towers", "park", "parks", "hub", "office", "offices"}
 FINISHED = re.compile(r"(?i)complet|topped|topping|handed|vacant|delivered|sold[- ]out")
 
 
@@ -172,6 +173,7 @@ class Hers:
     earlier notices from any source, dismissed ones too."""
 
     def __init__(self, rows, finds, index, daily):
+        self.rows = rows
         self.reg = {}       # name -> TEDUH's registrations of it
         for i in index:
             self.reg.setdefault(tuple(key(core(i["projek_nama"]))), []).append(i)
@@ -198,9 +200,8 @@ class Hers:
             for c in codes:
                 variants += reg.get(c, ())
             self.add(t, n, variants)
-            if not codes:
-                at = [w for w in W.place_of(p, self.places)] if t not in W.AREA_WORDS else []
-                self.sites += [(t, n, words(a), False) for a in at if words(a)]
+            if t not in W.AREA_WORDS:       # where it is: "@ Kulai", prelaunch_places.csv
+                self.sites += [(t, n, words(a), "coded" if codes else "no code") for a in W.place_of(p, self.places) if words(a)]
         for f in finds:
             if not (f.get("project") or "").strip() and f.get("tracker"):
                 n = APR.name_from_note(f.get("note") or "")[0]
@@ -226,23 +227,30 @@ class Hers:
 
     def site(self, t, n, row):
         """'Taman Desa (Maxim site)': a place, matched as one."""
-        at = {tuple(w for w in words(W.simple(n)) if w not in KIND - {"park"})}
+        at = {tuple(w for w in words(W.simple(n)) if w not in KIND)}
         if row is not None:
             at |= {tuple(words(a)) for a in W.place_of(row, self.places)}
-        self.sites += [(t, n, list(a), True) for a in at if a and not all(w.isdigit() for w in a)]
+        self.sites += [(t, n, list(a), "site") for a in at if a and not all(w.isdigit() for w in a)]
 
-    def project(self, t, name):
+    def project(self, t, name, place=""):
         """Her row this name is, or ''. The same name on any tracker (a single
         word only on the developer's own or an area sheet: Scientex and Mah
         Sing both have a Jasmine); a longer name that opens with hers, unless
-        what follows is a number ("M Aurora 2" is new, "Emilia Lakeside" is
-        Emilia); or a shorter one that stands in hers (Meridin East)."""
+        what follows is a number ("M Aurora 2" is new) or hers is one word and
+        what follows is more than a kind or a place ("Meria Commercial Hub" is
+        Meria, "Sejati by the Lake" is not Sejati Residences); or a shorter
+        one that stands in hers (Meridin East)."""
         drop = [list(d) for d in self.dev_words(t)]
         k = key(core(name), drop)
         while len(k) > 1 and k[-1] in DESCRIBES:
             k = k[:-1]
         if not k:
             return ""
+        # A name prelaunch_places.csv gives a row: The Reserva is Sherwood Residence.
+        also = next((n for rt, n, a, _ in self.sites if rt == t and len(a) > 1 and [w for w in a if w not in FILLER] == k), "")
+        if also and words(name) != words(place):
+            return also
+        there = set(words(place))
         for rt, shown, rk, whole in self.named:
             own = rt == t
             near = own or rt in W.AREA_WORDS
@@ -252,21 +260,41 @@ class Hers:
                 return shown
             if len(rk) < len(k) and k[:len(rk)] == rk and (len(rk) > 1 or (own and len(rk[0]) >= 4)):
                 rest = k[len(rk):]
-                if not any(w.isdigit() and w != "1" for w in rest):
+                if not any(w.isdigit() and w != "1" for w in rest) and (
+                        len(rk) > 1 or all(w in KIND or w in whole or w in there or w in ("commercial", "hub") for w in rest)):
                     return shown
             if own and inside(k, whole) and (len(k) > 1 or len(k[0]) >= 4):
                 return shown
         return ""
 
-    def at(self, t, place):
-        """Rows of this developer standing for this place: (name, is it a row
-        with no name yet)."""
+    def at(self, t, place, kinds):
+        """This developer's rows for this place, of these kinds: "site" (a row
+        with no name yet), "no code" or "coded"."""
         p = words(place)
-        out = {}
-        for rt, shown, w, unnamed in self.sites:
-            if rt == t and (inside(w, p) or inside([x for x in p if x not in FILLER], w)):
-                out[shown] = unnamed
-        return out
+        return list(dict.fromkeys(shown for rt, shown, w, kind in self.sites if rt == t and kind in kinds
+                                  and (inside(w, p) or inside([x for x in p if x not in FILLER], w))))
+
+    def stands_for(self, t, place, kind):
+        """Her row that already is this unnamed site, or ''. Its own name
+        carries the place (Taman Lagenda Senawang); the place is a township
+        her row is in ("land at Meridin East", Allamanda @ Meridin East), not
+        a whole district; or a row with no code yet is in exactly this place,
+        or in this district and of this kind (an industrial park in Kulai,
+        IBTEC South @ Kulai (industrial))."""
+        trim = lambda x: [w for w in words(x) if w not in FILLER]
+        p, town = trim(place), tuple(words(place)) in self.towns
+        for r in self.rows if p else ():
+            n = " ".join(r["project"].split())
+            if r["tracker"] != t or W.site_named(n):
+                continue
+            front, _, at = n.partition("@")
+            if inside(p, trim(front)) or (not town and trim(re.sub(r"\(.*?\)", " ", at)) == p):
+                return n
+            if not (r.get("code") or "").strip():
+                here = any(rt == t and shown == n and [w for w in a if w not in FILLER] == p for rt, shown, a, _ in self.sites)
+                if here and (not town or n.rstrip().endswith(f"{kind})")):
+                    return n
+        return ""
 
     def teduh(self, t, name):
         """TEDUH's registrations of exactly this name, the developer's own first."""
@@ -275,11 +303,12 @@ class Hers:
         k = tuple(key(core(name), [list(d) for d in dev]))
         if len(bare) < 2:
             return [], False
-        # The name as given, without the developer's name, or with it in front.
+        # The name as given, without the developer's name, or with it in front. One
+        # word and a number is too common to count for another company: Aurora 2.
         same = [i for n in dict.fromkeys([bare, k] + [d + k for d in dev]) if len(n) > 1 for i in self.reg.get(n, ())]
         mine = [i for i in same if i["kod_pemaju"] in self.spv.get(t, ())
                 or any(inside(list(d), words(i["nama_pemaju"])) for d in dev)]
-        return (mine, True) if mine else (same, False)
+        return (mine, True) if mine else (same if sum(not w.isdigit() for w in bare) > 1 else [], False)
 
 
 # ---------------------------------------------------------------- one project from a list
@@ -307,8 +336,9 @@ def nearby(value, text, where):
     v = re.sub(r"\s+", " ", straight(value)).replace(";", ",").strip(" .,-")
     if not v or len(v) > 60:
         return ""
-    around = " ".join(text[max(0, a - NEAR):b + NEAR] for a, b in where).lower()
-    need = re.findall(r"\d[\d.,]*\d|\d", v) or [v.lower()]
+    plain = lambda x: re.sub(r"(?<=\d),(?=\d{3})", "", x)        # 2,922 = 2922
+    around = plain(" ".join(text[max(0, a - NEAR):b + NEAR] for a, b in where).lower())
+    need = re.findall(r"\d[\d.,]*\d|\d", plain(v)) or [v.lower()]
     return v if all(re.search(r"(?<![\d.])" + re.escape(x) + r"(?![\d]|[.,]\d)", around) for x in need) else ""
 
 
@@ -330,11 +360,17 @@ def sentence(text, where, units):
 
 
 def tidy(name):
-    n = re.sub(r"\s+", " ", re.sub(r"[;:|()\[\]\"]+", " ", straight(name))).strip(" -,.")
-    return n[:APR.NAME_MAX - 16].strip()
+    return re.sub(r"\s+", " ", re.sub(r"[;:|()\[\]\"]+", " ", straight(name))).strip(" -,.")
 
 
-def judge(g, swept, text, hers, today):
+def alone(text, t, hers):
+    """A story about this developer and no other she tracks."""
+    low = text.lower()
+    return sum(low.count(s.lower()) for s in hers.said(t)) >= 3 and \
+        not any(names_dev(low, hers.said(o)) for o in hers.devs if o != t)
+
+
+def judge(g, swept, text, hers, today, title=""):
     """(tracker, what is said of it, note): the note is '' when it is not a
     notice, and then the second says why."""
     g = {k: re.sub(r"\s+", " ", str(g.get(k) or "")).strip() for k in FIELDS}
@@ -352,6 +388,8 @@ def judge(g, swept, text, hers, today):
     order = [swept] + [t for t in hers.devs if t != swept]
     if who:
         t = next((t for t in order if any(re.search(rf"\b{re.escape(' '.join(words(s)))}\b", who) for s in hers.said(t))), "")
+        if not t and re.search(r"\bsdn\b", who) and alone(text, swept, hers):
+            t = swept                   # the company set up for it: Versione WKND Sdn Bhd is EcoWorld's
         if not t:
             return swept, f"another developer ({g['developer'][:40]})", ""
     else:
@@ -377,36 +415,33 @@ def judge(g, swept, text, hers, today):
         where = spots(text, spot)
         if not where:
             return t, "the place is not in the article's own words", ""
-        known = hers.project(t, spot) if len(key(spot)) > 1 else ""
-        known = known or next(iter(hers.at(t, spot)), "")
+        known = next(iter(hers.at(t, spot, ("site",))), "") or hers.stands_for(t, spot, g["type"].lower() or "-")
         if known:
             return t, f"yours: {known}", ""
-        head, hint = f"{spot} ({hers.label[t]} site)", ""
+        head = f"{spot} ({hers.label[t]} site)"
+        same = hers.at(t, spot, ("no code", "coded")) or hers.at(t, place, ("no code",))
+        hint = f"you already have '{same[0]}' there: check it is not the same" if same else ""
     else:
         where = spots(text, name) or spots(text, core(name))
         if not where:
             return t, "the name is not in the article's own words", ""
-        known = hers.project(t, name)
+        known = hers.project(t, name, place)
         if known:
             return t, f"yours: {known}", ""
-        head = name
+        head = name[:APR.NAME_MAX - 16].strip()
         # A row waiting for its name, or a no-code one, in the same place. A name
         # that says no more than such a row does is that row (Corus Hotel).
-        same = hers.at(t, f"{name} {place}")
+        spots_of, others = hers.at(t, f"{name} {place}", ("site",)), hers.at(t, f"{name} {place}", ("no code",))
         own = {x for x in w if x not in KIND and x not in dev and not x.isdigit()}
-        known = next((n for n, unnamed in same.items() if unnamed and own and own <= set(words(n))), "")
+        known = next((n for n in spots_of if own and own <= set(words(n))), "")
         if known:
             return t, f"yours: {known}", ""
-        hint = (f"may be your row '{next(iter(same))}', now with a name -- if so, dismiss this and rename that row"
-                if any(same.values()) else
-                f"you already have '{next(iter(same))}' there: check it is not the same" if same else "")
+        hint = (f"may be your row '{spots_of[0]}', now with a name -- if so, dismiss this and rename that row" if spots_of else
+                f"you already have '{others[0]}' there: check it is not the same" if others else "")
 
     if not who:
         close = " ".join(text[max(0, a - NEAR):b + NEAR] for a, b in where).lower()
-        whole = text.lower()        # a story about this developer and no other she tracks
-        alone = sum(whole.count(s.lower()) for s in hers.said(t)) >= 3 and \
-            not any(names_dev(whole, hers.said(o)) for o in hers.devs if o != t)
-        if not alone and not names_dev(close, hers.said(t)):
+        if not names_dev(close, hers.said(t)) and not alone(text, t, hers):
             return t, "no developer given", ""
     kind = g["type"].lower().strip()
     kind = kind if kind in ("residential", "commercial", "industrial", "mixed") else "type not stated"
@@ -419,7 +454,8 @@ def judge(g, swept, text, hers, today):
     units = "".join(re.findall(r"\d+", (re.findall(r"\d[\d,]*", figures["units"]) or [""])[0]))
     facts = [place if not nameless or place != spot else "", kind]
     facts += [f"launch: {figures['launch']}" if figures["launch"] else "",
-              ("GDV " + re.sub(r"(?i)\bgdv\b|gross development value", "", figures["gdv"]).strip(" of")) if figures["gdv"] else "",
+              "GDV " + re.sub(r"(?i)\b(?:potential|estimated)?\s*(?:gdv|gross development value)(?:\s+of)?\b", "",
+                              figures["gdv"]).strip() if figures["gdv"] else "",
               figures["size"], f"{int(units):,} units" if units else ""]
     old = (today - timedelta(days=365 * OLD_YEARS)).isoformat()
     reg, mine = hers.teduh(t, name) if not nameless else ([], False)
@@ -436,7 +472,7 @@ def judge(g, swept, text, hers, today):
             facts.append(f"on TEDUH as {i['kod_projek']} {i['projek_nama']} ({i['nama_pemaju']}{homes})")
     facts += [hint.replace(" -- ", ", ")]
     say = sentence(text, where, units)
-    facts.append(f"The article: \"{say}\"" if say else "")
+    facts.append(f"The article: \"{say}\"" if say and words(say) != words(title) else "")
     note = f"{head} ({hers.label[t]}) -- " + "; ".join(x.replace(";", ",") for x in facts if x)
     return t, "new", note
 
@@ -581,7 +617,7 @@ def notices(block, hers, today):
         title = re.sub(r"\s+", " ", straight(p["r"]["title"])).replace(";", ",").replace('"', "'").strip(" .")[:110]
         paper = outlet(p["r"]["url"])
         for g in p["got"]:
-            t, why, note = judge(g, block["t"], p["text"], hers, today)
+            t, why, note = judge(g, block["t"], p["text"], hers, today, p["r"]["title"])
             p["said"].append((t, why, note))
             if not note:
                 continue
@@ -657,6 +693,10 @@ def main(argv=None):
               f"listed, {len(b['new'])} new, {b['credits']:g} credits" + (f" -- {b['error']}" if b["error"] else ""), flush=True)
         for r in b["new"]:
             print(f"    new in {hers.label[r['tracker']]}: {r['note'][:150]}")
+        for p in b["projects"]:         # and what it left out, so a wrong skip can be seen in the log
+            for g, (_, why, note) in zip(p["got"], p["said"]):
+                if not note:
+                    print(f"    left out: {str(g.get('name') or g.get('place') or '-')[:60]} -- {why}")
         if b["done"] and not report:
             swept[t] = today.isoformat()
         read.update({F.key_of(u): today.isoformat() for u in b.get("used", [])})

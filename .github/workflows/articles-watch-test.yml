@@ -24,7 +24,10 @@ on:
     inputs:
       only:
         description: "Tracker keys, comma separated"
-        default: "paramount,ecoworld,simedarby,lbs"
+        default: "maxim,mahsing,avaland,lagenda"
+      since:
+        description: "Days back, as a later check searches (blank: a year)"
+        default: ""
 
 permissions:
   contents: read
@@ -43,17 +46,10 @@ jobs:
       - name: Read the news through Firecrawl (report only)
         env:
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-          ONLY: ${{ inputs.only || 'paramount,ecoworld,simedarby,lbs' }}
+          ONLY: ${{ inputs.only || 'gamuda,uem,exsim,chinhin' }}
+          SINCE: ${{ inputs.since }}
         run: |
           git show 'ada4c5b^:projects.csv' > /tmp/before.csv
-          python scripts/watch_articles.py --only "$ONLY" --budget 900 --before /tmp/before.csv --report report.md
+          python scripts/watch_articles.py --only "$ONLY" ${SINCE:+--since "$SINCE"} --budget 900 --before /tmp/before.csv --report report.md
           cat report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
-      # A developer's later checks look back only to its last one.
-      - name: The same with a short window (report only)
-        env:
-          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-        run: |
-          python scripts/watch_articles.py --only spsetia --since 40 --report report2.md
-          cat report2.md
-          cat report2.md >> "$GITHUB_STEP_SUMMARY"

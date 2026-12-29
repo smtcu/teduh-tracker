@@ -951,13 +951,15 @@ if WA and WF and WPm:
     # that day (copied here, so renaming a row never fails the pre-flight).
     _h = WA.Hers([_row("maxim", "Residensi Maxim Alam", "31046-1", "Maxim"), _row("mahsing", "M Grand Minori", "1-1", "Mah Sing"),
                   _row("mahsing", "Allamanda 5 & 6 @ Meridin East", "2-1", "Mah Sing"), _row("mahsing", "M AURORA", "3-1", "Mah Sing"),
-                  _row("lbs", "Pangsapuri Kita Sejati", "4-1", "LBS"), _row("simedarby", "Emilia", "5-1", "Sime Darby"),
+                  _row("lbs", "Pangsapuri Kita Sejati", "4-1", "LBS"), _row("paramount", "Sejati Residences 3-Storey Park Homes", "5-1", "Paramount"),
+                  _row("avaland", "Meria @ Cybersouth (commercial)", "", "Avaland"), _row("lagenda", "La Lumiere (Nova/Lyra phases)", "6-1", "Lagenda"),
                   _row("ecoworld", "EBP 8 (Eco Business Park, industrial)", "", "Ecoworld")], [],
                  [{"kod_projek": "31046-1", "kod_pemaju": "31046", "nama_pemaju": "", "projek_nama": "RESIDENSI MAXIM D'PARC",
                    "daerah": "", "unit": "0", "permit_mula": ""}], [])
     for _t, _n, _want in [("maxim", "Maxim D\u2019Parc", True), ("mahsing", "M Grand Minori Phase 2", True),
                           ("mahsing", "Meridin East", True), ("mahsing", "M Aurora 2", False), ("lbs", "KITA Sejati", True),
-                          ("ecoworld", "Eco Business Park VIII", True), ("ecoworld", "Eco Business Park 7", False), ("simedarby", "Emilia Lakeside", True)]:
+                          ("ecoworld", "Eco Business Park VIII", True), ("ecoworld", "Eco Business Park 7", False), ("avaland", "Meria Commercial Hub", True),
+                          ("paramount", "Sejati by the Lake", False), ("lagenda", "La Lumi\u00e9re", True)]:
         ck(bool(_h.project(_t, _n)) == _want, f"articles: {_n} is {'hers' if _want else 'new'} (got {_h.project(_t, _n)!r})")
     _src = open(os.path.join(ROOT, "scripts", "watch_articles.py"), encoding="utf-8").read()
     ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and not re.search(r"print\([^)]*\.key\b", _src),
