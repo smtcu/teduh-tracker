@@ -176,6 +176,9 @@ def inside(a, b):
     return bool(a) and any(b[i:i + len(a)] == a for i in range(len(b) - len(a) + 1))
 
 
+EARLIER = "an earlier notice, "
+
+
 class Hers:
     """What she already has: every row by every name it goes by, and the
     earlier notices from any source, dismissed ones too."""
@@ -215,9 +218,10 @@ class Hers:
             if not (f.get("project") or "").strip() and f.get("tracker"):
                 n = APR.name_from_note(f.get("note") or "")[0]
                 if n and W.site_named(n):
-                    self.site(f["tracker"], n, None)
+                    if not W.not_homes(n):
+                        self.site(f["tracker"], n, None)
                 elif n:
-                    self.add(f["tracker"], n, [n], "an earlier notice, ")
+                    self.add(f["tracker"], n, [n], EARLIER)
 
     def said(self, t):
         """How the news writes this developer, in the names watch_prelaunch uses."""
@@ -237,9 +241,8 @@ class Hers:
     def site(self, t, n, row):
         """'Taman Desa (Maxim site)': a place, matched as one."""
         at = {tuple(w for w in words(W.simple(n)) if w not in KIND)}
-        if row is not None:
-            at |= {tuple(words(a)) for a in W.place_of(row, self.places)}
-        self.sites += [(t, n, list(a), "site") for a in at if a and not all(w.isdigit() for w in a)]
+        at |= {tuple(words(a)) for a in W.place_of(row or {"tracker": t, "project": n}, self.places)}
+        self.sites += [(t, n, list(a), "notice" if row is None else "site") for a in at if a and not all(w.isdigit() for w in a)]
 
     def project(self, t, name, place=""):
         """Her row this name is, or ''. The same name on any tracker (a single
@@ -278,7 +281,8 @@ class Hers:
 
     def at(self, t, place, kinds):
         """This developer's rows for this place, of these kinds: "site" (a row
-        with no name yet), "no code" or "coded"."""
+        with no name yet), "notice" (an earlier notice of one), "no code" or
+        "coded"."""
         p = words(place)
         return list(dict.fromkeys(shown for rt, shown, w, kind in self.sites if rt == t and kind in kinds
                                   and (inside(w, p) or inside([x for x in p if x not in FILLER], w))))
@@ -476,7 +480,7 @@ def judge(g, swept, text, hers, today, title=""):
             spot = "Kuala Lumpur"
         if not where:
             return t, "the place is not in the article's own words", ""
-        known = next(iter(hers.at(t, spot, ("site",))), "") or hers.stands_for(t, spot)
+        known = next(iter(hers.at(t, spot, ("site", "notice"))), "") or hers.stands_for(t, spot)
         if known:
             return t, f"yours: {known}", ""
         head = f"{spot} ({hers.label[t]} site)"
@@ -487,14 +491,16 @@ def judge(g, swept, text, hers, today, title=""):
         if not where:
             return t, "the name is not in the article's own words", ""
         known = hers.project(t, name, place)
-        if known:
+        # A shop or factory project she turned down ("... (commercial)") does not
+        # hide homes that open there later under the same name.
+        if known and not (known.startswith(EARLIER) and W.not_homes(known) and kind in ("residential", "homes on commercial title")):
             return t, f"yours: {known}", ""
         head = name[:APR.NAME_MAX - 16].strip()
         # A row waiting for its name, or a no-code one, in the same place. A name
         # that says no more than such a row does is that row (Corus Hotel).
         spots_of, others = hers.at(t, f"{name} {place}", ("site",)), hers.around(t, f"{name} {place}")
         own = {x for x in w if x not in KIND and x not in dev and not x.isdigit()}
-        known = next((n for n in spots_of if own and own <= set(words(n))), "")
+        known = next((n for n in spots_of + hers.at(t, f"{name} {place}", ("notice",)) if own and own <= set(words(n))), "")
         if known:
             return t, f"yours: {known}", ""
         hint = (f"may be your row '{spots_of[0]}', now with a name -- if so, dismiss this and rename that row" if spots_of else

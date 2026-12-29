@@ -574,12 +574,16 @@ row leaves the list the day it gets a code; its finds stay in the files.
 no-code rows she took off Pre-launch: finished projects TEDUH never listed
 (Villaria). Since 29 Dec 2026 **the page is homes only** (her call: "remove
 commercial or industrial from pre-launch"): a row whose closing bracket says
-industrial or commercial is off by itself (`not_homes()`), and the off file
-holds the three whose name does not say it (The NeX Phase 2, Lot 149 @ KLCC,
-Binastra Business Park). 11 went, 85 rows to 74. Mixed projects, suites and
+industrial or commercial is off by itself (`not_homes()`); one whose name does
+not say it goes in the off file. Mixed projects, suites and
 serviced apartments stay: suites on commercial land are homes. Editing the off
 file on main rebuilds the site. Rows off stay on their tracker; the page and the daily and Firecrawl
 watches skip them (`no_code_rows()` in watch_prelaunch.py).
+The 11 such rows of that day (The NeX Phase 2, Lot 149 @ KLCC, Binastra Business
+Park, EBP 8, IBTEC South, KLOOP, Meria @ Cybersouth...) were then **deleted from
+their developer trackers too** (her call, same day). Do not add them back. Their
+12 finds lines stay as dismissed notices ("row deleted 29 Dec 2026"), which is
+what stops the article check from offering them again: keep those lines.
 
 - `data/prelaunch_finds.csv` -- one line per sign of life (an ad, a news item,
   an agent page): stage, event date, ad start date, permit, developer or agent
@@ -897,10 +901,10 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   "Residensi", "Taman" and the developer's own name ignored. A name that adds a
   number is new ("M Aurora 2"); **a phase or tower of a project of hers is
   not** ("M Legasi 1 Phase 3") -- the developer watch reports a new phase when
-  TEDUH gives it its code. Earlier notices count, dismissed ones too. When the
+  TEDUH gives it its code. Earlier notices count, dismissed ones too, but one named "(commercial)"
+  or "(industrial)" does not hide homes built there later. When the
   news calls a row by another name, add that name to its places in
-  data/prelaunch_places.csv (The Reserva = Sherwood Residence, Eco Business
-  Park 9 = IBTEC South). An unnamed site is taken as hers
+  data/prelaunch_places.csv (The Reserva = Sherwood Residence). An unnamed site is taken as hers
   only when a row's name or TEDUH's name says that place and nothing else; next
   to a named project of hers it is a notice that names the row. The Actions log lists everything left out, with the reason.
 - **Left out as noise** (the first run on Gamuda, UEM, Exsim and Chin Hin gave

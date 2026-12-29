@@ -94,10 +94,9 @@ chinhin,Chin Hin,,9,Botanica Hills,"30907-1,30907-2",,,2025-08-27,231,,,,,
 chinhin,Chin Hin,,10,Dawn KLCC,30629-2,,,2024-08-01,492,,,,,
 chinhin,Chin Hin,,11,Ophira Resort Residences,,,,,1546,,No TEDUH code,,,
 chinhin,Chin Hin,,12,Residensi Sempurna,30482-1,SUNRICH VICTORY SDN. BHD.,,2026-01-09,1266,,,,,
-chinhin,Chin Hin,,13,The NeX Phase 2,,,,,,,No TEDUH code,,,"2027 upcoming launch (1Q2027), Kota Damansara; GDV RM612mil."
-chinhin,Chin Hin,,14,Alvera,,,,,,,No TEDUH code,,,"2027 upcoming launch (1Q2027), Taman Melawati; serviced apartments, GDV RM503mil."
-chinhin,Chin Hin,,15,Elios Hills,,,,,,,No TEDUH code,,,"2027 upcoming launch (3Q2027), Taman Puncak Jalil; landed."
-chinhin,Chin Hin,,16,Mixed use development in Jln Sultan Ismail,,,,,,,No TEDUH code,,,"2027 upcoming launch (3Q2027), Jalan Sultan Ismail, KL; Phase 1 GDV RM2.11bil."
+chinhin,Chin Hin,,13,Alvera,,,,,,,No TEDUH code,,,"2027 upcoming launch (1Q2027), Taman Melawati; serviced apartments, GDV RM503mil."
+chinhin,Chin Hin,,14,Elios Hills,,,,,,,No TEDUH code,,,"2027 upcoming launch (3Q2027), Taman Puncak Jalil; landed."
+chinhin,Chin Hin,,15,Mixed use development in Jln Sultan Ismail,,,,,,,No TEDUH code,,,"2027 upcoming launch (3Q2027), Jalan Sultan Ismail, KL; Phase 1 GDV RM2.11bil."
 exsim,Exsim,,1,Branniganz Suites,30784-1,LEMBARAN BERUNTUNG SDN. BHD.,,2024-08-14,269,,,,,
 exsim,Exsim,,2,D'Clover Residences,20011-3,MIGHTYPROP  SDN. BHD.,,2023-01-20,593,,,,,
 exsim,Exsim,,3,D'Evia Residences @ Kwasa Damansara,31064-1,EXSIM MX4 SDN. BHD.,,2026-06-04,440,,,,,
@@ -907,7 +906,7 @@ spsetia,SP Setia,,119,SETIA ECOHILL 2,14421-23,SETIA ECOHILL 2 SDN. BHD.,,2026-1
 spsetia,SP Setia,,120,RESIDENSI LAMAN AYU,7180-42,YUKONG DEVELOPMENT (PTE) LIMITED,,2026-12-03,646,,,,,
 mbworld,MB World,,13,VISTA TIARA 3,30688-3,MB WORLD PROPERTIES SDN. BHD.,,2026-12-04,598,,,,,
 spsetia,SP Setia,,121,TAMAN RINTING,2387-24,TAMAN GUNONG HIJAU SDN. BHD.,,2026-12-04,64,,,,,
-chinhin,Chin Hin,,17,TAMAN BUKIT BOTANI,30907-3,STELLAR TRINITY SDN. BHD.,,2026-12-07,122,,,,,
+chinhin,Chin Hin,,16,TAMAN BUKIT BOTANI,30907-3,STELLAR TRINITY SDN. BHD.,,2026-12-07,122,,,,,
 spsetia,SP Setia,,122,TAMAN SETIA TROPIKA,8118-83,SETIA INDAH SDN. BHD.,,2026-12-14,40,,,,,
 exsim,Exsim,,27,THE CAPEHAUZ,31088-3,EXSIM WATERFRONT SDN. BHD.,,2026-12-15,596,,,,,
 brdb,BRDB,,21,Asmara Residences,,Sabah,,,,,Added from the pre-launch watch on 2026-12-17,,,
@@ -930,24 +929,16 @@ ecoworld,Ecoworld,,83,Lyna @ Eco Ardence,,,,,,,No TEDUH code,,,"2027 upcoming la
 myra,Myra,,22,Myra Tenuman Halaman 3,,,,,62,,No TEDUH code,,,"2027 upcoming launch (2Q2027), Shah Alam; residential (landed)."
 simedarby,Sime Darby,,107,Kulai (new township),,SIME DARBY PROPERTY (KULAI) SDN. BHD.,,,,,No TEDUH code,,,"2028 upcoming launch, Kulai Johor; mixed (landed homes and commercial), GDV RM3bil."
 avaland,Avaland,,11,Aetas Taman U-Thant,,,,,,,No TEDUH code,,,"2028 upcoming launch, KL; residential (condominium), GDV RM707mil."
-mahsing,Mah Sing,,24,"MS Industrial Park @ Kulai (Phase 2, industrial)",,,,,,,No TEDUH code,,,"2027 upcoming launch (1Q2027), Kulai Johor; industrial (factories)."
-mahsing,Mah Sing,,25,M Tiara II,,,,,,,No TEDUH code,,,"Was due 3Q2026, Skudai Johor; mixed (landed and high-rise homes, shops), 100 acres."
-mahsing,Mah Sing,,26,Corus Hotel (Mah Sing site),,,,,,,No TEDUH code,,,"Was due 4Q2026, Jalan Ampang KL; residential (serviced apartments), GDV RM1.28bil."
-mahsing,Mah Sing,,27,M Cora,,,,,,,No TEDUH code,,,"Was due 2H2026, Penang; mixed (condominiums and commercial suites), GDV RM528mil."
-mahsing,Mah Sing,,28,M Hana,,,,,,,No TEDUH code,,,"Was in Mah Sing's 2026 plan, Puchong; mixed (homes and retail lots)."
-ecoworld,Ecoworld,,84,"EBP 8 (Eco Business Park, industrial)",,,,,,,No TEDUH code,,,2027 upcoming launch; industrial (business park).
-ecoworld,Ecoworld,,85,IBTEC South @ Kulai (industrial),,,,,,,No TEDUH code,,,"2028 upcoming launch (1Q2028), Kulai Johor; industrial, 316 acres with JLand, GDV RM1.007bil."
-simedarby,Sime Darby,,108,BBR North @ Kuala Selangor (industrial),,,,,,,No TEDUH code,,,"2027 upcoming launch (2H2027), Kuala Selangor; industrial and logistics, 1,021.9 acres."
-uem,UEM,,25,Gerbang Nusajaya (UEM and AME industrial site),,,,,,,No TEDUH code,,,"First phase by end-2027, Iskandar Puteri Johor; industrial, 402 acres, GDV RM4bil."
-uem,UEM,,26,Kelana Jaya (UEM Sunrise site),,,,,,,No TEDUH code,,,"Upcoming, no launch date; Kelana Jaya; mixed (homes and retail), GDV RM1.1bil."
+mahsing,Mah Sing,,24,M Tiara II,,,,,,,No TEDUH code,,,"Was due 3Q2026, Skudai Johor; mixed (landed and high-rise homes, shops), 100 acres."
+mahsing,Mah Sing,,25,Corus Hotel (Mah Sing site),,,,,,,No TEDUH code,,,"Was due 4Q2026, Jalan Ampang KL; residential (serviced apartments), GDV RM1.28bil."
+mahsing,Mah Sing,,26,M Cora,,,,,,,No TEDUH code,,,"Was due 2H2026, Penang; mixed (condominiums and commercial suites), GDV RM528mil."
+mahsing,Mah Sing,,27,M Hana,,,,,,,No TEDUH code,,,"Was in Mah Sing's 2026 plan, Puchong; mixed (homes and retail lots)."
+uem,UEM,,25,Kelana Jaya (UEM Sunrise site),,,,,,,No TEDUH code,,,"Upcoming, no launch date; Kelana Jaya; mixed (homes and retail), GDV RM1.1bil."
 avaland,Avaland,,12,Artisan,,,,,,,No TEDUH code,,,2027 upcoming launch (2Q2027); place and type not stated.
-avaland,Avaland,,13,Meria @ Cybersouth (commercial),,,,,,,No TEDUH code,,,"Selling now, Dengkil; commercial (190 shop units), GDV RM370mil."
-avaland,Avaland,,14,Jalan Putra (Avaland site),,,,,,,No TEDUH code,,,"Planned, no launch date; KL; type not stated, 3.2 acres, GDV RM906mil."
+avaland,Avaland,,13,Jalan Putra (Avaland site),,,,,,,No TEDUH code,,,"Planned, no launch date; KL; type not stated, 3.2 acres, GDV RM906mil."
 gamuda,Gamuda Land,,2,Silicon Island @ Penang (Gamuda Land project),,,,,,,No TEDUH code,,,"2028 upcoming launch, Penang; type not stated."
 lagenda,Lagenda,,38,Taman Lagenda Senawang,,,,,,,No TEDUH code,,,"Was due 2H2026, Negeri Sembilan; residential (terraces), 138 acres, GDV RM560mil."
 lagenda,Lagenda,,39,Sungai Petani (Lagenda new township),,,,,,,No TEDUH code,,,"Bookings reported from Nov 2026, Kedah; mixed (about 8,000 homes, some commercial), 855 acres, GDV RM2bil."
-lbs,LBS,,28,KLOOP @ Klebang (commercial),,,,,,,No TEDUH code,,,"Previewed Dec 2026, Melaka; commercial (shop offices), GDV over RM400mil."
-setiaawan,Setia Awan,,19,Tanjong Malim Hi-Tech Park (industrial),,,,,,,No TEDUH code,,,"Launched 21 Sep 2026, Perak; industrial with 168 commercial units (Ionera), 447 acres, GDV RM1.4bil."
 radium,Radium,,6,Cheras Velodrome (Radium site),,,,,,,No TEDUH code,,,"Was due 2H2026, Cheras KL; mixed (serviced apartments and commercial), 13 acres, GDV RM2.54bil."
 radium,Radium,,7,OUG (Radium site),,,,,,,No TEDUH code,,,"Was due 2H2026, KL; residential (open-market and affordable homes), 26.8 acres, GDV RM2.4bil."
 sks,SKS,,12,Capital City Mall @ Tampoi (SKS and MB World site),,,,,,,No TEDUH code,,,"Planned, no launch date; Johor Bahru; mixed (1,320 serviced apartments, 315-room hotel), GDV RM680mil."
@@ -961,7 +952,6 @@ malton,Malton,,7,W City Larkinton @ Larkin (Malton site),,,,,,,No TEDUH code,,,"
 paramount,Paramount,,36,Batu Kawan (Paramount site),,,,,,,No TEDUH code,,,"Planned, no launch date; Penang; mixed (homes and commercial), 18.97 acres, GDV RM744mil."
 paramount,Paramount,,37,U-Thant villas (Paramount site),,,,,,,No TEDUH code,,,"Planned, no launch date; KL; residential (redevelopment of 93 condo villas), GDV RM300mil."
 paramount,Paramount,,38,Precinct 7 @ Putrajaya (Paramount site),,,,,,,No TEDUH code,,,"Planned, no launch date; type not stated, 2.62 acres, GDV RM323mil."
-exsim,Exsim,,30,Lot 149 @ KLCC (Exsim site),,,,,,,No TEDUH code,,,"Planned, no launch date; Jalan Ampang KL; commercial (hotel, hotel residences, mall), 1.6 acres."
 tslaw,TS Law,,8,Taman Desa (TS Law site),,TSLAW Land,,,,,No TEDUH code,,,"In the works, no launch date; KL; type not stated."
 skyworld,Skyworld,,10,Mont Kiara (SkyWorld project),,,,,,,No TEDUH code,,,"After Mar 2027, no launch date; residential (higher-end, X-Premier series)."
 skyworld,Skyworld,,11,Batu Caves (SkyWorld project),,,,,,,No TEDUH code,,,"After Mar 2027, no launch date; residential (affordable)."
@@ -970,4 +960,3 @@ majesticgen,Majestic Gen,,11,Semenyih (Majestic Gen 50-acre site),,,,,,,No TEDUH
 scientex,Scientex,,103,Pulai (Scientex land),,,,,,,No TEDUH code,,,"Land deal to complete Mar 2027, Johor Bahru; type not stated, 502.6 acres."
 spsetia,SP Setia,,124,Kinrara (two S P Setia sites),,S P Setia,,,,,No TEDUH code,,,"Planned, no launch date; Puchong; type not stated, 283 ha, GDV RM5.3bil."
 binastra,Binastra,,4,Binastra Embassy,,,,,,,No TEDUH code,,,"Upcoming, no launch date; KLCC; type not stated."
-binastra,Binastra,,5,Binastra Business Park (Subang Airport site),,,,,,,No TEDUH code,,,"Upcoming, no launch date; Subang Airport; type not stated, the name suggests industrial."

@@ -999,6 +999,25 @@ if WA and WF and WPm:
         if "Dutch" in _g["name"]:
             ck(_note.startswith("Dutch Lady (") and WPm.site_named(WA.APR.name_from_note(_note)[0]),
                f"articles: a site with no name yet is named by its place (got {_note[:60]!r})")
+    # A row she deleted stays as a dismissed notice: not offered again, never
+    # called her row, and a shop or factory project hides no homes built there.
+    _gone = lambda t, note: {"tracker": t, "project": "", "status": "dismissed", "note": note}
+    _h = WA.Hers([_row("chinhin", "Alvera", "", "Chin Hin"), _row("exsim", "Hanaz", "1-1", "Exsim"),
+                  _row("lbs", "Sejati", "2-1", "LBS"), _row("uem", "Aspira", "3-1", "UEM")],
+                 [_gone("chinhin", "The NeX Phase 2 (Chin Hin) -- The Edge"), _gone("exsim", "Lot 149 @ KLCC (Exsim site) (Exsim) -- EdgeProp"),
+                  _gone("lbs", "KLOOP @ Klebang (commercial) (LBS) -- NST"),
+                  _gone("uem", "Gerbang Nusajaya (UEM and AME industrial site) (UEM) -- The Edge")], [], [])
+    _story = WA.norm_text("Chin Hin has The NeX Phase 2. Exsim plans a 1.6-acre site at KLCC, and Exsim's Zenka in KLCC. "
+                          "LBS has KLOOP and KLOOP Residences in Klebang. UEM Sunrise has 40 acres at Gerbang Nusajaya.")
+    for _t, _g, _want in [("chinhin", {"name": "The NeX Phase 2", "type": "mixed"}, "yours: an earlier notice, The NeX Phase 2"),
+                          ("exsim", {"name": "mixed-use project", "place": "KLCC", "type": "mixed"}, "yours: Lot 149 @ KLCC (Exsim site)"),
+                          ("exsim", {"name": "Zenka", "place": "KLCC", "type": "residential", "status": "planned"}, "new"),
+                          ("lbs", {"name": "KLOOP", "type": "mixed"}, "yours: an earlier notice, KLOOP @ Klebang (commercial)"),
+                          ("lbs", {"name": "KLOOP Residences", "type": "residential", "status": "planned"}, "new"),
+                          ("uem", {"name": "", "place": "Gerbang Nusajaya", "type": "residential", "size": "40 acres"}, "new")]:
+        _, _why, _note = WA.judge({"developer": _h.said(_t)[0], **_g}, _t, _story, _h, _date(2026, 12, 29))
+        ck(_why == _want, f"articles, deleted row: '{_g['name'] or _g['place']}' -- {_want} (got {_why!r})")
+        ck("your row" not in _note and "you already have" not in _note, f"articles: a deleted row is not called hers ({_note[:80]!r})")
     _src = open(os.path.join(ROOT, "scripts", "watch_articles.py"), encoding="utf-8").read()
     ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and not re.search(r"print\([^)]*\.key\b", _src),
        "watch_articles.py never writes projects.csv and never prints the key")
