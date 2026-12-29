@@ -342,16 +342,17 @@ def save_memory(mem, today):
         fh.write("\n")
 
 
-def mark_run(note):
+def mark_run(note, run=MARK, label=RUN_LABEL):
     """This step's line in data/prelaunch_runs.csv, in Malaysian time (the
-    Pre-launch page lists every line under "Updated on its own schedule")."""
+    Pre-launch page lists every line under "Updated on its own schedule").
+    watch_articles.py writes its own line through it."""
     rows = W.read(W.RUNS)
     cols = list(rows[0].keys()) if rows else ["run", "label", "last_run", "note"]
     now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
-    mine = next((r for r in rows if r.get("run") == MARK), None)
+    mine = next((r for r in rows if r.get("run") == run), None)
     if mine is None:
         mine = {c: "" for c in cols}
-        mine.update(run=MARK, label=RUN_LABEL)
+        mine.update(run=run, label=label)
         rows.append(mine)
     mine.update(last_run=now, note=note)
     with open(W.RUNS, "w", newline="", encoding="utf-8") as fh:

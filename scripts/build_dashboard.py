@@ -4257,7 +4257,9 @@ function plHead(note) {
   const cut = first.indexOf(' -- ');
   if (cut >= 0) { rest = first.slice(cut + 4).trim(); first = first.slice(0, cut).trim(); }
   let name = first, dev = '';
-  const m = first.match(/^(.*?)\s*\(([^()]*)\)\s*(.*)$/);
+  /* The last bracket is the developer when the name ends in one of its own,
+     as Accept reads it: "Senawang (Lagenda site) (Lagenda)" (29 Dec 2026). */
+  const m = first.match(/^(.*\))\s*\(([^()]*)\)()$/) || first.match(/^(.*?)\s*\(([^()]*)\)\s*(.*)$/);
   if (m && m[1]) { name = m[1]; dev = m[2]; if (m[3]) rest = [m[3].replace(/^[,\s]+/, ''), rest].filter(Boolean).join(', '); }
   if (cut < 0 && name.length > 60 && name.includes(',')) {
     const c = name.indexOf(',');

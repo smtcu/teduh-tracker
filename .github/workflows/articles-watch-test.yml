@@ -1,0 +1,51 @@
+name: New launches in news articles (test run)
+
+# Report only, built 29 Dec 2026 before the article check goes live in the
+# launch watch (scripts/watch_articles.py): what it would put on the
+# Pre-launch page for a few developers, on the run's Summary page. Nothing is
+# committed and no data file is written: read-only access, --report.
+#
+# The "before" column judges the same lists on projects.csv as it was before
+# the 47 projects of the 28 Dec 2026 hand search were added (commit ada4c5b),
+# so the run also shows how many of them the check would have found.
+#
+# Firecrawl is asked without a key (its keyless free tier) unless a
+# FIRECRAWL_API_KEY secret exists -- set by her in GitHub, never in this file.
+# About 18 credits a developer. Runs when the script or this file changes on a
+# claude/ branch, or from the Actions tab.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'scripts/watch_articles.py'
+      - '.github/workflows/articles-watch-test.yml'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Tracker keys, comma separated"
+        default: "maxim,mahsing,avaland,lagenda"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Read the news through Firecrawl (report only)
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+          ONLY: ${{ inputs.only || 'maxim,mahsing,avaland,lagenda' }}
+        run: |
+          git show 'ada4c5b^:projects.csv' > /tmp/before.csv
+          python scripts/watch_articles.py --only "$ONLY" --budget 900 --before /tmp/before.csv --report report.md
+          cat report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"

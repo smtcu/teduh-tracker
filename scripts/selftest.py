@@ -39,7 +39,7 @@ for name in ["unit_types", "scrape_teduh", "build_dashboard", "build_trackers",
              "build_daily_xlsx", "build_pdf", "build_unit_workbook", "weekly_summary",
              "fill_apdl", "watch_developers", "survey_area", "apply_resolutions",
              "teduh_ahead", "watch_prelaunch", "prelaunch_images", "watch_brochures",
-             "watch_firecrawl", "firecrawl_test", "find_new_launches", "firecrawl_articles_test",
+             "watch_firecrawl", "firecrawl_test", "find_new_launches", "watch_articles",
              "fill_places", "prices", "fetch_details", "napic", "dosm",
              "rail", "map_data", "map_areas", "napic_tables", "bnm"]:
     try:
@@ -843,6 +843,125 @@ if WF and WPm:
     ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and "FIRECRAWL_API_KEY" in _src
        and not re.search(r"print\([^)]*\.key\b", _src),
        "watch_firecrawl.py never writes projects.csv and never prints the key")
+
+# New launches inside news articles (29 Dec 2026), against a stand-in Firecrawl
+# and temporary files. What it must never do: report a project already on a
+# tracker (under its TEDUH name, a phase, a description of a site row or an
+# earlier notice), trust a name or a figure that is not in the article, or
+# spend the credits the developer sites need.
+WA = mods.get("watch_articles")
+if WA and WF and WPm:
+    import tempfile
+    import apply_prelaunch_resolutions as APR
+    from datetime import date as _date
+    _tmp = tempfile.mkdtemp()
+    _asked, _answers = [], {}
+    def _post(self, path, body, wait):
+        _asked.append((path, body))
+        a = _answers.get(body.get("query") or (body["url"], "json" if isinstance(body["formats"][0], dict) else "md"))
+        if a is None:
+            return 402, {"error": "no credits"}, 0
+        return 200, a, 0
+    _story = ("Mah Sing Group Bhd plans to launch four projects in 2027. M Zara in Setapak has a gross development value of "
+              "RM500 million and 812 units. M Legasi 2 is next. The group will also launch a township in Mentakab, Pahang, "
+              "with 40 acres. M Vela is a joint venture with SkyWorld. " + "Filler words to separate the two. " * 20 +
+              "Its Saigon Heights is in Ho Chi Minh City. SkyWorld Development Bhd will launch SkyNova in Batu Caves in 2027. "
+              "The Residensi Han-ya site and M Aurora Tower B are on track. The board declared 99 billion.")
+    _g = lambda **k: k
+    _answers.update({
+        "Mah Sing" + WA.WORDS: {"creditsUsed": 4, "data": {"news": [
+            {"url": "https://theedgemalaysia.com/node/1", "title": "Mah Sing to launch four projects", "snippet": "GDV"},
+            {"url": "https://other.example/copy", "title": "Mah Sing to launch four projects", "snippet": "copied"},
+            {"url": "https://facebook.com/x", "title": "Mah Sing launches", "snippet": ""}],
+            "web": [{"url": "https://other.example/b", "title": "Property news", "description": "nobody named"}]}},
+        ("https://theedgemalaysia.com/node/1", "md"): {"data": {"markdown": _story, "metadata": {
+            "creditsUsed": 1, "statusCode": 200, "publishedTime": "2026-12-20T01:00:00Z"}}},
+        ("https://theedgemalaysia.com/node/1", "json"): {"data": {"metadata": {"creditsUsed": 5}, "json": {"projects": [
+            _g(name="M Zara", developer="Mah Sing Group Bhd", place="Setapak, Kuala Lumpur", type="residential",
+               launch="2027", gdv="RM500 million", units="812"),
+            _g(name="M Legasi 2", developer="Mah Sing Group Bhd", place="Semenyih"),
+            _g(name="Upcoming township in Mentakab", developer="Mah Sing Group Bhd", place="Mentakab, Pahang", size="40 acres",
+               gdv="99 billion"),
+            _g(name="Saigon Heights", developer="Mah Sing", place="Ho Chi Minh City, Vietnam"),
+            _g(name="SkyNova", developer="SkyWorld Development Bhd", place="Batu Caves, Selangor", type="commercial", launch="2027"),
+            _g(name="Residensi Han-Ya", developer="Mah Sing Group Bhd", place="Taman Desa"),
+            _g(name="M Aurora Tower B", developer="Mah Sing Group Bhd", place="Old Klang Road"),
+            _g(name="M Invented", developer="Mah Sing Group Bhd", place="Rawang", gdv="RM1 billion"),
+            _g(name="", developer="Mah Sing Group Bhd", place="Pahang"),
+            _g(name="Big Tower", developer="Somebody Else Bhd", place="Klang")]}}},
+        "SkyWorld Development" + WA.WORDS: {"creditsUsed": 4, "data": {"web": [
+            {"url": "https://theedgemalaysia.com/node/1", "title": "Mah Sing, SkyWorld to launch", "description": "SkyWorld"}]}},
+    })
+    _row = lambda t, n, c="", l="": {"tracker": t, "tracker_label": l, "project": n, "code": c, "developer": "", "total_units": ""}
+    _fake = {WPm.PROJECTS: [_row("mahsing", "M Aurora", "900-1", "Mah Sing"), _row("mahsing", "Hanya", "901-1", "Mah Sing"),
+                            _row("mahsing", "M Legasi 2", "", "Mah Sing"), _row("skyworld", "SkyArena", "902-1", "Skyworld"),
+                            _row("johor", "Somewhere", "903-1")],
+             WA.INDEX: [{"kod_projek": "901-1", "kod_pemaju": "901", "nama_pemaju": "X SDN BHD", "projek_nama": "RESIDENSI HAN-YA",
+                         "daerah": "Kuantan", "unit": "1", "permit_mula": "2026-01-01"}]}
+    _saved = (WPm.read, WF.Firecrawl.post, WF.MEMORY, WPm.FINDS, WPm.RUNS)
+    _realread = WPm.read
+    WF.MEMORY, WPm.FINDS, WPm.RUNS = (os.path.join(_tmp, n) for n in ("m.json", "f.csv", "r.csv"))
+    WPm.read = lambda path: _realread(path) if path.startswith(_tmp) else _fake.get(path, [])
+    WF.Firecrawl.post = _post
+    with open(WPm.FINDS, "w", newline="", encoding="utf-8") as fh:
+        csv.DictWriter(fh, fieldnames=WPm.FIELDS).writeheader()
+    try:
+        WA.main([])
+        _f = WPm.read(WPm.FINDS)
+        _by = {APR.name_from_note(f["note"])[0]: f for f in _f}
+        ck(set(_by) == {"M Zara", "Mentakab (Mah Sing site)", "SkyNova (commercial)"},
+           f"articles: three new projects are reported, nothing of hers, overseas or invented (got {sorted(_by)})")
+        ck(APR.name_from_note(_by["M Zara"]["note"]) == ("M Zara", "Mah Sing", "812")
+           and "Setapak, Kuala Lumpur; residential; launch: 2027; GDV RM500 million; 812 units" in _by["M Zara"]["note"]
+           and _by["M Zara"]["note"].endswith('The Edge Malaysia, 2026-12-20') and not _by["M Zara"]["project"],
+           "articles: a notice opens with 'Name (Developer)' for Accept, then place, type, launch, GDV, units and the article")
+        ck("99 billion" not in _by["Mentakab (Mah Sing site)"]["note"] and "40 acres" in _by["Mentakab (Mah Sing site)"]["note"]
+           and WPm.site_named("Mentakab (Mah Sing site)"),
+           "articles: a site with no name is written her way, without a figure that stands far from it in the article")
+        ck(_by["SkyNova (commercial)"]["tracker"] == "skyworld" and WPm.not_homes("SkyNova (commercial)"),
+           "articles: another tracked developer's project goes to that developer's tracker, its kind in the name")
+        ck(sum(1 for p, _ in _asked if p == "scrape") == 2, "articles: the copy, social media and a story without the "
+           "developer are not opened; one article read once and listed once")
+        _m = json.load(open(WF.MEMORY))
+        ck(_m["credits"] == {_date.today().strftime("%Y-%m"): 10} and list(_m["articles"]["swept"]) == ["mahsing"],
+           "articles: credits are counted with the developer sites', the developer remembered")
+        ck([r["run"] for r in WPm.read(WPm.RUNS)] == ["articles"], "articles: its own line on the Pre-launch page's clock")
+        _n = len(_asked)
+        WA.main([])
+        ck(len(_asked) == _n, "articles: a second run the same day asks nothing")
+        WA.main(["--force"])
+        ck([b.get("query", "")[:8] for p, b in _asked[_n:]][:1] == ["SkyWorld"] and len(WPm.read(WPm.FINDS)) == len(_f)
+           and not any(p == "scrape" for p, _ in _asked[_n:]),
+           "articles: the next developer is the one checked longest ago; an article already used is not paid for again")
+        del _answers["Mah Sing" + WA.WORDS]
+        _m = json.load(open(WF.MEMORY))
+        _m["articles"]["swept"] = {"skyworld": "2026-12-01", "mahsing": "2026-01-01"}
+        json.dump(_m, open(WF.MEMORY, "w"))
+        WA.main(["--force"])
+        ck(json.load(open(WF.MEMORY))["articles"]["swept"]["mahsing"] == "2026-01-01",
+           "articles: a refused developer is tried again, not marked as checked")
+        _m["credits"] = {_date.today().strftime("%Y-%m"): WF.MONTH_CAP - WA.ENOUGH + 1}
+        json.dump(_m, open(WF.MEMORY, "w"))
+        _n = len(_asked)
+        WA.main(["--force"])
+        ck(len(_asked) == _n, "articles: near the month's limit the rest is kept for the developer sites")
+    finally:
+        WPm.read, WF.Firecrawl.post, WF.MEMORY, WPm.FINDS, WPm.RUNS = _saved
+    # Names from the lists Firecrawl gave on 28 Dec 2026, against her rows of
+    # that day (copied here, so renaming a row never fails the pre-flight).
+    _h = WA.Hers([_row("maxim", "Residensi Maxim Alam", "31046-1", "Maxim"), _row("mahsing", "M Grand Minori", "1-1", "Mah Sing"),
+                  _row("mahsing", "Allamanda 5 & 6 @ Meridin East", "2-1", "Mah Sing"), _row("mahsing", "M AURORA", "3-1", "Mah Sing"),
+                  _row("lbs", "Pangsapuri Kita Sejati", "4-1", "LBS"), _row("simedarby", "Emilia", "5-1", "Sime Darby"),
+                  _row("ecoworld", "EBP 8 (Eco Business Park, industrial)", "", "Ecoworld")], [],
+                 [{"kod_projek": "31046-1", "kod_pemaju": "31046", "nama_pemaju": "", "projek_nama": "RESIDENSI MAXIM D'PARC",
+                   "daerah": "", "unit": "0", "permit_mula": ""}], [])
+    for _t, _n, _want in [("maxim", "Maxim D\u2019Parc", True), ("mahsing", "M Grand Minori Phase 2", True),
+                          ("mahsing", "Meridin East", True), ("mahsing", "M Aurora 2", False), ("lbs", "KITA Sejati", True),
+                          ("ecoworld", "Eco Business Park VIII", True), ("ecoworld", "Eco Business Park 7", False), ("simedarby", "Emilia Lakeside", True)]:
+        ck(bool(_h.project(_t, _n)) == _want, f"articles: {_n} is {'hers' if _want else 'new'} (got {_h.project(_t, _n)!r})")
+    _src = open(os.path.join(ROOT, "scripts", "watch_articles.py"), encoding="utf-8").read()
+    ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and not re.search(r"print\([^)]*\.key\b", _src),
+       "watch_articles.py never writes projects.csv and never prints the key")
 
 # Her pre-launch answers: each file in data/prelaunch_resolved/ is named by
 # a find id and says accept or dismiss. A file whose find has gone (a note
