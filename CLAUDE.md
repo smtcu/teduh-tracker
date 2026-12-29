@@ -916,6 +916,10 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   name in a place where she has a "(... site)" row says it may be that row.
 - Another tracked developer's project goes to that developer's tracker; area
   trackers never get one. Never writes projects.csv.
+- **Tested on 16 developers, 29 Dec 2026** (report only). The last run, on
+  three it had never seen (Scientex, Malton, Platinum Victory), listed 11
+  projects and gave 2 notices, both real and untracked: Scientex Jawi
+  (11295-28, -30) and Vista Danau Kota (9832-8).
 - `--report FILE --only maxim,lbs` writes nothing:
   `.github/workflows/articles-watch-test.yml` runs it on a claude/ branch
   push, and judges the same lists on the projects.csv from before the 47 were
