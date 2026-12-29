@@ -50,7 +50,7 @@ data/prelaunch_firecrawl.json, and its line in data/prelaunch_runs.csv.
 With --before it also says what each project would have been on an older
 projects.csv, from the same credits.
 """
-import argparse, csv, json, os, re, sys, urllib.parse
+import argparse, csv, os, re, sys, unicodedata
 from collections import Counter
 from datetime import date, timedelta
 
@@ -74,7 +74,8 @@ DAILY = os.path.join(W.ROOT, "data", "teduh_daily.csv")
 
 WORDS = " new launches upcoming projects GDV land"
 SKIP = re.compile(r"(?i)facebook\.|instagram\.|tiktok\.|youtube\.|linkedin\.|threads\.|//(?:www\.)?x\.com/|\.pdf(?:$|\?)|"
-                  r"propertyguru\.|iproperty\.|mudah\.|gradmalaysia\.|jobstreet\.|wikipedia\.")
+                  r"propertyguru\.|iproperty\.|mudah\.|gradmalaysia\.|jobstreet\.|wikipedia\.|"
+                  r"/(?:category|tag|author|page)/")          # a list of stories, not one
 OUTLETS = {"theedgemalaysia.com": "The Edge Malaysia", "edgeprop.my": "EdgeProp", "thestar.com.my": "The Star",
            "starproperty.my": "StarProperty", "nst.com.my": "New Straits Times", "malaymail.com": "Malay Mail",
            "bernama.com": "Bernama", "themalaysianreserve.com": "The Malaysian Reserve",
@@ -107,7 +108,8 @@ PART = re.compile(r"(?i)\b(?:phase|fasa|tower|block|blok|parcel|zone)\s+(?:\d+\w
 # development", "Taman U-Thant Site". A name that opens or ends with one of
 # these has no marketing name yet.
 DESCRIBES = {"upcoming", "new", "proposed", "planned", "future", "project", "projects", "development", "developments",
-             "township", "townships", "site", "sites", "land", "lands", "parcel", "parcels", "plot", "unnamed"}
+             "township", "townships", "site", "sites", "land", "lands", "parcel", "parcels", "plot", "redevelopment",
+             "launch", "launches", "unnamed"}
 KIND = DESCRIBES | FILLER | set(
     "a an and of in on for to its with next first second third residential commercial industrial mixed use landed strata "
     "high rise highrise low luxury premium affordable mass market freehold leasehold integrated boutique launch launches "
@@ -118,6 +120,9 @@ STATEWIDE = set("johor kedah kelantan melaka malacca negeri negri sembilan pahan
                 "sarawak selangor terengganu kuala lumpur kl wp wilayah persekutuan putrajaya labuan klang valley greater "
                 "malaysia peninsular peninsula northern southern central eastern western region part iskandar "
                 "north south east west coast".split()) - {"putrajaya"}
+# Left out of a site's place, as the article describes it: "Upcoming landed
+# homes in Taman Melawati" is Taman Melawati, "Corus Hotel site" is Corus Hotel.
+GLUE = KIND - {"taman", "jalan", "jln", "hotel", "tower", "towers", "park", "hub", "office", "offices"}
 FINISHED = re.compile(r"(?i)complet|topped|topping|handed|vacant|delivered|sold[- ]out")
 
 
@@ -125,9 +130,14 @@ def straight(s):
     return (s or "").replace("\u2019", "'").replace("\u2018", "'").replace("\u201c", '"').replace("\u201d", '"')
 
 
+def fold(s):
+    """Accents off, letter for letter: La Lumi\u00e9re is her La Lumiere."""
+    return "".join(c if c < "\x80" else unicodedata.normalize("NFKD", c)[:1] or c for c in s)
+
+
 def words(s):
     """Every word, lower case, a Roman numeral as its figure (M Tiara II = M Tiara 2)."""
-    t = " ".join(re.sub(r"[^a-z0-9]+", " ", straight(s).lower()).split())
+    t = " ".join(re.sub(r"[^a-z0-9]+", " ", fold(straight(s)).lower()).split())
     for a, b in SHORT:
         t = re.sub(rf"\b{a}\b", b, t)
     return [ROMAN.get(w, w) for w in t.split()]
@@ -284,11 +294,11 @@ def norm_text(md):
 
 def spots(text, phrase):
     """Where a phrase stands in the text, punctuation and spacing aside."""
-    w = re.findall(r"[a-z0-9]+", straight(phrase).lower())
+    w = re.findall(r"[a-z0-9]+", fold(straight(phrase)).lower())
     if not w:
         return []
     return [(m.start(), m.end()) for m in
-            re.finditer(r"(?<![a-z0-9])" + r"[^a-z0-9]{1,3}".join(map(re.escape, w)) + r"(?![a-z0-9])", text.lower())]
+            re.finditer(r"(?<![a-z0-9])" + r"[^a-z0-9]{1,3}".join(map(re.escape, w)) + r"(?![a-z0-9])", fold(text).lower())]
 
 
 def nearby(value, text, where):
@@ -311,7 +321,9 @@ def sentence(text, where, units):
     s = re.sub(r"\s+", " ", text[start:min(ends) if ends else len(text)]).strip()
     if len(s) > 230:
         lo = max(0, s.lower().find(re.sub(r"\s+", " ", text[a:b]).lower()) - 90)
-        s = ("..." if lo else "") + s[lo:lo + 220].strip() + "..."
+        cut = s[lo:lo + 220]
+        cut = cut.split(" ", 1)[1] if lo and " " in cut else cut
+        s = ("..." if lo else "") + (cut if s.endswith(cut) else cut.rsplit(" ", 1)[0] + "...")
     s = s.replace(";", ",").replace(" -- ", " - ").replace('"', "'")
     figures = {u.replace(",", "") for u in re.findall(r"\b(\d[\d,]{1,6})\s+units\b", s)}
     return "" if figures - {units} else s
@@ -344,20 +356,21 @@ def judge(g, swept, text, hers, today):
             return swept, f"another developer ({g['developer'][:40]})", ""
     else:
         t = swept
-    if FINISHED.search(g["status"]):
-        return t, f"finished ({g['status'][:30]})", ""
 
     # No marketing name yet: a description, or only a town.
     w = words(name)
     dev = {x for d in hers.dev_words(t) for x in d}
     plain = lambda ws: all(x in KIND or x in dev or x.isdigit() or x in STATEWIDE for x in ws)
     nameless = (w[:1] == [] or w[0] in DESCRIBES or w[-1] in DESCRIBES or tuple(w) in hers.towns
-                or plain(w) or plain(words(core(name))))       # "Residential project in Subang Jaya"
+                or plain(w) or plain(words(core(name)))         # "Residential project in Subang Jaya"
+                or words(core(name))[-1:][0] in DESCRIBES)      # "Aetas project in Taman U-Thant"
     first = re.split(r",|\bin\b", place)[0].strip()
     if nameless:
-        left = [x for x in re.findall(r"[\w'\u2019-]+", name)
-                if not all((y in KIND and y not in ("taman", "jalan", "jln")) or y in dev or y.isdigit() for y in words(x))]
-        spot = " ".join(left) if left and not all(y in STATEWIDE for x in left for y in words(x)) else first
+        at = re.search(r"(?i)\s(?:in|at|@)\s+(.+)$", name)
+        left = [x for x in re.findall(r"[\w'\u2019-]+", at.group(1) if at else name)
+                if not all(y in GLUE or y in dev or y.isdigit() for y in words(x))]
+        named = [y for x in left for y in words(x) if y not in KIND and y not in STATEWIDE]
+        spot = " ".join(left) if named else first
         spot = tidy(spot)
         if not spot or all(y in STATEWIDE or y in KIND for y in words(spot)):
             return t, "no name, and no place closer than the state", ""
@@ -390,7 +403,10 @@ def judge(g, swept, text, hers, today):
 
     if not who:
         close = " ".join(text[max(0, a - NEAR):b + NEAR] for a, b in where).lower()
-        if not names_dev(close, hers.said(t)):
+        whole = text.lower()        # a story about this developer and no other she tracks
+        alone = sum(whole.count(s.lower()) for s in hers.said(t)) >= 3 and \
+            not any(names_dev(whole, hers.said(o)) for o in hers.devs if o != t)
+        if not alone and not names_dev(close, hers.said(t)):
             return t, "no developer given", ""
     kind = g["type"].lower().strip()
     kind = kind if kind in ("residential", "commercial", "industrial", "mixed") else "type not stated"
@@ -405,9 +421,13 @@ def judge(g, swept, text, hers, today):
     facts += [f"launch: {figures['launch']}" if figures["launch"] else "",
               ("GDV " + re.sub(r"(?i)\bgdv\b|gross development value", "", figures["gdv"]).strip(" of")) if figures["gdv"] else "",
               figures["size"], f"{int(units):,} units" if units else ""]
+    old = (today - timedelta(days=365 * OLD_YEARS)).isoformat()
+    reg, mine = hers.teduh(t, name) if not nameless else ([], False)
+    # "Completed" is the machine's reading, and it said so of M Astra, whose
+    # permit was a year old: a recent permit of that name on TEDUH outweighs it.
+    if FINISHED.search(g["status"]) and not any((i["permit_mula"] or "") >= old for i in reg):
+        return t, f"finished ({g['status'][:30]})", ""
     if not nameless:
-        reg, mine = hers.teduh(t, name)
-        old = (today - timedelta(days=365 * OLD_YEARS)).isoformat()
         if mine and any((i["permit_mula"] or "9999") < old for i in reg):
             return t, f"on TEDUH since {min(i['permit_mula'] for i in reg if i['permit_mula'])[:4]}", ""
         reg = [i for i in reg if mine or (i["permit_mula"] or "") >= old]
@@ -503,7 +523,14 @@ def dated(meta, r):
         if m:
             return m.group()
     m = re.search(r"/(20\d\d)/(\d\d)/(\d\d)/", r["url"])
-    return "-".join(m.groups()) if m else ""
+    if m:
+        return "-".join(m.groups())
+    m = re.match(r"(\d+) days? ago", r["date"])          # the search's own date: "1 day ago", "2 Mar 2026"
+    if m:
+        return (date.today() - timedelta(days=int(m.group(1)))).isoformat()
+    m = re.fullmatch(r"(\d{1,2}) ([A-Z][a-z]{2})[a-z]* (20\d\d)", r["date"])
+    mon = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    return f"{m.group(3)}-{mon.index(m.group(2)) + 1:02d}-{int(m.group(1)):02d}" if m and m.group(2) in mon else ""
 
 
 def sweep(fc, t, hers, read, since, today):

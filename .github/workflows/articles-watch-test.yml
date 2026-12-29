@@ -24,7 +24,7 @@ on:
     inputs:
       only:
         description: "Tracker keys, comma separated"
-        default: "maxim,mahsing,avaland,lagenda"
+        default: "paramount,ecoworld,simedarby,lbs"
 
 permissions:
   contents: read
@@ -43,9 +43,17 @@ jobs:
       - name: Read the news through Firecrawl (report only)
         env:
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-          ONLY: ${{ inputs.only || 'maxim,mahsing,avaland,lagenda' }}
+          ONLY: ${{ inputs.only || 'paramount,ecoworld,simedarby,lbs' }}
         run: |
           git show 'ada4c5b^:projects.csv' > /tmp/before.csv
           python scripts/watch_articles.py --only "$ONLY" --budget 900 --before /tmp/before.csv --report report.md
           cat report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
+      # A developer's later checks look back only to its last one.
+      - name: The same with a short window (report only)
+        env:
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
+        run: |
+          python scripts/watch_articles.py --only spsetia --since 40 --report report2.md
+          cat report2.md
+          cat report2.md >> "$GITHUB_STEP_SUMMARY"
