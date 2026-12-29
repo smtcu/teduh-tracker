@@ -23,7 +23,8 @@ Each morning (a step of watch-launches.yml, after the developer sites):
    only when it stands within NEAR letters of the name.
 4. judge() leaves out what is already hers -- a row on any tracker by its
    name, its TEDUH name or a phase of it, or an earlier notice, dismissed ones
-   included -- and what is overseas, by a developer with no tracker, finished,
+   included -- and what is industrial or commercial (Pre-launch is
+   homes only), overseas, by a developer with no tracker, finished,
    or only a state. A project of another tracked developer goes to that
    developer's tracker.
 5. What is left becomes a purple "Check: new in <tracker>" notice on the
@@ -130,7 +131,7 @@ ABROAD = re.compile(r"(?i)\b(?:hai ?phong|binh duong|vung tau|da nang|cambodia|p
                     r"philippines|manila|new zealand|auckland|adelaide|canberra|dubai|macquarie|shanghai|beijing|taiwan)\b")
 TALE = re.compile(r"(?i)\s(?:with|comprising|consisting|featuring|worth|valued|including)\s.*$")
 RUNNING = re.compile(r"(?i)under construction|ongoing|on-going|mature|existing|established")
-WORKS = {"industrial", "logistics"}     # an industrial park beside homes of hers is another project
+SERVICED = re.compile(r"(?i)\bserviced? (?:apartment|residence|suite)|\bso[hvf]o\b")
 FINISHED = re.compile(r"(?i)complet|topped|topping|handed|vacant|delivered|sold[- ]out")
 
 
@@ -201,7 +202,8 @@ class Hers:
             codes = [c.strip() for c in (p.get("code") or "").split(",") if c.strip()]
             self.spv.setdefault(t, set()).update(c.split("-")[0] for c in codes)
             if W.site_named(n):
-                self.site(t, n, p)
+                if not W.not_homes(n):
+                    self.site(t, n, p)
                 continue
             variants = [n] + [x for a in re.findall(r"\((.*?)\)", n) for x in re.split(r"\s*[/+]\s*|,\s", a)]
             for c in codes:
@@ -261,8 +263,6 @@ class Hers:
         for rt, shown, rk, whole in self.named:
             own = rt == t
             near = own or rt in W.AREA_WORDS
-            if WORKS & set(words(name)) and k != rk and not WORKS & set(words(shown)):
-                continue
             if (k == rk or "".join(k) == "".join(rk)) and (len(k) > 1 or near):
                 return shown
             if k[-1] == "1" and k[:-1] == rk and own:
@@ -283,27 +283,25 @@ class Hers:
         return list(dict.fromkeys(shown for rt, shown, w, kind in self.sites if rt == t and kind in kinds
                                   and (inside(w, p) or inside([x for x in p if x not in FILLER], w))))
 
-    def stands_for(self, t, place, kind):
+    def stands_for(self, t, place):
         """Her row that already is this unnamed site, or ''. Its own name
         carries the place (Taman Lagenda Senawang); the place is a township
         her row is in ("land at Meridin East", Allamanda @ Meridin East), not
-        a whole district; or a row with no code yet is in exactly this place,
-        or in this district and of this kind (an industrial park in Kulai,
-        IBTEC South @ Kulai (industrial)). A row with a
-        code in the same place is only named in the notice, for her to judge."""
+        a whole district; or a row with no code yet is in exactly this place.
+        A row with a code in the same place is only named in the notice, for
+        her to judge, and her industrial rows never stand for homes."""
         trim = lambda x: [w for w in words(x) if w not in FILLER]
         p, town = trim(place), tuple(words(place)) in self.towns
         for r in self.rows if p else ():
             n = " ".join(r["project"].split())
-            if r["tracker"] != t or W.site_named(n):
+            if r["tracker"] != t or W.site_named(n) or W.not_homes(n):
                 continue
             front, _, at = n.partition("@")
             if inside(p, trim(front)) or (not town and trim(re.sub(r"\(.*?\)", " ", at)) == p):
                 return n
-            if not (r.get("code") or "").strip():
-                here = any(rt == t and shown == n and [w for w in a if w not in FILLER] == p for rt, shown, a, _ in self.sites)
-                if here and (not town or n.rstrip().endswith(f"{kind})")):
-                    return n
+            if not town and not (r.get("code") or "").strip() and any(
+                    rt == t and shown == n and [w for w in a if w not in FILLER] == p for rt, shown, a, _ in self.sites):
+                return n
         return ""
 
     def beside(self, t, near):
@@ -413,6 +411,16 @@ def judge(g, swept, text, hers, today, title=""):
     if (N.OVERSEAS.search(f"{name} {place}") or ABROAD.search(f"{name} {place}")) and not N.AT_HOME.search(place):
         return swept, "overseas", ""
 
+    # Homes only (her call, 29 Dec 2026). Suites and serviced apartments stand on
+    # commercial land, and lists call them commercial: those are homes.
+    kind = g["type"].lower()
+    kind = kind if kind in ("residential", "commercial", "industrial", "mixed") else ""
+    if kind == "commercial" and (W.HOMES.search(name) or any(
+            SERVICED.search(text[max(0, a - NEAR // 2):b + NEAR // 2]) for a, b in spots(text, name))):
+        kind = "homes on commercial title"
+    if kind in ("commercial", "industrial") or (not kind and W.trade(name)):
+        return swept, "industrial or commercial", ""
+
     # Whose it is: the developer the list gives, else the one searched for when
     # the article names it close by (checked below, once the place is known).
     who = " ".join(words(g["developer"]))
@@ -456,7 +464,7 @@ def judge(g, swept, text, hers, today, title=""):
             spot = "Kuala Lumpur"
         if not where:
             return t, "the place is not in the article's own words", ""
-        known = next(iter(hers.at(t, spot, ("site",))), "") or hers.stands_for(t, spot, g["type"].lower() or "-")
+        known = next(iter(hers.at(t, spot, ("site",))), "") or hers.stands_for(t, spot)
         if known:
             return t, f"yours: {known}", ""
         head = f"{spot} ({hers.label[t]} site)"
@@ -484,10 +492,7 @@ def judge(g, swept, text, hers, today, title=""):
         close = " ".join(text[max(0, a - NEAR):b + NEAR] for a, b in where).lower()
         if not names_dev(close, hers.said(t)) and not alone(text, t, hers):
             return t, "no developer given", ""
-    kind = g["type"].lower().strip()
-    kind = kind if kind in ("residential", "commercial", "industrial", "mixed") else "type not stated"
-    if kind in ("commercial", "industrial") and not nameless:
-        head += f" ({kind})"        # how a row TEDUH will never list is named (watch_prelaunch.not_homes)
+    kind = kind or "type not stated"
     figures = {k: nearby(g[k], text, where) for k in ("launch", "gdv", "size", "units")}
     if nameless and not any(figures.values()) and not set(w) & {"upcoming", "proposed", "planned", "future", "new"}:
         return t, "only a place, with no figure or date", ""

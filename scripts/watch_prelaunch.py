@@ -133,9 +133,10 @@ def off_prelaunch():
 
 
 def no_code_rows(projects):
-    """The rows Pre-launch is about: no TEDUH code, and not taken off by her."""
+    """The rows Pre-launch is about: no TEDUH code, a home (her call, 29 Dec
+    2026: no commercial or industrial), and not taken off by her."""
     off = off_prelaunch()
-    return [p for p in projects if not (p.get("code") or "").strip()
+    return [p for p in projects if not (p.get("code") or "").strip() and not not_homes(p.get("project"))
             and ((p.get("tracker") or "").strip(),
                  (p.get("project") or "").replace("\n", " ").strip().upper()) not in off]
 
@@ -201,7 +202,12 @@ def too_broad(key):
 # "Taman Desa (Maxim site)", "Kulai (new township)". And a project TEDUH will
 # never list ends in its kind: "BBR North @ Kuala Selangor (industrial)".
 SITE_NAME = re.compile(r"\((?:[^()]*\b)?(?:sites?|projects?|land|township)\)\s*$", re.I)
-NOT_HOMES = re.compile(r"\((?:[^()]*\b)?(?:industrial|commercial)\)\s*$", re.I)
+NOT_HOMES = re.compile(r"\([^()]*\b(?:industrial|commercial)\b[^()]*\)\s*$", re.I)
+TRADE = re.compile(r"(?i)\b(?:industrial|commercial|business park|logistics|warehouses?|factor(?:y|ies)|"
+                   r"(?:hi-?tech|high-?tech|tech|technology) (?:park|valley|hub)|shop ?-?(?:offices?|lots?|houses?)|shops|"
+                   r"offices?|retail|malls?|hotels?|data cent(?:er|re)s?)\b")
+HOMES = re.compile(r"(?i)\b(?:residen\w+|homes?|houses?|apartments?|condo\w*|kondominium|pangsapuri|suites?|so[hvf]o|villas?|"
+                   r"terraces?|bungalows?|semi-?d\w*|town ?houses?|townships?|mixed)\b")
 
 
 def site_named(name):
@@ -212,6 +218,12 @@ def site_named(name):
 
 def not_homes(name):
     return NOT_HOMES.search(name or "") is not None
+
+
+def trade(name):
+    """A new project whose name says industrial or commercial and says nothing
+    of homes: Suites or Residences on a commercial title are homes."""
+    return TRADE.search(name or "") is not None and not HOMES.search(name or "")
 
 
 def broad(row):
@@ -234,12 +246,12 @@ def name_rows(nocode):
 
 
 def news_today(row, today):
-    """Rows named by place, and industrial or commercial ones, take turns: a
+    """Rows named by place take turns: a
     seventh of them a day. The search looks back 30 days, so nothing is lost,
     and 30 more searches a day would not fit in BUDGET (28 Dec 2026: 466 of
     its 540 seconds were in use)."""
     name = row["project"]
-    if not (site_named(name) or not_homes(name)):
+    if not site_named(name):
         return True
     return zlib.crc32(name.encode("utf-8")) % 7 == today.toordinal() % 7
 

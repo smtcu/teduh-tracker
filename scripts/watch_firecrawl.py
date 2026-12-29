@@ -505,7 +505,7 @@ def main(argv=None):
                     continue
                 # 2. A project page new on a developer's own list, naming none of her projects.
                 if (is_project and not first_read and tracker in dev_trackers
-                        and not mine and k not in new_keys):
+                        and not mine and k not in new_keys and not W.trade(text)):
                     new_keys.add(k)
                     site_new.append((link, anchor, via))
         if len(site_new) > REDESIGN:

@@ -589,6 +589,9 @@ if WPm:
        and not WPm.site_named("BBR North @ Kuala Selangor (industrial)"),
        "pre-launch: a row named by its place counts only next to its developer")
     _nocode = WPm.no_code_rows(WPm.read(WPm.PROJECTS))
+    ck(not any(WPm.not_homes(p["project"]) for p in _nocode) and WPm.not_homes("Gerbang Nusajaya (UEM and AME industrial site)")
+       and WPm.trade("Elmina Business Park 2") and not WPm.trade("Perdana Peak Suites") and not WPm.trade("Corus Hotel Residences"),
+       "pre-launch: homes only -- no industrial or commercial row or notice, suites are homes")
     _turns = [sum(WPm.news_today(p, _d2(2026, 12, 28) + _td(i)) for i in range(7)) for p in _nocode]
     ck(set(_turns) <= {1, 7}, "pre-launch: every no-code row's news is searched daily or once in seven days")
     WDn = mods.get("watch_developers")
@@ -866,7 +869,7 @@ if WA and WF and WPm:
               "RM500 million and 812 units. M Legasi 2 is next. The group will also launch a township in Mentakab, Pahang, "
               "with 40 acres. M Vela is a joint venture with SkyWorld. " + "Filler words to separate the two. " * 20 +
               "Its Saigon Heights is in Ho Chi Minh City. SkyWorld Development Bhd will launch SkyNova in Batu Caves in 2027. "
-              "The Residensi Han-ya site and M Aurora Tower B are on track. The board declared 99 billion.")
+              "Sky Trade Park in Klang is for 2027. The Residensi Han-ya site and M Aurora Tower B are on track. The board declared 99 billion.")
     _g = lambda **k: k
     _answers.update({
         "Mah Sing" + WA.WORDS: {"creditsUsed": 4, "data": {"news": [
@@ -883,7 +886,8 @@ if WA and WF and WPm:
             _g(name="Upcoming township in Mentakab", developer="Mah Sing Group Bhd", place="Mentakab, Pahang", size="40 acres",
                gdv="99 billion"),
             _g(name="Saigon Heights", developer="Mah Sing", place="Ho Chi Minh City, Vietnam"),
-            _g(name="SkyNova", developer="SkyWorld Development Bhd", place="Batu Caves, Selangor", type="commercial", launch="2027"),
+            _g(name="SkyNova", developer="SkyWorld Development Bhd", place="Batu Caves, Selangor", type="residential", launch="2027"),
+            _g(name="Sky Trade Park", developer="SkyWorld Development Bhd", place="Klang", type="industrial", launch="2027"),
             _g(name="Residensi Han-Ya", developer="Mah Sing Group Bhd", place="Taman Desa"),
             _g(name="M Aurora Tower B", developer="Mah Sing Group Bhd", place="Old Klang Road"),
             _g(name="M Invented", developer="Mah Sing Group Bhd", place="Rawang", gdv="RM1 billion"),
@@ -909,8 +913,8 @@ if WA and WF and WPm:
         WA.main([])
         _f = WPm.read(WPm.FINDS)
         _by = {APR.name_from_note(f["note"])[0]: f for f in _f}
-        ck(set(_by) == {"M Zara", "Mentakab (Mah Sing site)", "SkyNova (commercial)"},
-           f"articles: three new projects are reported, nothing of hers, overseas or invented (got {sorted(_by)})")
+        ck(set(_by) == {"M Zara", "Mentakab (Mah Sing site)", "SkyNova"},
+           f"articles: three new projects are reported, nothing of hers, industrial, overseas or invented (got {sorted(_by)})")
         ck(APR.name_from_note(_by["M Zara"]["note"]) == ("M Zara", "Mah Sing", "812")
            and "Setapak, Kuala Lumpur; residential; launch: 2027; GDV RM500 million; 812 units" in _by["M Zara"]["note"]
            and _by["M Zara"]["note"].endswith('The Edge Malaysia, 2026-12-20') and not _by["M Zara"]["project"],
@@ -918,8 +922,7 @@ if WA and WF and WPm:
         ck("99 billion" not in _by["Mentakab (Mah Sing site)"]["note"] and "40 acres" in _by["Mentakab (Mah Sing site)"]["note"]
            and WPm.site_named("Mentakab (Mah Sing site)"),
            "articles: a site with no name is written her way, without a figure that stands far from it in the article")
-        ck(_by["SkyNova (commercial)"]["tracker"] == "skyworld" and WPm.not_homes("SkyNova (commercial)"),
-           "articles: another tracked developer's project goes to that developer's tracker, its kind in the name")
+        ck(_by["SkyNova"]["tracker"] == "skyworld", "articles: another tracked developer's project goes to that developer's tracker")
         ck(sum(1 for p, _ in _asked if p == "scrape") == 2, "articles: the copy, social media and a story without the "
            "developer are not opened; one article read once and listed once")
         _m = json.load(open(WF.MEMORY))
@@ -971,16 +974,18 @@ if WA and WF and WPm:
                   _row("ecoworld", "IBTEC South @ Kulai (industrial)", "", "Ecoworld")], [], _idx, [])
     _story = WA.norm_text("Exsim will turn a 1.6-acre site near KLCC into a mixed-use project comprising a hotel. Horizon Hills by Gamuda Land. "
                           "UEM Sunrise has launches at the former Dutch Lady site, and Gerbang Nusajaya Industrial Park of 402 acres. "
-                          "Mah Sing's M Astra. An industrial park in Kulai by EcoWorld. twentyfive7 and Embun Hill of Gamuda Land.")
+                          "Mah Sing's M Astra. An industrial park in Kulai by EcoWorld. twentyfive7 and Embun Hill of Gamuda Land. "
+                          "Camdenz Suites by Exsim.")
     for _t, _g, _want in [
             ("gamuda", {"name": "Horizon Hills", "status": "planned"}, "a township on TEDUH since 2009"),
             ("gamuda", {"name": "twentyfive7", "type": "mixed"}, "only named, nothing new said"),
             ("gamuda", {"name": "Embun Hill", "status": "planned"}, "new"),
             ("gamuda", {"name": "Ambiance", "place": "Hai Phong"}, "overseas"),
             ("mahsing", {"name": "M Astra", "status": "completed"}, "new"),
-            ("uem", {"name": "Gerbang Nusajaya Industrial Park", "type": "industrial", "size": "402 acres"}, "new"),
+            ("uem", {"name": "Gerbang Nusajaya Industrial Park", "type": "industrial", "size": "402 acres"}, "industrial or commercial"),
+            ("exsim", {"name": "Camdenz Suites", "type": "commercial", "status": "available"}, "new"),
             ("uem", {"name": "upcoming launches at the former Dutch Lady site", "place": "Klang Valley"}, "new"),
-            ("ecoworld", {"name": "industrial park", "place": "Kulai, Johor", "type": "industrial"}, "yours: IBTEC South @ Kulai (industrial)"),
+            ("ecoworld", {"name": "industrial park", "place": "Kulai, Johor", "type": "industrial"}, "industrial or commercial"),
             ("exsim", {"name": "mixed-use project comprising a hotel", "place": "Kuala Lumpur", "size": "1.6 acres"},
              "yours: Lot 149 @ KLCC (Exsim site)")]:
         _, _why, _note = WA.judge({"developer": _h.said(_t)[0], **_g}, _t, _story, _h, _date(2026, 12, 29))

@@ -274,13 +274,13 @@ def main(argv=None):
     projects = W.read(W.PROJECTS)
     known = known_codes(projects)
     nocode = {}
-    for p in projects:
+    listed = W.no_code_rows(projects)       # not the rows taken off Pre-launch
+    for p in listed:
         # A row named by its place ("Batu Kawan (Paramount site)") would claim
         # every page and permit of its developer there, so it is left out.
-        if not (p.get("code") or "").strip() and not W.site_named(p["project"]):
+        if not W.site_named(p["project"]):
             nocode.setdefault(W.simple(p["project"]).lower(), p)
-    rows_by_key = {(p["tracker"].strip(), p["project"].strip().upper()): p for p in projects
-                   if not (p.get("code") or "").strip()}
+    rows_by_key = {(p["tracker"].strip(), p["project"].strip().upper()): p for p in listed}
     finds = W.read(W.FINDS)
     reported = {(f["tracker"], f["project"], c) for f in finds if (f.get("kind") or "").strip() == "permit"
                 for c in code_list(PERMIT.sub(lambda m: m.group(1), f.get("permit") or ""))}

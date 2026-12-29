@@ -572,7 +572,13 @@ with no TEDUH code, with what has been seen of it, closest to launch first. A
 row leaves the list the day it gets a code; its finds stay in the files.
 `data/prelaunch_off.csv` (`tracker,project,note`, 25 Dec 2026) lists the
 no-code rows she took off Pre-launch: finished projects TEDUH never listed
-(Villaria). They stay on their tracker; the page and the daily and Firecrawl
+(Villaria). Since 29 Dec 2026 **the page is homes only** (her call: "remove
+commercial or industrial from pre-launch"): a row whose closing bracket says
+industrial or commercial is off by itself (`not_homes()`), and the off file
+holds the three whose name does not say it (The NeX Phase 2, Lot 149 @ KLCC,
+Binastra Business Park). 11 went, 85 rows to 74. Mixed projects, suites and
+serviced apartments stay: suites on commercial land are homes. Editing the off
+file on main rebuilds the site. Rows off stay on their tracker; the page and the daily and Firecrawl
 watches skip them (`no_code_rows()` in watch_prelaunch.py).
 
 - `data/prelaunch_finds.csv` -- one line per sign of life (an ad, a news item,
@@ -603,10 +609,11 @@ read the bracket at the end of the name, in `site_named()` / `not_homes()`:
   name search. When the project gets its name, rename the row (its lines in the
   prelaunch files too) or fill it through Suggest a project.
 - **"BBR North @ Kuala Selangor (industrial)"**, **"(commercial)"** -- TEDUH
-  lists homes only, so there is no TEDUH search, and the row stays on Pre-launch
-  until she takes it off (`data/prelaunch_off.csv`).
-- Both kinds have their news searched once in seven days (`news_today()`); it
-  looks back 30 days, and the step had used 466 of its 540 seconds before them.
+  lists homes only, so there is no TEDUH search, and since 29 Dec 2026 the row
+  is not on Pre-launch either and nothing watches it.
+- Rows named by place have their news searched once in seven days
+  (`news_today()`); it looks back 30 days, and the step had used 466 of its 540
+  seconds before them.
 - The name watch keeps a TEDUH hit only when her word **starts** a word of the
   registered name: q= matches inside words, so "tiara" brought every Mutiara.
 - The type (residential, mixed, commercial, industrial, or not stated) is in
@@ -901,8 +908,11 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   or more TEDUH phases of for over 3 years (Horizon Hills); a project "under
   construction" or "mixed" with no figure or date said of it (Gamuda Cove); an
   article whose own page is over 400 days old, whatever date the search gives
-  (a 2021 story came dated March 2026); anything overseas. An industrial park
-  is never taken as the homes project it stands beside.
+  (a 2021 story came dated March 2026); anything overseas.
+- **Homes only**: an industrial or commercial project is left out, and the
+  Firecrawl site step gives no notice for a page named so (`trade()` in
+  watch_prelaunch.py). Lists call suites and serviced apartments commercial:
+  those stay, as "homes on commercial title".
 - **When in doubt it is a notice, not a skip**: "a site in SS15" is shown with
   "you already have 'Haus on 15' there". One tap dismisses it; a project
   dropped wrongly is never seen.
@@ -912,7 +922,7 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   in data/projects_index.csv. Accept adds a **no-code** row even then: put the
   code in with Suggest a project. A site with no name yet is written her way,
   "Senawang (Lagenda site)", and needs a figure, a date or the word "upcoming"
-  or the like; an industrial or commercial name ends in "(industrial)". A new
+  or the like. A new
   name in a place where she has a "(... site)" row says it may be that row.
 - Another tracked developer's project goes to that developer's tracker; area
   trackers never get one. Never writes projects.csv.

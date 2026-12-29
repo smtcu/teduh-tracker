@@ -41,11 +41,13 @@ on:
   # Since 10 Dec 2026 a file in data/map_pins/ -- her "Set the pin" on the
   # Map page, a project's location where TEDUH has none or a wrong one --
   # rebuilds too, for the same reason.
+  # Since 29 Dec 2026 so does data/prelaunch_off.csv -- rows she takes off
+  # the Pre-launch page.
   push:
     branches: [main]
     paths: ["projects.csv", "data/teduh_watch_resolved/**", "data/prelaunch_resolved/**",
             "data/prelaunch_images_removed/**", "data/napic_resolved/**", "data/map_pins/**",
-            "data/prelaunch_finds.csv", "data/prelaunch_pages.csv"]
+            "data/prelaunch_finds.csv", "data/prelaunch_pages.csv", "data/prelaunch_off.csv"]
   workflow_dispatch:        # the Cloudflare Worker, or you from the Actions tab
     inputs:
       # "Rebuild the site only" skips everything that talks to TEDUH (the
