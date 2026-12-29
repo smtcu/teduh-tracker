@@ -284,25 +284,37 @@ class Hers:
                                   and (inside(w, p) or inside([x for x in p if x not in FILLER], w))))
 
     def stands_for(self, t, place):
-        """Her row that already is this unnamed site, or ''. Its own name
-        carries the place (Taman Lagenda Senawang); the place is a township
+        """Her row that already is this unnamed site, or ''. Its own name or
+        TEDUH's says the developer and the place and nothing else (Taman
+        Lagenda Senawang; Iris is TEDUH's "Scientex Jawi"); the place is a township
         her row is in ("land at Meridin East", Allamanda @ Meridin East), not
         a whole district; or a row with no code yet is in exactly this place.
         A row with a code in the same place is only named in the notice, for
         her to judge, and her industrial rows never stand for homes."""
         trim = lambda x: [w for w in words(x) if w not in FILLER]
         p, town = trim(place), tuple(words(place)) in self.towns
+        dev = {x for d in self.dev_words(t) for x in d}
+        for rt, shown, _, whole in self.named if p else ():
+            if rt == t and inside(p, whole) and all(w in p or w in dev or w in KIND for w in whole):
+                return shown
         for r in self.rows if p else ():
             n = " ".join(r["project"].split())
             if r["tracker"] != t or W.site_named(n) or W.not_homes(n):
                 continue
-            front, _, at = n.partition("@")
-            if inside(p, trim(front)) or (not town and trim(re.sub(r"\(.*?\)", " ", at)) == p):
+            if not town and trim(re.sub(r"\(.*?\)", " ", n.partition("@")[2])) == p:
                 return n
             if not town and not (r.get("code") or "").strip() and any(
                     rt == t and shown == n and [w for w in a if w not in FILLER] == p for rt, shown, a, _ in self.sites):
                 return n
         return ""
+
+    def around(self, t, place):
+        """Her rows for the township a new name is in, TEDUH's names counted:
+        Aurora II at Setia Bayuemas may be one of her Setia Bayuemas rows."""
+        p = words(place)
+        return self.at(t, place, ("no code",)) + [
+            shown for rt, shown, k, _ in self.named if rt == t and len(k) > 1 and inside(k, p)] + [
+            n for rt, n, w, kind in self.sites if rt == t and kind == "coded" and tuple(w) not in self.towns and inside(w, p)]
 
     def beside(self, t, near):
         """A row of hers with no code yet whose place the article names next to
@@ -480,7 +492,7 @@ def judge(g, swept, text, hers, today, title=""):
         head = name[:APR.NAME_MAX - 16].strip()
         # A row waiting for its name, or a no-code one, in the same place. A name
         # that says no more than such a row does is that row (Corus Hotel).
-        spots_of, others = hers.at(t, f"{name} {place}", ("site",)), hers.at(t, f"{name} {place}", ("no code",))
+        spots_of, others = hers.at(t, f"{name} {place}", ("site",)), hers.around(t, f"{name} {place}")
         own = {x for x in w if x not in KIND and x not in dev and not x.isdigit()}
         known = next((n for n in spots_of if own and own <= set(words(n))), "")
         if known:

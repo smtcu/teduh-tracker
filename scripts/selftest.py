@@ -969,13 +969,17 @@ if WA and WF and WPm:
              "daerah": "Johor Bahru", "unit": "9", "permit_mula": d} for i, d in enumerate(("2009-03-05", "2012-06-29", "2026-01-10"), 1)]
     _idx.append({"kod_projek": "10168-4", "kod_pemaju": "10168", "nama_pemaju": "NOVA", "projek_nama": "Residensi M Astra",
                  "daerah": "Kuala Lumpur", "unit": "1426", "permit_mula": "2025-11-01"})
+    _idx.append({"kod_projek": "11295-28", "kod_pemaju": "11295", "nama_pemaju": "SCIENTEX (SKUDAI)", "projek_nama": "Scientex Jawi",
+                 "daerah": "Seberang Perai Selatan", "unit": "267", "permit_mula": "2025-10-07"})
     _h = WA.Hers([_row("gamuda", "Haus on 15", "13950-3", "Gamuda Land"), _row("uem", "Aspira Hills @ Gerbang Nusajaya", "7-1", "UEM"),
                   _row("exsim", "Lot 149 @ KLCC (Exsim site)", "", "Exsim"), _row("mahsing", "M Aurora", "3-1", "Mah Sing"),
+                  _row("scientex", "Iris", "11295-28", "Scientex"), _row("malton", "Mutiara Lake Puchong", "8-1", "Malton"),
                   _row("ecoworld", "IBTEC South @ Kulai (industrial)", "", "Ecoworld")], [], _idx, [])
     _story = WA.norm_text("Exsim will turn a 1.6-acre site near KLCC into a mixed-use project comprising a hotel. Horizon Hills by Gamuda Land. "
                           "UEM Sunrise has launches at the former Dutch Lady site, and Gerbang Nusajaya Industrial Park of 402 acres. "
                           "Mah Sing's M Astra. An industrial park in Kulai by EcoWorld. twentyfive7 and Embun Hill of Gamuda Land. "
-                          "Camdenz Suites by Exsim.")
+                          "Camdenz Suites by Exsim. Scientex plans a property development in Jawi, RM3.4 billion. "
+                          "Malton bought a new site in Puchong of 5 acres.")
     for _t, _g, _want in [
             ("gamuda", {"name": "Horizon Hills", "status": "planned"}, "a township on TEDUH since 2009"),
             ("gamuda", {"name": "twentyfive7", "type": "mixed"}, "only named, nothing new said"),
@@ -983,6 +987,8 @@ if WA and WF and WPm:
             ("gamuda", {"name": "Ambiance", "place": "Hai Phong"}, "overseas"),
             ("mahsing", {"name": "M Astra", "status": "completed"}, "new"),
             ("uem", {"name": "Gerbang Nusajaya Industrial Park", "type": "industrial", "size": "402 acres"}, "industrial or commercial"),
+            ("scientex", {"name": "property development in Jawi", "gdv": "RM3.4 billion"}, "yours: Iris"),
+            ("malton", {"name": "new site in Puchong", "size": "5 acres"}, "new"),
             ("exsim", {"name": "Camdenz Suites", "type": "commercial", "status": "available"}, "new"),
             ("uem", {"name": "upcoming launches at the former Dutch Lady site", "place": "Klang Valley"}, "new"),
             ("ecoworld", {"name": "industrial park", "place": "Kulai, Johor", "type": "industrial"}, "industrial or commercial"),

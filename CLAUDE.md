@@ -900,9 +900,9 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   TEDUH gives it its code. Earlier notices count, dismissed ones too. When the
   news calls a row by another name, add that name to its places in
   data/prelaunch_places.csv (The Reserva = Sherwood Residence, Eco Business
-  Park 9 = IBTEC South). An unnamed site inside a project of hers is taken as
-  that project (a second Batu Kawan site next to Utropolis Batu Kawan would
-  be); the Actions log lists everything left out, with the reason.
+  Park 9 = IBTEC South). An unnamed site is taken as hers
+  only when a row's name or TEDUH's name says that place and nothing else; next
+  to a named project of hers it is a notice that names the row. The Actions log lists everything left out, with the reason.
 - **Left out as noise** (the first run on Gamuda, UEM, Exsim and Chin Hin gave
   13 notices, about half of them this): a township one company has had three
   or more TEDUH phases of for over 3 years (Horizon Hills); a project "under
@@ -928,8 +928,11 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   trackers never get one. Never writes projects.csv.
 - **Tested on 16 developers, 29 Dec 2026** (report only). The last run, on
   three it had never seen (Scientex, Malton, Platinum Victory), listed 11
-  projects and gave 2 notices, both real and untracked: Scientex Jawi
-  (11295-28, -30) and Vista Danau Kota (9832-8).
+  projects and gave 2 notices: Vista Danau Kota (9832-8), untracked, and
+  Scientex Jawi, which is TEDUH's name for her Iris and Camellia. The news, TEDUH
+  and her rows can hold three names for one project, so **look a new name up by
+  its TEDUH code and company before calling it untracked**: Embun Hill is her
+  Taman Bukit Embun, Aurora II may be one of her Setia Bayuemas rows.
 - `--report FILE --only maxim,lbs` writes nothing:
   `.github/workflows/articles-watch-test.yml` runs it on a claude/ branch
   push, and judges the same lists on the projects.csv from before the 47 were
