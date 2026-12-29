@@ -66,6 +66,7 @@ LISTED = 2              # of those, the fullest, whose projects Firecrawl lists
 SITE_DAILY = 8          # credits a day kept back for watch_firecrawl.py (about 15 every 2 days)
 ENOUGH = 20             # credits that must be left to start a developer
 BUDGET = 420            # seconds; the workflow step's hard limit is 8 minutes
+STALE = 400             # days: the search dated a 2021 story 2026, the page itself did not
 NEAR = 300              # letters either side of a name in which its figures must stand
 OLD_YEARS = 3           # a TEDUH permit older than this = an existing township, not a launch
 MARK, RUN_LABEL = "articles", "News articles by developer (one a day, via Firecrawl)"
@@ -116,7 +117,7 @@ KIND = DESCRIBES | FILLER | set(
     "service homes home house houses housing terrace terraced terraces semi detached bungalow bungalows villa villas tower "
     "towers block blocks units unit shop shops shoplot shoplots retail office offices hotel business logistics hub soho "
     "sohos acre acres storey double single building scheme jv joint venture component jalan jln transit oriented tod "
-    "park parks parklot".split())
+    "park parks parklot qtp quick turnaround".split())
 STATEWIDE = set("johor kedah kelantan melaka malacca negeri negri sembilan pahang perak perlis penang pulau pinang sabah "
                 "sarawak selangor terengganu kuala lumpur kl wp wilayah persekutuan putrajaya labuan klang valley greater "
                 "malaysia peninsular peninsula northern southern central eastern western region part iskandar "
@@ -124,6 +125,12 @@ STATEWIDE = set("johor kedah kelantan melaka malacca negeri negri sembilan pahan
 # Left out of a site's place, as the article describes it: "Upcoming landed
 # homes in Taman Melawati" is Taman Melawati, "Corus Hotel site" is Corus Hotel.
 GLUE = KIND - {"taman", "jalan", "jln", "hotel", "tower", "towers", "park", "parks", "hub", "office", "offices"}
+# "Mixed project with GDV of RM1.3 billion", "project comprising a hotel ...".
+ABROAD = re.compile(r"(?i)\b(?:hai ?phong|binh duong|vung tau|da nang|cambodia|phnom penh|thailand|phuket|"
+                    r"philippines|manila|new zealand|auckland|adelaide|canberra|dubai|macquarie|shanghai|beijing|taiwan)\b")
+TALE = re.compile(r"(?i)\s(?:with|comprising|consisting|featuring|worth|valued|including)\s.*$")
+RUNNING = re.compile(r"(?i)under construction|ongoing|on-going|mature|existing|established")
+WORKS = {"industrial", "logistics"}     # an industrial park beside homes of hers is another project
 FINISHED = re.compile(r"(?i)complet|topped|topping|handed|vacant|delivered|sold[- ]out")
 
 
@@ -254,6 +261,8 @@ class Hers:
         for rt, shown, rk, whole in self.named:
             own = rt == t
             near = own or rt in W.AREA_WORDS
+            if WORKS & set(words(name)) and k != rk and not WORKS & set(words(shown)):
+                continue
             if (k == rk or "".join(k) == "".join(rk)) and (len(k) > 1 or near):
                 return shown
             if k[-1] == "1" and k[:-1] == rk and own:
@@ -280,7 +289,8 @@ class Hers:
         her row is in ("land at Meridin East", Allamanda @ Meridin East), not
         a whole district; or a row with no code yet is in exactly this place,
         or in this district and of this kind (an industrial park in Kulai,
-        IBTEC South @ Kulai (industrial))."""
+        IBTEC South @ Kulai (industrial)). A row with a
+        code in the same place is only named in the notice, for her to judge."""
         trim = lambda x: [w for w in words(x) if w not in FILLER]
         p, town = trim(place), tuple(words(place)) in self.towns
         for r in self.rows if p else ():
@@ -295,6 +305,27 @@ class Hers:
                 if here and (not town or n.rstrip().endswith(f"{kind})")):
                     return n
         return ""
+
+    def beside(self, t, near):
+        """A row of hers with no code yet whose place the article names next to
+        a description that says only "Kuala Lumpur"."""
+        near = words(near)
+        coded = {n for rt, n, _, kind in self.sites if rt == t and kind == "coded"}
+        return next((n for rt, n, a, kind in self.sites if rt == t and n not in coded and tuple(a) not in self.towns
+                     and not all(w in STATEWIDE or w in KIND for w in a) and inside(a, near)), "")
+
+    def township(self, name, old):
+        """The year TEDUH first gave this name a permit, when one company has
+        three phases or more under it and that was long ago: Horizon Hills."""
+        k = key(core(name))
+        if len(k) < 2:
+            return ""
+        by = {}
+        for n, found in self.reg.items():
+            if inside(k, list(n)):
+                for i in found:
+                    by.setdefault(i["kod_pemaju"], []).append(i["permit_mula"] or "9999")
+        return next((min(v)[:4] for v in by.values() if len(v) >= 3 and min(v) < old), "")
 
     def teduh(self, t, name):
         """TEDUH's registrations of exactly this name, the developer's own first."""
@@ -379,7 +410,7 @@ def judge(g, swept, text, hers, today, title=""):
     name, place = tidy(g["name"]), straight(g["place"])
     if not name and not place:
         return swept, "no name and no place", ""
-    if N.OVERSEAS.search(f"{name} {place}") and not N.AT_HOME.search(place):
+    if (N.OVERSEAS.search(f"{name} {place}") or ABROAD.search(f"{name} {place}")) and not N.AT_HOME.search(place):
         return swept, "overseas", ""
 
     # Whose it is: the developer the list gives, else the one searched for when
@@ -399,20 +430,30 @@ def judge(g, swept, text, hers, today, title=""):
     w = words(name)
     dev = {x for d in hers.dev_words(t) for x in d}
     plain = lambda ws: all(x in KIND or x in dev or x.isdigit() or x in STATEWIDE for x in ws)
-    nameless = (w[:1] == [] or w[0] in DESCRIBES or w[-1] in DESCRIBES or tuple(w) in hers.towns
+    told = bool(name) and name[0].islower() and w[0] in KIND | DESCRIBES        # "mixed-use project comprising ..."
+    nameless = (told or w[:1] == [] or w[0] in DESCRIBES or w[-1] in DESCRIBES or tuple(w) in hers.towns
                 or plain(w) or plain(words(core(name)))         # "Residential project in Subang Jaya"
                 or words(core(name))[-1:][0] in DESCRIBES)      # "Aetas project in Taman U-Thant"
     first = re.split(r",|\bin\b", place)[0].strip()
     if nameless:
-        at = re.search(r"(?i)\s(?:in|at|@)\s+(.+)$", name)
-        left = [x for x in re.findall(r"[\w'\u2019-]+", at.group(1) if at else name)
-                if not all(y in GLUE or y in dev or y.isdigit() for y in words(x))]
+        short = TALE.sub("", name)
+        at = re.search(r"(?i)\s(?:in|at|@)\s+(.+)$", short)
+        left = [x for x in re.findall(r"[\w'\u2019-]+", at.group(1) if at else short)
+                if (x[0].isupper() or x[0].isdigit()) and not all(y in GLUE or y in dev or y.isdigit() for y in words(x))]
         named = [y for x in left for y in words(x) if y not in KIND and y not in STATEWIDE]
         spot = " ".join(left) if named else first
         spot = tidy(spot)
-        if not spot or all(y in STATEWIDE or y in KIND for y in words(spot)):
-            return t, "no name, and no place closer than the state", ""
         where = spots(text, spot)
+        if not spot or all(y in STATEWIDE or y in KIND for y in words(spot)):
+            # Only "Kuala Lumpur": a row of hers the article places beside it, or
+            # else, for the city alone, worth a look when the land is given.
+            where = spots(text, name)
+            known = hers.beside(t, " ".join(text[max(0, a - NEAR):b + NEAR] for a, b in where)) if where else ""
+            if known:
+                return t, f"yours: {known}", ""
+            if not re.search(r"(?i)\bkuala lumpur\b|\bkl\b", place) or not where or not nearby(g["size"], text, where):
+                return t, "no name, and no place closer than the state", ""
+            spot = "Kuala Lumpur"
         if not where:
             return t, "the place is not in the article's own words", ""
         known = next(iter(hers.at(t, spot, ("site",))), "") or hers.stands_for(t, spot, g["type"].lower() or "-")
@@ -452,6 +493,12 @@ def judge(g, swept, text, hers, today, title=""):
         return t, "only a place, with no figure or date", ""
 
     units = "".join(re.findall(r"\d+", (re.findall(r"\d[\d,]*", figures["units"]) or [""])[0]))
+    if not nameless and not any(figures.values()):
+        # An existing township is named in every results story, a launch with more.
+        if RUNNING.search(g["status"]) and not hers.teduh(t, name)[0]:
+            return t, f"already being built, nothing new said ({g['status'][:30]})", ""
+        if kind == "mixed" and not re.search(r"(?i)plan|launch|upcoming|propos", g["status"]):
+            return t, "only named, nothing new said", ""
     facts = [place if not nameless or place != spot else "", kind]
     facts += [f"launch: {figures['launch']}" if figures["launch"] else "",
               "GDV " + re.sub(r"(?i)\b(?:potential|estimated)?\s*(?:gdv|gross development value)(?:\s+of)?\b", "",
@@ -464,6 +511,9 @@ def judge(g, swept, text, hers, today, title=""):
     if FINISHED.search(g["status"]) and not any((i["permit_mula"] or "") >= old for i in reg):
         return t, f"finished ({g['status'][:30]})", ""
     if not nameless:
+        since = "" if mine else hers.township(name, old)
+        if since:
+            return t, f"a township on TEDUH since {since}", ""
         if mine and any((i["permit_mula"] or "9999") < old for i in reg):
             return t, f"on TEDUH since {min(i['permit_mula'] for i in reg if i['permit_mula'])[:4]}", ""
         reg = [i for i in reg if mine or (i["permit_mula"] or "") >= old]
@@ -578,18 +628,22 @@ def sweep(fc, t, hers, read, since, today):
     block = {"t": t, "q": q, "error": err, "results": [], "projects": [], "opened": 0, "done": False}
     if results is None:
         return block
-    pages, lost = [], False
+    pages, old, lost = [], [], False
     for r, why in pick(results, said, read):
         if not why and len(pages) < OPEN and not lost:
             d, err = scrape(fc, r["url"], ["markdown"], 1)
             text = norm_text(d.get("markdown"))
             lost = bool(fc.stopped) or err.startswith("429")
+            told = dated(d.get("metadata") or {}, r)
             why = err or ("" if names_dev(text.lower(), said) else "the article does not name the developer")
+            if not why and told and told < (today - timedelta(days=STALE)).isoformat():
+                why = f"an old story ({told})"
+                old.append(r["url"])
             if not why:
                 # The fullest: most figures of a launch, by how much it is about this developer.
                 full = (len(re.findall(r"(?i)\bgdv\b|gross development value|\bacres?\b|\blaunch", text))
                         * min(5, sum(text.lower().count(s.lower()) for s in said)))
-                pages.append({"r": r, "text": text, "full": full, "date": dated(d.get("metadata") or {}, r)})
+                pages.append({"r": r, "text": text, "full": full, "date": told})
                 why = f"opened, {len(text)} characters, {full} points"
         block["results"].append((r, why or "not opened"))
     block["opened"] = len(pages)
@@ -603,7 +657,7 @@ def sweep(fc, t, hers, read, since, today):
         block["projects"].append({**p, "error": err, "got": got})
     block["done"] = not lost
     # Used: listed, or with nothing about a launch in it. The rest may be listed next time.
-    block["used"] = [p["r"]["url"] for p in pages if not p["full"]] + \
+    block["used"] = old + [p["r"]["url"] for p in pages if not p["full"]] + \
                     [p["r"]["url"] for p in block["projects"] if not p["error"]]
     return block
 

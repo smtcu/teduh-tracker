@@ -46,7 +46,7 @@ jobs:
       - name: Read the news through Firecrawl (report only)
         env:
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-          ONLY: ${{ inputs.only || 'gamuda,uem,exsim,chinhin' }}
+          ONLY: ${{ inputs.only || 'scientex,malton,platinumvictory' }}
           SINCE: ${{ inputs.since }}
         run: |
           git show 'ada4c5b^:projects.csv' > /tmp/before.csv

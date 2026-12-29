@@ -896,6 +896,16 @@ site step (8-minute cap, 420 s budget, `continue-on-error`).
   Park 9 = IBTEC South). An unnamed site inside a project of hers is taken as
   that project (a second Batu Kawan site next to Utropolis Batu Kawan would
   be); the Actions log lists everything left out, with the reason.
+- **Left out as noise** (the first run on Gamuda, UEM, Exsim and Chin Hin gave
+  13 notices, about half of them this): a township one company has had three
+  or more TEDUH phases of for over 3 years (Horizon Hills); a project "under
+  construction" or "mixed" with no figure or date said of it (Gamuda Cove); an
+  article whose own page is over 400 days old, whatever date the search gives
+  (a 2021 story came dated March 2026); anything overseas. An industrial park
+  is never taken as the homes project it stands beside.
+- **When in doubt it is a notice, not a skip**: "a site in SS15" is shown with
+  "you already have 'Haus on 15' there". One tap dismisses it; a project
+  dropped wrongly is never seen.
 - **A find** is a purple "Check: new in <developer>" on the Pre-launch page
   (a data/prelaunch_finds.csv line, kind `news`, no project): type, place,
   launch, GDV, the article's own sentence, and the TEDUH code when the name is

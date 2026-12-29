@@ -961,6 +961,33 @@ if WA and WF and WPm:
                           ("ecoworld", "Eco Business Park VIII", True), ("ecoworld", "Eco Business Park 7", False), ("avaland", "Meria Commercial Hub", True),
                           ("paramount", "Sejati by the Lake", False), ("lagenda", "La Lumi\u00e9re", True)]:
         ck(bool(_h.project(_t, _n)) == _want, f"articles: {_n} is {'hers' if _want else 'new'} (got {_h.project(_t, _n)!r})")
+    # What the test runs of 29 Dec 2026 got wrong at first, as fixed samples.
+    _idx = [{"kod_projek": f"10316-{i}", "kod_pemaju": "10316", "nama_pemaju": "HORIZON HILLS", "projek_nama": f"Horizon Hills (fasa {i})",
+             "daerah": "Johor Bahru", "unit": "9", "permit_mula": d} for i, d in enumerate(("2009-03-05", "2012-06-29", "2026-01-10"), 1)]
+    _idx.append({"kod_projek": "10168-4", "kod_pemaju": "10168", "nama_pemaju": "NOVA", "projek_nama": "Residensi M Astra",
+                 "daerah": "Kuala Lumpur", "unit": "1426", "permit_mula": "2025-11-01"})
+    _h = WA.Hers([_row("gamuda", "Haus on 15", "13950-3", "Gamuda Land"), _row("uem", "Aspira Hills @ Gerbang Nusajaya", "7-1", "UEM"),
+                  _row("exsim", "Lot 149 @ KLCC (Exsim site)", "", "Exsim"), _row("mahsing", "M Aurora", "3-1", "Mah Sing"),
+                  _row("ecoworld", "IBTEC South @ Kulai (industrial)", "", "Ecoworld")], [], _idx, [])
+    _story = WA.norm_text("Exsim will turn a 1.6-acre site near KLCC into a mixed-use project comprising a hotel. Horizon Hills by Gamuda Land. "
+                          "UEM Sunrise has launches at the former Dutch Lady site, and Gerbang Nusajaya Industrial Park of 402 acres. "
+                          "Mah Sing's M Astra. An industrial park in Kulai by EcoWorld. twentyfive7 and Embun Hill of Gamuda Land.")
+    for _t, _g, _want in [
+            ("gamuda", {"name": "Horizon Hills", "status": "planned"}, "a township on TEDUH since 2009"),
+            ("gamuda", {"name": "twentyfive7", "type": "mixed"}, "only named, nothing new said"),
+            ("gamuda", {"name": "Embun Hill", "status": "planned"}, "new"),
+            ("gamuda", {"name": "Ambiance", "place": "Hai Phong"}, "overseas"),
+            ("mahsing", {"name": "M Astra", "status": "completed"}, "new"),
+            ("uem", {"name": "Gerbang Nusajaya Industrial Park", "type": "industrial", "size": "402 acres"}, "new"),
+            ("uem", {"name": "upcoming launches at the former Dutch Lady site", "place": "Klang Valley"}, "new"),
+            ("ecoworld", {"name": "industrial park", "place": "Kulai, Johor", "type": "industrial"}, "yours: IBTEC South @ Kulai (industrial)"),
+            ("exsim", {"name": "mixed-use project comprising a hotel", "place": "Kuala Lumpur", "size": "1.6 acres"},
+             "yours: Lot 149 @ KLCC (Exsim site)")]:
+        _, _why, _note = WA.judge({"developer": _h.said(_t)[0], **_g}, _t, _story, _h, _date(2026, 12, 29))
+        ck(_why == _want, f"articles: '{_g['name'][:45]}' -- {_want} (got {_why!r})")
+        if "Dutch" in _g["name"]:
+            ck(_note.startswith("Dutch Lady (") and WPm.site_named(WA.APR.name_from_note(_note)[0]),
+               f"articles: a site with no name yet is named by its place (got {_note[:60]!r})")
     _src = open(os.path.join(ROOT, "scripts", "watch_articles.py"), encoding="utf-8").read()
     ck(not re.search(r"open\(\s*W\.PROJECTS[^)]*['\"][wa]", _src) and not re.search(r"print\([^)]*\.key\b", _src),
        "watch_articles.py never writes projects.csv and never prints the key")
