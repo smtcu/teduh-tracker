@@ -382,6 +382,64 @@ try:
        "her answers go on the record; one that has a project by now keeps that")
     ck(not AR.apply_companies({"1": "accept", "2": "dismiss"}, rows_, "2026-12-31"),
        "the same answers again change nothing")
+    # Dismissing a company does not hide its first project (her call, 30 Dec
+    # 2026). The whole watch, dry, against a stand-in TEDUH: five companies
+    # with a project each, all on Armani's email but the last.
+    import contextlib
+    import io
+    from unittest import mock
+    co = {"39101": "dismissed", "39102": "dismissed", "39103": "accepted", "39104": "check", "39105": "dismissed",
+          "38901": "dismissed", "38902": "dismissed"}
+    onrec = [{"kod_pemaju": k, "status": st, "answered": "" if st == "check" else "2026-12-30", "nama": f"QX {k}",
+              "tracker": "armani", "why": "old", "lesen_mula": "2026-12-01"} for k, st in co.items()]
+    mail = {k: "a@armanigroup.com.my" for k in co}
+    mail["39105"] = mail["38902"] = "nobody@gmail.com"
+    def pem(k):
+        return {"kod_pemaju": k, "nama_pemaju": f"QX {k} SDN. BHD.", "emel": mail[k]}
+    def stand_in(jobs, *_a, **_k):
+        out = {}
+        for key, url in jobs:
+            q = re.search(r"projek-swasta\?q=(3890\d)-1$", url)
+            dev_ = re.search(r"developer-swasta.*q=(3890\d)", url)
+            out[key] = ({"projects": {"data": [{"id": q[1] + "-1", "pemaju": pem(q[1])}]}} if q else
+                        {"data": [{"kodPemaju": dev_[1], "namaPemaju": "QX", "jumlahProjek": 1,
+                                   "lesenMula": "01 Dec 2026"}], "meta": {"last_page": 1}} if dev_ else None), True
+        return out
+    before_ = WD.read(WD.WATCH)
+    gone_ = {"kod_projek": "39102-9", "kod_pemaju": "39102", "kind": "dismissed", "first_seen": "2026-12-30"}
+    real_read, found_ = WD.read, []
+    def reads(path):
+        return [dict(gone_)] + before_ if path == WD.WATCH else real_read(path)
+    def one(code, _net):
+        k, _, n = code.rpartition("-")
+        return ({"nama": "PANGSAPURI QXZ", "pemaju": {"nama": f"QX {k} SDN. BHD."}}, True) if k in co and n == "1" else (None, True)
+    keep_why = WD.with_record
+    def seen_why(rec_, why_):
+        found_.append((rec_.get("kod_pemaju"), keep_why(rec_, why_)))
+        return found_[-1][1]
+    log_ = io.StringIO()
+    real_run = ND.run
+    with mock.patch.multiple(WD, ahead=stand_in, read=reads, fetch=one, with_record=seen_why, read_progress=lambda: {},
+                             newest_registrations=lambda **_k: [
+                                 {"id": k + "-1", "nama": "PANGSAPURI QXZ", "kod_pemaju": k, "pemaju": pem(k)}
+                                 for k in co if k > "39"]), \
+            mock.patch.object(WD.judge_again, "__defaults__", (None, stand_in)), \
+            mock.patch.object(ND, "read_record", lambda: [dict(r) for r in onrec]), \
+            mock.patch.object(ND, "run", lambda *a, **k: real_run(*a, **dict(k, ask=stand_in))), \
+            mock.patch.object(sys, "argv", ["watch_developers.py", "--dry-run"]), contextlib.redirect_stdout(log_):
+        WD.main()
+    got_ = set(re.findall(r"^FOUND (\S+)", log_.getvalue(), re.M))
+    why_ = dict(found_)
+    ck("39101-1" in got_ and why_.get("39101", "").startswith("You dismissed this company on 30 Dec 2026. Matches: email"),
+       f"a dismissed company's first project still comes back, saying so -> {why_.get('39101', '')[:58]}")
+    ck("39102-1" not in got_, "once a project of it is dismissed too, it stays quiet")
+    ck("39105-1" not in got_, "and it comes back only if its details match")
+    ck({"39103-1", "39104-1"} <= got_ and why_["39103"].startswith("You approved this company"),
+       "an approved company's project, and an unanswered one's, come as before")
+    ck("38901-1" in got_ and why_.get("38901", "").startswith("You dismissed") and "38902-1" not in got_,
+       "the same for a company too old for the project list's first pages")
+    ck(all("new-spv armani" in ln for ln in log_.getvalue().splitlines() if ln.startswith("FOUND ")),
+       "each a purple notice for her to answer, never an added row")
     import tempfile
     with tempfile.TemporaryDirectory() as td:
         for name, text in [("companies-armani-31532", "31532 accept\n31531 accept\n"), ("31531", "dismiss"),

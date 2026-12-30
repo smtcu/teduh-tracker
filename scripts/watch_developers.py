@@ -378,11 +378,25 @@ def split_code(code):
 
 
 def with_record(rec, why):
-    """Say so when she has already approved the company (new_developers.py)."""
-    if rec.get("status") != "accepted" or not rec.get("answered"):
+    """Say so when she has already answered for the company (new_developers.py)."""
+    said = {"accepted": "approved", "dismissed": "dismissed"}.get(rec.get("status"))
+    if not said or not rec.get("answered"):
         return why
-    return "You approved this company on %s. %s" % (
-        date.fromisoformat(rec["answered"]).strftime("%d %b %Y").lstrip("0"), why)
+    return "You %s this company on %s. %s" % (
+        said, date.fromisoformat(rec["answered"]).strftime("%d %b %Y").lstrip("0"), why)
+
+
+def judge_again(kod, matcher, deadline=None, ask=ahead):
+    """(tracker, why) for a company she dismissed that has a project now, from
+    what the project list prints about it -- the parent company is only there."""
+    jobs = [(n, search_url(f"{kod}-{n}")) for n in range(1, MAX_NEW_PER_DEV + 1)]
+    for _n, (body, _ok) in sorted(ask(jobs, deadline).items()):
+        for it in search_rows(body):
+            dev = ND.from_sweep(it.get("pemaju"))
+            if dev["kod_pemaju"] == kod:
+                t, _pts, details = matcher.match(dev)
+                return t, matcher.told(details, t)
+    return "", ""
 
 
 def detail_row(code, detail):
@@ -529,8 +543,11 @@ def main():
     if not dry:
         ND.keep_companies(projects, sweep, deadline)
     # Companies found by their licence before they had a project
-    # (new_developers.py). She may have answered for one already.
+    # (new_developers.py). She may have answered for one already: a project of
+    # a company she dismissed is still judged on its details, with its parent
+    # company now on TEDUH, until she has dismissed a project of it as well.
     on_record = {r["kod_pemaju"]: r for r in ND.read_record()}
+    quiet = ND.quiet(on_record.values(), state)
     vouch = ND.build_matcher(projects, list(on_record.values()), sweep)
     for it in sweep:
         if out_of_time("SPV sweep"):
@@ -557,10 +574,11 @@ def main():
         if sp and sp[0] in dev_trackers:
             continue                    # the phase walk owns known developer codes
         rec = on_record.get(dev["kod_pemaju"]) or {}
-        if rec.get("status") == "dismissed":
-            continue                    # she said this company is not theirs
+        if dev["kod_pemaju"] in quiet:
+            continue                    # she said no to the company and to a project of it
         t, _pts, details = vouch.match(dev)
-        t = rec.get("tracker") or t
+        if rec.get("status") != "dismissed":
+            t = rec.get("tracker") or t
         if not t:
             continue
         detail, reached = fetch(hid, net)
@@ -642,7 +660,8 @@ def main():
                 # code-less row: say so, so accepting it fills the row instead
                 # of appending a duplicate. Hanya Wahyu's 31436-1 was both.
                 if verdict == "row":
-                    prior.update(kind="name-match", label=(p.get("project") or "").strip(), why=why)
+                    prior.update(kind="name-match", label=(p.get("project") or "").strip(),
+                                 why=with_record(on_record.get(dev["kod_pemaju"]) or {}, why))
                 continue
             if not verdict and not more:
                 continue
@@ -654,9 +673,10 @@ def main():
             hit.update(units=row["units"] or 0,
                        where="%s %s" % (at.get("daerah") or "", at.get("negeri") or ""))
             verdict, why, _ = compare()
-            if not verdict:
+            if not verdict or verdict == "company" and dev["kod_pemaju"] in quiet:
                 continue
-            row.update(first_seen=today, trackers=own, why=why,
+            row.update(first_seen=today, trackers=own,
+                       why=with_record(on_record.get(dev["kod_pemaju"]) or {}, why),
                        kind="name-match" if verdict == "row" else "new-spv",
                        label=(p.get("project") or "").strip() if verdict == "row" else dev["nama_pemaju"])
             finds.append(row)
@@ -720,6 +740,12 @@ def main():
             by_kod = {r["kod_pemaju"]: r for r in record}
             for kod in arrived:
                 # Registered below the project list's reach: ask for its phases.
+                rec = by_kod[kod]
+                t, why = rec["tracker"], rec["why"]
+                if rec["status"] == "dismissed":
+                    t, why = judge_again(kod, vouch, deadline)
+                    if not t:
+                        continue
                 for n in range(1, MAX_NEW_PER_DEV + 1):
                     code = f"{kod}-{n}"
                     if code in seen_codes or code in {f["kod_projek"] for f in finds}:
@@ -727,8 +753,7 @@ def main():
                     detail, reached = fetch(code, net)
                     if reached and detail is not None:
                         finds.append(dict(detail_row(code, detail), first_seen=today, kind="new-spv",
-                                          trackers=by_kod[kod]["tracker"], label=by_kod[kod]["nama"],
-                                          why=with_record(by_kod[kod], by_kod[kod]["why"])))
+                                          trackers=t, label=rec["nama"], why=with_record(rec, why)))
             for f in finds:
                 r = by_kod.get(f["kod_pemaju"])
                 if r and r["status"] in ("check", "accepted"):
@@ -753,9 +778,9 @@ def main():
     rows.sort(key=lambda r: (r.get("first_seen") or "", r["kod_projek"]), reverse=True)
 
     for f in finds:
-        print("FOUND %-10s %-36s | %-30s | units=%-6s permit=%s"
+        print("FOUND %-10s %-36s | %-30s | units=%-6s permit=%s | %s %s"
               % (f["kod_projek"], f["nama"][:36], f["pemaju"][:30],
-                 f["units"], f["permit_mula"] or "-"))
+                 f["units"], f["permit_mula"] or "-", f["kind"], f["trackers"]))
     print("watched %d developer codes | %d new, %d permit updates, %d unreachable"
           % (len(dev_trackers), len([f for f in finds if f["kod_projek"] not in seen_codes]),
              updated, unreachable))

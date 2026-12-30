@@ -20,7 +20,11 @@ data/teduh_new_developers.csv is the record, one line per company, status:
 
   check      waiting for her: a purple box on that developer's page
   accepted   hers: off the box, listed under "On record" on the page
-  dismissed  not theirs: never offered again, nor its projects by the sweep
+  dismissed  not theirs, she says: the company is never offered again. Its
+             first project is still compared afresh and, if the details match,
+             put to her saying she dismissed the company (her call, 30 Dec
+             2026: a wrong tap must not hide a project for good). Dismissing
+             that project too is the end of it -- quiet()
   project    it has a project now; the watch raised that as an ordinary
              purple Check notice (new-spv), or she added it herself
 
@@ -137,6 +141,12 @@ def read_list(starts, deadline=None, ask=ahead):
     rows = [from_list(r) for body, _ok in got.values() for r in (body or {}).get("data") or []]
     return {r["kod_pemaju"]: r for r in rows
             if r["kod_pemaju"].isdigit() and int(r["kod_pemaju"]) >= START}
+
+
+def quiet(record, watch):
+    """Codes of companies she dismissed, and then a project of theirs too."""
+    no = {r["kod_pemaju"] for r in watch if r.get("kind") == "dismissed"}
+    return {r["kod_pemaju"] for r in record if r["status"] == "dismissed"} & no
 
 
 def update(record, listed, matcher, skip, today):
@@ -286,7 +296,10 @@ def run(projects, watch, skip=(), sweep=(), deadline=None, dry=False, everything
     done = tracked | set(skip) | {r.get("kod_pemaju") for r in watch}
     # Companies on record below the project list's reach are asked for by code.
     low = min([int(it.get("kod_pemaju") or 0) for it in sweep] or [0])
-    waiting = [r for r in record if r["status"] in ("check", "accepted")]
+    # One she dismissed is followed until a project of it has been put to her.
+    raised = {r.get("kod_pemaju") for r in watch}
+    waiting = [r for r in record if r["status"] in ("check", "accepted")
+               or r["status"] == "dismissed" and (r["kod_pemaju"] in tracked or r["kod_pemaju"] not in raised)]
     far = [r["kod_pemaju"] for r in waiting
            if r["kod_pemaju"] not in listed and (not low or int(r["kod_pemaju"]) <= low)]
     if far:

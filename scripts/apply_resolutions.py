@@ -27,6 +27,8 @@ A company with a licence and no project yet (scripts/new_developers.py) is
 answered the same way in a file named after its developer code, <31535>, or
 several at once in a companies-* file, one "31535 accept" a line. Its status in
 data/teduh_new_developers.csv changes and nothing else does: no row, no code.
+Dismissing one closes the company's notice, not the door: its first project is
+still put to her if the details match (new_developers.quiet).
 
 The files are left in place as the record of what she decided, and applying
 them again changes nothing. Never fails the run: a bad file is reported and

@@ -536,8 +536,12 @@ unfiltered it times out.
   ..." box on that **developer page** (never an area sheet), and in the +N.
   **Never a row, never projects.csv.**
 - Approve (one, or "Approve all N") puts it under a folded "On record" line;
-  Dismiss ends it, and its projects are not offered either. A later answer
-  replaces an earlier one.
+  Dismiss ends the company's notice. A later answer replaces an earlier one.
+- **A dismissed company's first project still comes back to her** (her call,
+  30 Dec 2026): compared afresh, with the parent company TEDUH gives only once
+  there is a project, and if it matches a purple notice opening "You dismissed
+  this company on ...". Dismissing that project too ends it (`ND.quiet()`);
+  only a project whose name fits a no-code row of hers is offered after that.
 - When its first project appears it is an ordinary purple new-spv notice, saying
   she approved the company, and the record turns to `project`.
 - First run: 33 companies waiting. Developers on area sheets only (Paragon

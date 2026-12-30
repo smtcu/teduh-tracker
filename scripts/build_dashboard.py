@@ -3061,7 +3061,8 @@ function companyBox(k, label) {
   row.appendChild(el('b', '', 'Check: '));
   row.appendChild(document.createTextNode((one ? '1 company looks' : list.length + ' companies look') + ' like '
     + label + '’s. ' + (one ? 'It has' : 'They have') + ' a developer licence but no project on TEDUH yet. '
-    + 'Approving ' + (one ? 'it' : 'them') + ' only keeps a record: nothing is added to the table.'));
+    + 'Approving ' + (one ? 'it' : 'them') + ' only keeps a record: nothing is added to the table. If you dismiss '
+    + (one ? 'it' : 'one') + ', you’ll still be asked about its first project if the details match.'));
   list.forEach((c, i) => {
     const r = el('div', 'corow' + (i >= CO_SHOW ? ' plextra' : ''));
     r.appendChild(el('b', 'plnm', c.name));
