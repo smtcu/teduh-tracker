@@ -1,5 +1,5 @@
 first_seen,kind,kod_projek,kod_pemaju,nama,pemaju,units,permit_mula,trackers,label,why
-2026-12-29,new-spv,31059-1,31059,RESIDENSI STARLIGHT,SINARAN KENCANA SDN. BHD.,270,2026-06-16,lbs,SINARAN KENCANA SDN. BHD.,"Matches: parent company (MGB Land Sdn Bhd), email (@mgbgroup.com.my), phone (same as 3 of its companies), office (same as 5), registered address (same as 5). Doesn’t match: company name. Not on TEDUH: website."
+2026-12-29,accepted,31059-1,31059,RESIDENSI STARLIGHT,SINARAN KENCANA SDN. BHD.,270,2026-06-16,lbs,SINARAN KENCANA SDN. BHD.,"Matches: parent company (MGB Land Sdn Bhd), email (@mgbgroup.com.my), phone (same as 3 of its companies), office (same as 5), registered address (same as 5). Doesn’t match: company name. Not on TEDUH: website."
 2026-12-24,dismissed,31395-1,31395,TAMAN SUNGAI KARANGAN,GOLDEN ORION DEVELOPMENT SDN. BHD.,100,2026-12-23,armani,Brightwood Residence Sungai Besi,
 2026-12-24,accepted,31234-1,31234,RESIDENSI BRIGHTWOOD SUNGAI BESI,BRIGHTWOOD DEVELOPMENT SDN. BHD.,204,2026-10-02,armani,Brightwood Residence Sungai Besi,
 2026-12-24,dismissed,30494-1,30494,17 SUNGAI LONG,TRIWOOD SDN. BHD.,17,2026-11-17,armani,Brightwood Residence Sungai Besi,
