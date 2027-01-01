@@ -553,6 +553,9 @@ unfiltered it times out.
 fetch_details.py now saves each tracked developer's email as it reads the
 codes, about weekly. Still not catchable: a new SPV that shares nothing with a
 tracked one -- a placeholder row (the name watch) is what finds those.
+SkyWorld's SPVs all use one Gmail address, and SKYSANCTUARY DEVELOPMENT (20093)
+had gone by (her call, 27 Dec 2026: count it as SkyWorld's own). The "very same
+webmail address" detail above does that; selftest.py keeps the case.
 
 The sweep reads **15 pages** of the listing since the same day (it was 5). The
 listing is in developer-code order, not date order: J Rayon (31147-1, a Platinum

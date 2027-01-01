@@ -304,6 +304,9 @@ try:
         return MT.match(dict({"kod_pemaju": "99999", "nama_pemaju": "X SDN. BHD."}, **d))
     ck(whose(emel="a@armanigroup.com.my")[0] == "armani", "a developer's own email domain is enough")
     ck(whose(nama_pemaju="LAGENDA PROPERTIES X SDN. BHD.")[0] == "", "a family name alone is not enough")
+    # SkyWorld's SPVs share one Gmail address; SKYSANCTUARY (20093) was missed until 27 Dec 2026.
+    ck(whose(emel=" SkyworldSandM@gmail.com")[0] == "skyworld" and whose(emel="skyworld@gmail.com")[0] == "",
+       "SkyWorld's shared Gmail address is enough, by the exact address only")
     t, n, d = whose(nama_pemaju="LAGENDA PROPERTIES X SDN. BHD.", induk="ACME HOLDINGS BERHAD",
                     induk_no="198901012432 (189740-X)", emel="z@gmail.com")
     ck(t == "" and [x["says"] for x in d if x["what"] == "parent"] == ["no"],
