@@ -1,6 +1,6 @@
 run,label,last_run,note
 web,"Daily web watch (news, developer sites, Lowyat)",2027-01-01 07:48,"211 sources asked, 23 failed, 3 new finds"
-laptop,"Weekly laptop check (Facebook ads, social media)",2026-12-27,Runs A + B + C + Google and crt.sh check. Update this date at the end of each laptop session.
+laptop,"Weekly laptop check (Facebook ads, social media)",2027-01-02,Runs A + B + C + Google and crt.sh check. Update this date at the end of each laptop session.
 google_ads,Monthly Google ads check,2026-12-23,Run D. Update this date at the end of each run.
 firecrawl,Developer sites via Firecrawl (every 2 days),2027-01-01 07:56,"16 of 16 pages read, 16 credits (93 this month), 0 finds, 0 new-project notices"
 articles,"News articles by developer (one a day, via Firecrawl)",2027-01-01 07:57,"Sime Darby: 4 articles opened, 18 credits (111 this month), 0 to check"
