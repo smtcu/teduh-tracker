@@ -1,19 +1,23 @@
 {
 "articles": {
-"last_run": "2026-12-31",
+"last_run": "2027-01-01",
 "read": {
 "edgeprop.my/content/1915880/s-p-setia-set-launch-rm7543m-gdv-ferrous-finale-homes-alam-impian": "2026-12-30",
 "edgeprop.my/content/1917082/sime-darby-property-buy-557-acres-kulai-build-rm3b-township": "2026-12-31",
+"theedgemalaysia.com/node/797142": "2027-01-01",
 "thestar.com.my/business/business-news/2026/03/17/s-p-setia-launches-rm1814mil-gdv-summera-grove-non-bumi-units-fully-taken-up": "2026-12-30",
-"thestar.com.my/business/business-news/2026/04/13/sime-darby-property-widens-industrial-footprint-with-elmina-business-park-2": "2026-12-31"
+"thestar.com.my/business/business-news/2026/04/13/sime-darby-property-widens-industrial-footprint-with-elmina-business-park-2": "2026-12-31",
+"thestar.com.my/business/business-news/2026/10/08/scientex-latest-pulai-land-buy-to-fuel-profit-growth": "2027-01-01"
 },
 "swept": {
+"scientex": "2027-01-01",
 "simedarby": "2026-12-31",
 "spsetia": "2026-12-30"
 }
 },
 "credits": {
-"2026-12": 111
+"2026-12": 111,
+"2027-01": 18
 },
 "last_run": "2026-12-31",
 "links": {
